@@ -10,10 +10,12 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `.package(url: "https://github.com/rule-codes/openapi", branch: "main")`
 - `.product(name: "OpenAPI", package: "openapi")`
+- `.product(name: "OpenAPI Interface", package: "openapi")`
 
 ## Products
 
 - `OpenAPI` (library)
+- `OpenAPI Interface` (library), which writes the Swift source of an `@Interface` client of the API a description gives: its contracts with their routes, its types, and a chain of calls over them
 
 ## Platforms
 
@@ -72,3 +74,11 @@ Reads descriptions of OpenAPI 3.0 and 3.1. The names are those of 3.1. A schema 
 - `OpenAPI.Server.Variable` (struct)
 - `OpenAPI.Style` (enum)
 - `OpenAPI.Tag` (struct)
+
+### OpenAPI_Interface
+
+- `OpenAPI.Generator` (struct)
+- `OpenAPI.Generator.Gap` (struct)
+- `OpenAPI.Generator.Gap.Kind` (enum)
+- `OpenAPI.Generator.Output` (struct)
+- `OpenAPI.Generator.Profile` (struct)

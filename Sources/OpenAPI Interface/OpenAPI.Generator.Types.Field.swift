@@ -1,0 +1,9 @@
+extension OpenAPI.Generator.Types {
+
+    struct Field {
+        let key: String
+        let name: String
+        let type: String
+        let optional: Bool
+    }
+}

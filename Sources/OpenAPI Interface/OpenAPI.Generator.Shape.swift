@@ -1,0 +1,69 @@
+extension OpenAPI.Generator {
+
+    struct Shape {
+
+        var kinds: [JSON_Schema.Kind]?
+
+        var properties: OpenAPI.Map<JSON_Schema> = [:]
+
+        var required: [String] = []
+
+        var values: [IETF.RFC.`8259`.Value]?
+
+        var any: [JSON_Schema]?
+
+        var one: [JSON_Schema]?
+
+        var items: JSON_Schema?
+
+        var additional: JSON_Schema?
+
+        var nullable = false
+
+        var expands = false
+    }
+}
+
+extension OpenAPI.Generator.Shape {
+
+    init(_ schema: JSON_Schema) {
+        guard case .object(let object) = schema else { return }
+        nullable = schema.nullable
+        for keyword in object.keywords {
+            switch keyword {
+            case .type(.one(let kind)): kinds = [kind]
+            case .type(.any(let kinds)): self.kinds = kinds
+            case .properties(let members): for member in members { properties[member.name] = member.schema }
+            case .required(let names): required = names
+            case .enum(let values): self.values = values
+            case .const(let value): values = [value]
+            case .anyOf(let schemas): any = schemas
+            case .oneOf(let schemas): one = schemas
+            case .items(let schema): items = schema
+            case .additionalProperties(let schema): additional = schema
+            case .other("x-expansionResources", _): expands = true
+            default: break
+            }
+        }
+    }
+
+    var kind: JSON_Schema.Kind? {
+        if let kinds { return kinds.first { $0 != .null } ?? .null }
+        if !properties.isEmpty { return .object }
+        return values?.allSatisfy { $0.string != nil } == true ? .string : nil
+    }
+
+    var members: [JSON_Schema] {
+        if let any, !any.isEmpty { return any }
+        return one ?? []
+    }
+
+    var allowsNull: Bool { nullable || (kinds?.count ?? 0) > 1 && kinds?.contains(.null) == true }
+
+    mutating func add(_ part: Self) {
+        for (name, schema) in part.properties { properties[name] = schema }
+        required += part.required
+        if any == nil, !part.members.isEmpty { any = part.members }
+        if let kinds = part.kinds, kinds != [.object] { self.kinds = kinds }
+    }
+}

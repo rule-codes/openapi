@@ -11,7 +11,8 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "OpenAPI", targets: ["OpenAPI"])
+        .library(name: "OpenAPI", targets: ["OpenAPI"]),
+        .library(name: "OpenAPI Interface", targets: ["OpenAPI Interface"]),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
@@ -27,10 +28,22 @@ let package = Package(
                 .product(name: "JSON Schema", package: "json-schema"),
             ]
         ),
+        .target(
+            name: "OpenAPI Interface",
+            dependencies: [
+                .target(name: "OpenAPI")
+            ]
+        ),
         .testTarget(
             name: "OpenAPI Tests",
             dependencies: [
                 .target(name: "OpenAPI")
+            ]
+        ),
+        .testTarget(
+            name: "OpenAPI Interface Tests",
+            dependencies: [
+                .target(name: "OpenAPI Interface")
             ]
         ),
     ],

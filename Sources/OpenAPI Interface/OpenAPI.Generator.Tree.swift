@@ -1,0 +1,55 @@
+extension OpenAPI.Generator {
+
+    struct Tree {
+
+        private(set) var routes: [Route] = []
+
+        private(set) var words: [String] = []
+
+        private(set) var children: [String: Tree] = [:]
+    }
+}
+
+extension OpenAPI.Generator.Tree {
+
+    typealias Route = OpenAPI.Generator.Route
+
+    mutating func insert(_ route: Route, at place: ArraySlice<String>) {
+        guard let word = place.first else {
+            routes.append(route)
+            return
+        }
+        if children[word] == nil { words.append(word) }
+        children[word, default: Self()].insert(route, at: place.dropFirst())
+    }
+}
+
+extension OpenAPI.Generator.Tree {
+
+    init(
+        _ profile: OpenAPI.Generator.Profile,
+        _ schemas: inout OpenAPI.Generator.Schemas,
+        gaps: inout [OpenAPI.Generator.Gap]
+    ) throws(OpenAPI.Error) {
+        self.init()
+        guard let paths = schemas.document.paths else { return }
+        let below = Below(paths)
+        for (text, item) in paths.items {
+            if let reference = item.reference { throw .unresolved(reference) }
+            guard let path = OpenAPI.Path(text), path.segments.starts(with: profile.root.segments) else { continue }
+            let segments = path.segments.dropFirst(profile.root.segments.count)
+            let words = segments.compactMap(Route.Word.init)
+            for method in Self.methods {
+                guard let operation = item.operations[method] else { continue }
+                guard words.count == segments.count else {
+                    gaps.append(OpenAPI.Generator.Gap(operation: "\(method.rawValue.uppercased()) \(text)", kind: .path))
+                    continue
+                }
+                let route = try Route(operation, method, path, words, item, below, &schemas)
+                insert(route, at: route.place[...])
+            }
+        }
+    }
+
+    static let methods: [OpenAPI.Method] = [.get, .post, .put, .patch, .delete]
+}

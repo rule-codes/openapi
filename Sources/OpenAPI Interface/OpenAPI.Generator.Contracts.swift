@@ -1,0 +1,248 @@
+extension OpenAPI.Generator {
+
+    struct Contracts {
+
+        let profile: Profile
+
+        private(set) var files: OpenAPI.Map<String> = [:]
+
+        private(set) var calls: [Call] = []
+
+        private(set) var gaps: [Gap] = []
+
+        init(_ profile: Profile) {
+            self.profile = profile
+        }
+    }
+}
+
+extension OpenAPI.Generator.Contracts {
+
+    typealias Name = OpenAPI.Generator.Name
+    typealias Tree = OpenAPI.Generator.Tree
+    typealias Route = OpenAPI.Generator.Route
+    typealias Types = OpenAPI.Generator.Types
+    typealias Body = OpenAPI.Generator.Body
+
+    private struct Draft {
+        let route: Route
+        var name: String
+        let labels: [String]
+        let query: OpenAPI.Generator.Shape?
+        let body: Body
+    }
+
+    private struct Written {
+        var requirements: [String] = []
+        var routes: [String] = []
+        var requests: [String] = []
+        var replies: [String] = []
+    }
+
+    mutating func write(with types: inout Types) throws(OpenAPI.Error) {
+        let tree = try Tree(profile, &types.schemas, gaps: &gaps)
+        try write(tree, at: [], &types)
+    }
+
+    private mutating func write(_ tree: Tree, at place: [String], _ types: inout Types) throws(OpenAPI.Error) {
+        for word in tree.words {
+            if let child = tree.children[word] { try write(child, at: place + [word], &types) }
+        }
+        let names = ["API"] + place.map { Name($0).type }
+        let full = ([profile.namespace] + names).joined(separator: ".")
+        var written = Written()
+        written.requirements = tree.words.map { word in
+            "var \(Name.escaped(Name(word).property)): \(full).\(Name(word).type) { get }"
+        }
+        let drafts = try drafts(tree, &types)
+        for draft in drafts {
+            let symbol = Self.symbol(draft, among: drafts)
+            try write(draft, symbol, in: full, &types, &written)
+        }
+        let holder = ([profile.namespace] + names.dropLast()).joined(separator: ".")
+        let name = place.last.map { Name($0).type } ?? "API"
+        var text = """
+            extension \(holder) {
+                @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+                public struct \(name): \(name).Interface, Sendable {
+                    public protocol Interface {
+            \(written.requirements.map { "            \($0)\n" }.joined())        }
+                }
+            }
+
+            extension \(full): HTTP.Interface {}
+
+            """
+        text += written.routes.map { "\n" + $0 }.joined()
+        text += Self.space("Request", in: full, written.requests)
+        text += Self.space("Reply", in: full, written.replies)
+        files[names.joined(separator: ".")] = text + types.drain()
+    }
+
+    private static func space(_ name: String, in full: String, _ types: [String]) -> String {
+        guard !types.isEmpty else { return "" }
+        return """
+
+            extension \(full) {
+                public enum \(name) {}
+            }
+
+            extension \(full).\(name) {
+            \(types.joined(separator: "\n"))}
+
+            """
+    }
+}
+
+extension OpenAPI.Generator.Contracts {
+
+    private func drafts(_ tree: Tree, _ types: inout Types) throws(OpenAPI.Error) -> [Draft] {
+        let children = Set(tree.words.map { Name($0).property })
+        var drafts: [Draft] = []
+        for route in tree.routes {
+            let query = Self.query(route)
+            let body = try Body(route, &types.schemas)
+            var labels = route.variables.map { Name($0).property }
+            if query != nil { labels.append("query") }
+            if body.isModelled { labels.append("request") }
+            var name = Name.reserved.contains(route.name) ? route.name + "Value" : route.name
+            if children.contains(name) || drafts.contains(where: { $0.name == name && $0.labels == labels }) {
+                name += Name(route.variables.last ?? route.words.last?.literal ?? "").type
+            }
+            drafts.append(Draft(route: route, name: name, labels: labels, query: query, body: body))
+        }
+        return drafts
+    }
+
+    private static func symbol(_ draft: Draft, among drafts: [Draft]) -> String {
+        let name = Name.capitalized(draft.name)
+        let same = drafts.filter { $0.name == draft.name }
+        guard same.count > 1, !draft.labels.isEmpty else { return name }
+        let told = (1...draft.labels.count).first { count in
+            same.count { $0.labels.prefix(count) == draft.labels.prefix(count) } == 1
+        }
+        return name + draft.labels.prefix(told ?? draft.labels.count).map(Name.capitalized).joined()
+    }
+
+    private static func query(_ route: Route) -> OpenAPI.Generator.Shape? {
+        var shape = OpenAPI.Generator.Shape(kinds: [.object])
+        for parameter in route.parameters where parameter.place == .query {
+            shape.properties[parameter.name] = parameter.schema ?? .object(JSON_Schema.Object([.type(.one(.string))]))
+            if parameter.required == true { shape.required.append(parameter.name) }
+        }
+        return shape.properties.isEmpty ? nil : shape
+    }
+
+    private static func scalar(_ kind: JSON_Schema.Kind?) -> String {
+        switch kind {
+        case .integer: "Int64"
+        case .number: "Double"
+        case .boolean: "Bool"
+        default: "String"
+        }
+    }
+}
+
+extension OpenAPI.Generator.Contracts {
+
+    private mutating func write(
+        _ draft: Draft,
+        _ symbol: String,
+        in full: String,
+        _ types: inout Types,
+        _ written: inout Written
+    ) throws(OpenAPI.Error) {
+        let route = draft.route
+        var parameters: [OpenAPI.Generator.Call.Parameter] = []
+        for name in route.variables {
+            let schema = route.parameters.first { $0.place == .path && $0.name == name }?.schema
+            let kind = try schema.flatMap { schema throws(OpenAPI.Error) in try types.schemas.kind(schema) }
+            parameters.append(.init(label: Name.escaped(Name(name).property), type: Self.scalar(kind)))
+        }
+        var inputs: [OpenAPI.Generator.Call.Input] = []
+        var parts: [String] = []
+        if let query = draft.query {
+            let styles = route.parameters.filter { $0.place == .query }.map(\.style)
+            let record = try types.record("\(symbol)Query", query, in: "\(full).Request", OpenAPI.Generator.Encoding(styles))
+            written.requests.append(record.text)
+            let type = "\(full).Request.\(symbol)Query"
+            inputs.append(.init(label: "query", type: type, fields: record.parameters))
+            parts.append("HTTP.Query.form(\(type).self)")
+        }
+        switch draft.body {
+        case .none:
+            break
+
+        case .other(let media):
+            gaps.append(.init(operation: route.key, kind: .body(media)))
+
+        case .record(let shape, let encoding):
+            let record = try types.record(symbol, shape, in: "\(full).Request", encoding)
+            written.requests.append(record.text)
+            let type = "\(full).Request.\(symbol)"
+            inputs.append(.init(label: "request", type: type, fields: record.parameters))
+            parts.append("HTTP.Body.\(encoding.isForm ? "form" : "json")(\(type).self)")
+
+        case .value(let schema):
+            var used: Set<String> = []
+            let type = try types.type(schema, named: "\(symbol) body", in: "\(full).Request", .json, &written.requests, &used)
+            inputs.append(.init(label: "request", type: type, fields: nil))
+            parts.append("HTTP.Body.json(\(type).self)")
+        }
+        let result = try result(route, symbol, in: full, &types, &written)
+        let call = OpenAPI.Generator.Call(route: route, name: draft.name, parameters: parameters, inputs: inputs, result: result)
+        calls.append(call)
+        written.requirements.append(
+            "func \(Name.escaped(call.name))(\(call.signature.joined(separator: ", "))) async throws(\(profile.namespace).Failure)\(result)"
+        )
+        let operation = call.name == "callAsFunction" ? "\(full).Operation" : "\(full).\(symbol)"
+        written.routes.append(self.route(call, operation, parts))
+    }
+
+    private mutating func result(
+        _ route: Route,
+        _ symbol: String,
+        in full: String,
+        _ types: inout Types,
+        _ written: inout Written
+    ) throws(OpenAPI.Error) -> String {
+        switch route.reply {
+        case .none:
+            return ""
+
+        case .other(let media):
+            gaps.append(.init(operation: route.key, kind: .reply(media)))
+            return ""
+
+        case .value(let schema):
+            var used: Set<String> = []
+            return " -> " + (try types.type(schema, named: symbol, in: "\(full).Reply", .json, &written.replies, &used))
+        }
+    }
+
+    private func route(_ call: OpenAPI.Generator.Call, _ operation: String, _ parts: [String]) -> String {
+        var lines = [".\(call.route.method.rawValue)"]
+        var literals = profile.root.segments.map(\.description)
+        var parameters = call.parameters[...]
+        for word in call.route.words {
+            switch word {
+            case .literal(let text):
+                literals.append(text)
+
+            case .parameter:
+                if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
+                literals = []
+                if let parameter = parameters.popFirst() { lines.append("\\.\(parameter.label)") }
+            }
+        }
+        if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
+        return """
+            extension \(operation): \(call.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation") {
+                @HTTP.Route<Input>.Builder
+                public static var route: HTTP.Route<Input> {
+            \((lines + parts).map { "        \($0)\n" }.joined())    }
+            }
+
+            """
+    }
+}
