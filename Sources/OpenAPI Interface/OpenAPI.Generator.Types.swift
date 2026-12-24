@@ -215,3 +215,122 @@ extension OpenAPI.Generator.Types {
         return texts.count > values.count && encoding.isForm ? "\(space).Change<\(type)>" : type
     }
 }
+
+extension OpenAPI.Generator.Types {
+
+    mutating func union(
+        _ name: String,
+        _ schemas: [JSON_Schema],
+        in holder: String,
+        _ encoding: Encoding
+    ) throws(OpenAPI.Error) -> String {
+        let full = "\(holder).\(name)"
+        var body: [String] = []
+        var used: Set<String> = []
+        var members: [Member] = []
+        for schema in schemas {
+            var name = try label(schema)
+            while members.contains(where: { $0.name == name }) { name += "Value" }
+            let type = try type(schema, named: name, in: full, encoding, &body, &used)
+            let (test, weight) = try test(schema)
+            members.append(Member(name: name, type: type, test: test, weight: weight))
+        }
+        var text = "    public enum \(name): \(encoding.conformances) {\n"
+        for member in members { text += "        indirect case \(Name.escaped(member.name))(\(member.type))\n" }
+        text += encoding.isForm ? forms(members, encoding) : alternatives(members)
+        hoist(body, into: full)
+        return text + "    }\n"
+    }
+
+    private mutating func label(_ schema: JSON_Schema) throws(OpenAPI.Error) -> String {
+        let shape = try schemas.shape(schema)
+        switch shape.kind {
+        case .object:
+            guard let target = OpenAPI.Generator.Schemas.reference(schema),
+                let name = OpenAPI.Components.name(of: target, in: \.schemas)
+            else { return "object" }
+            let constants = try schemas.constants(schema)
+            let label = Name(constants["object"]?.string ?? name).property
+            return constants["deleted"]?.bool == true ? "deleted" + Name.capitalized(label) : label
+
+        case .string:
+            guard let values = shape.values else { return "text" }
+            return values.count == 1 ? Name(values[0].string ?? "").property : "choice"
+
+        case .integer: return "integer"
+        case .number: return "number"
+        case .boolean: return "flag"
+        case .array: return "list"
+        case .null, nil: return "any"
+        }
+    }
+
+    private mutating func test(_ schema: JSON_Schema) throws(OpenAPI.Error) -> (text: String, weight: Int) {
+        let shape = try schemas.shape(schema)
+        switch shape.kind {
+        case .object:
+            let constants = try schemas.constants(schema)
+            var required: [String] = []
+            for name in shape.required {
+                if let property = shape.properties[name], try schemas.nullable(property) { continue }
+                required.append(name)
+            }
+            var text = "json.isObject"
+            for (name, value) in constants {
+                let literal = value.string.map { ".string(\(Name.literal($0)))" } ?? ".bool(\(value.bool == true))"
+                text += " && json[\(Name.literal(name))] == \(literal)"
+            }
+            if constants.isEmpty, !required.isEmpty {
+                text += " && \(space).has(json, [\(required.map(Name.literal).joined(separator: ", "))])"
+            }
+            return (text, constants.count * 100 + required.count)
+
+        case .string:
+            guard let values = shape.values, !values.isEmpty else { return ("json.isString", 0) }
+            let literals = values.compactMap(\.string).map { ".string(\(Name.literal($0)))" }.joined(separator: ", ")
+            return ("json.isString && [\(literals)].contains(json)", 0)
+
+        case .integer, .number: return ("json.isNumber", 0)
+        case .boolean: return ("json.isBool", 0)
+        case .array: return ("json.isArray", 0)
+        case .null, nil: return ("true", 0)
+        }
+    }
+
+    private func alternatives(_ members: [Member]) -> String {
+        let ordered = members.enumerated()
+            .sorted { ($1.element.weight, $0.offset) < ($0.element.weight, $1.offset) }
+            .map(\.element)
+        var text = "        case other(JSON)\n"
+        text += "        public static var coder: \(space).Alternatives<Self> {\n            .init(\n"
+        text += "                read: { (json: JSON) throws(JSON.Error) in\n"
+        for member in ordered {
+            let coder = Encoding.json.coder(member.type)
+            text += "                    if \(member.test) { return .\(Name.escaped(member.name))(try \(coder).parse(json: json)) }\n"
+        }
+        text += "                    return .other(json)\n                },\n"
+        text += "                write: { (value: Self) throws(JSON.Error) in\n                    switch value {\n"
+        for member in members {
+            let coder = Encoding.json.coder(member.type)
+            text += "                    case .\(Name.escaped(member.name))(let value): try \(coder).json(value)\n"
+        }
+        text += "                    case .other(let value): value\n                    }\n                }\n"
+        return text + "            )\n        }\n"
+    }
+
+    private func forms(_ members: [Member], _ encoding: Encoding) -> String {
+        var text = "        public static var fields: \(space).Choices<Self> {\n            .init(\n"
+        text += "                read: { (node: Form.Node) throws(Form.Error) in\n"
+        for member in members {
+            let coder = encoding.coder(member.type)
+            text += "                    if let value = \(space).read(\(coder), node) { return .\(Name.escaped(member.name))(value) }\n"
+        }
+        text += "                    throw .shape(path: [], expected: \"one of \(members.count) forms\")\n                },\n"
+        text += "                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in\n                    switch value {\n"
+        for member in members {
+            let coder = encoding.coder(member.type)
+            text += "                    case .\(Name.escaped(member.name))(let value): try \(coder).serialize(value, into: &node)\n"
+        }
+        return text + "                    }\n                }\n            )\n        }\n"
+    }
+}
