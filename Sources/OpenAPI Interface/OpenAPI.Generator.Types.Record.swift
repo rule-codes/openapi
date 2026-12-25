@@ -18,16 +18,21 @@ extension OpenAPI.Generator.Types {
         declare(name, in: holder)
         var body: [String] = []
         let all = try fields(shape, in: full, encoding, &body)
-        let fields = all.filter { !$0.optional } + all.filter(\.optional)
+        let fields = all.filter { !$0.optional && !$0.isRest } + all.filter(\.optional) + all.filter(\.isRest)
         var text = "    \(encoding.attribute)\n"
         text += "    public struct \(name): \(encoding.conformances) {\n"
         for field in fields {
-            if Name.snake(field.name) != field.key { text += "        @Named(\(Name.literal(field.key)))\n" }
+            if field.isRest {
+                text += "        @Rest\n"
+            } else if Name.snake(field.name) != field.key {
+                text += "        @Named(\(Name.literal(field.key)))\n"
+            }
             text += "        public var \(Name.escaped(field.name)): \(field.type)\(field.optional ? "?" : "")\n"
         }
         let parameters = fields.map { field in
             let label = Name.escaped(field.name)
-            return (label: label, declaration: "\(label): \(field.type)\(field.optional ? "? = nil" : "")")
+            let value = field.isRest ? " = [:]" : field.optional ? "? = nil" : ""
+            return (label: label, declaration: "\(label): \(field.type)\(value)")
         }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
         for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
@@ -54,6 +59,15 @@ extension OpenAPI.Generator.Types {
             let nullable = try schemas.nullable(schema)
             let optional = nullable || !shape.required.contains(key)
             fields.append(Field(key: key, name: name, type: type, optional: optional))
+        }
+        if encoding == .json, let value = shape.additional, value != .boolean(false) {
+            var name = "additional"
+            while labels.contains(name) { name += "Value" }
+            var element = "JSON"
+            if case .object(let object) = value, !object.keywords.isEmpty, try !schemas.nullable(value) {
+                element = try type(value, named: name, in: full, encoding, &body, &used)
+            }
+            fields.append(Field(key: name, name: name, type: "[String: \(element)]", optional: false, isRest: true))
         }
         return fields
     }

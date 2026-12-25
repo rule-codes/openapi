@@ -273,6 +273,34 @@ extension `OpenAPI Interface Tests` {
 
 extension `OpenAPI Interface Tests` {
 
+    @Test(arguments: [
+        (additional: #"{"type": "string"}"#, type: "String"),
+        (additional: "true", type: "JSON"),
+    ])
+    func `a type keeps the keys its description allows beside the named ones`(additional: String, type: String) throws {
+        let schema = #"{"type": "object", "properties": {"issues": {"type": "string"}}, "additionalProperties": \#(additional)}"#
+        let output = try Self.output(
+            paths: ##"{"/permissions": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/permissions"}"##))}}"##,
+            schemas: #"{"permissions": \#(schema)}"#
+        )
+        let text = try #require(output.files["Types.Permissions"])
+        #expect(text.contains("        public var issues: String?\n        @Rest\n        public var additional: [String: \(type)]\n"))
+        #expect(text.contains("public init(issues: String? = nil, additional: [String: \(type)] = [:]) {"))
+    }
+
+    @Test
+    func `a type whose description allows no other keys has no member for them`() throws {
+        let schema = #"{"type": "object", "properties": {"id": {"type": "string"}}, "additionalProperties": false}"#
+        let output = try Self.output(
+            paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
+            schemas: #"{"order": \#(schema)}"#
+        )
+        #expect(output.files["Types.Order"]?.contains("@Rest") == false)
+    }
+}
+
+extension `OpenAPI Interface Tests` {
+
     @Test
     func `a path item is placed where its x-place names it, and keeps its own address`() throws {
         let get = Self.operation()

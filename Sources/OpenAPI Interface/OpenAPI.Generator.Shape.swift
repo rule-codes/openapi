@@ -68,5 +68,6 @@ extension OpenAPI.Generator.Shape {
         required += part.required
         if any == nil, !part.members.isEmpty { any = part.members }
         if let kinds = part.kinds, kinds != [.object] { self.kinds = kinds }
+        if additional == nil { additional = part.additional }
     }
 }
