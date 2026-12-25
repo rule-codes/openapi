@@ -21,8 +21,7 @@
       "get": {
         "parameters": [
           {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["open", "in_transit"]}},
-          {"name": "tags", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}},
-          {"name": "ids", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string", "format": "uuid"}}}
+          {"name": "tags", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}}
         ],
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/order"}}}}}}
       },
@@ -59,7 +58,12 @@
       }
     },
     "/status/": {
-      "get": {"responses": {"200": {"description": ""}}}
+      "get": {
+        "parameters": [
+          {"name": "ids", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string", "format": "uuid"}}}
+        ],
+        "responses": {"200": {"description": ""}}
+      }
     },
     "/files": {
       "post": {

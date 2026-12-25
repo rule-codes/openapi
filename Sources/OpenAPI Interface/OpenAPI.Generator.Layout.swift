@@ -18,11 +18,22 @@ extension OpenAPI.Generator.Layout {
     }
 
     func text(_ text: String) -> String {
-        text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            guard line.utf8.count >= width else { return String(line) }
+        let source = text.split(separator: "\n", omittingEmptySubsequences: false)
+        var written: [String] = []
+        for (index, line) in source.enumerated() {
+            guard line.utf8.count >= width else {
+                written.append(String(line))
+                continue
+            }
             let indent = line.prefix { $0 == " " }.count
-            return lines(Array(line.dropFirst(indent)), indent).joined(separator: "\n")
-        }.joined(separator: "\n")
+            let broken = lines(Array(line.dropFirst(indent)), indent)
+            written += broken
+            let following = source.dropFirst(index + 1).first?.dropFirst(indent) ?? ""
+            if broken.count > 1, line.dropFirst(indent).hasPrefix("case "), following.hasPrefix("case ") || following.hasPrefix("default") {
+                written.append("")
+            }
+        }
+        return written.joined(separator: "\n")
     }
 
     private func lines(_ line: [Character], _ indent: Int) -> [String] {
@@ -40,6 +51,9 @@ extension OpenAPI.Generator.Layout {
         let widest = lists.max { $0.close - $0.open < $1.close - $1.open }.flatMap { $0.open + 1 < $0.close ? $0 : nil }
         let isType = widest.map { group in
             line[group.open] == "<" || line[group.open] == "[" && Self.split(Array(line[(group.open + 1)..<group.close]), at: ", ").count == 1
+        }
+        if sides.count == 2, line.starts(with: "case ") {
+            return lines(sides[0] + [":"], indent) + lines(sides[1], indent + 4)
         }
         if sides.count == 2, isType ?? true {
             let isOpen = sides[1].suffix(2) == [" ", "{"]

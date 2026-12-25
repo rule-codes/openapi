@@ -1,8 +1,6 @@
 #if Compiled
-    public import Coder
     import Coder_Macros
     public import Form
-    public import Form_IETF_RFC_4122
     public import Form_Macros
     public import HTTP
     public import HTTP_Router
@@ -11,10 +9,8 @@
     public import HTTP_Router_JSON
     public import HTTP_Router_Reply
     public import IETF_RFC_9110
-    public import IETF_RFC_9562
     public import Interface
     public import JSON
-    import JSON_IETF_RFC_9562
     public import JSON_Macros
     public import Shop_Types
 
@@ -82,12 +78,10 @@
         public struct ListQuery: Hashable, Sendable, Form.Coded {
             public var state: ShopContracts.API.Orders.Request.ListQuery.State?
             public var tags: Shop.Joined<String>?
-            public var ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>?
 
-            public init(state: ShopContracts.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil, ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) {
+            public init(state: ShopContracts.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil) {
                 self.state = state
                 self.tags = tags
-                self.ids = ids
             }
         }
     }

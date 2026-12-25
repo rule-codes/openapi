@@ -48,6 +48,18 @@ extension `OpenAPI.Generator.Layout Tests` {
                 GitHub.RepositoryRuleDetailed.Object.SourceType?
             """
         ),
+        (
+            """
+            case .first(let value): try Shop.First.coder.parse(json: json, value)
+            case .second: nil
+            """,
+            """
+            case .first(let value):
+                try Shop.First.coder.parse(json: json, value)
+
+            case .second: nil
+            """
+        ),
     ])
     func `a line that reaches the width is broken where the formatter breaks it`(line: String, written: String) {
         #expect(OpenAPI.Generator.Layout(width: 60).text(line) == written)

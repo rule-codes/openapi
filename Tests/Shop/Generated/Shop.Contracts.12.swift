@@ -1,10 +1,7 @@
 #if Compiled
-    public import Coder
     public import Form
-    public import Form_IETF_RFC_4122
     public import HTTP
     public import HTTP_Router_Reply
-    public import IETF_RFC_9562
     public import Shop_Types
 
     extension Shop.Path {
@@ -18,12 +15,8 @@
     }
 
     extension Shop.Path.Orders {
-        public func list(
-            state: ShopContracts.API.Orders.Request.ListQuery.State? = nil,
-            tags: Shop.Joined<String>? = nil,
-            ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil
-        ) async throws(Shop.Failure) -> [Shop.Order] {
-            try await self.contract.orders.list(ShopContracts.API.Orders.Request.ListQuery(state: state, tags: tags, ids: ids))
+        public func list(state: ShopContracts.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil) async throws(Shop.Failure) -> [Shop.Order] {
+            try await self.contract.orders.list(ShopContracts.API.Orders.Request.ListQuery(state: state, tags: tags))
         }
 
         public func create(
