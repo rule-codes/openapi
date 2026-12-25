@@ -106,7 +106,7 @@
                 try await vendor.run("generate")
                 #expect(try vendor.written().contains("func get() async throws(Shop.Failure)"))
                 #expect(try vendor.text("Sources/Shop/Generated/Shop.Exports.swift") != nil)
-                #expect(try vendor.text("Counts/Shop/Generated/Shop.Routes.swift")?.contains("Shop.API.Orders.Get.route") == true)
+                #expect(try vendor.text("Counts/Shop/Generated/Shop.Routes.swift")?.contains("ShopContracts.API.Orders.Get.route") == true)
                 #expect(try vendor.text("Sources/Shop Types/Generated/Shop.Support.swift") != nil)
                 #expect(
                     try vendor.text("record.json") == """

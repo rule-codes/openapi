@@ -794,12 +794,13 @@ extension `OpenAPI Interface Tests` {
     func `the count of a route is one for each run of its fixed words, and one`() throws {
         let get = Self.operation(reply: #"{"type": "string"}"#)
         let output = try Self.output(paths: #"{"/orders/all": {"get": \#(get)}, "/orders/{order_id}/items": {"get": \#(get)}}"#)
-        let text = try #require(output.counted().files["Routes"])
+        let counted = OpenAPI.Generator.Output.counted(output.modules())
+        let text = try #require(counted.first?.files["Routes"])
 
-        #expect(output.counted().name == "Shop")
-        #expect(text.hasPrefix("#if (os(macOS) || os(Linux)) && !DEBUG\n    import Benchmark\n    import Shop\n    import Shop_Types\n"))
-        #expect(text.contains("Self.record(\"Shop.API.Orders.All.Get.route\", expected: 2)"))
-        #expect(text.contains("Self.record(\"Shop.API.Orders.Items.Get.route\", expected: 3)"))
+        #expect(counted.map(\.name) == ["Shop"])
+        #expect(text.hasPrefix("#if (os(macOS) || os(Linux)) && !DEBUG\n    import Benchmark\n    import Shop\n    import Testing\n"))
+        #expect(text.contains("Self.record(\"ShopContracts.API.Orders.All.Get.route\", expected: 2)"))
+        #expect(text.contains("Self.record(\"ShopContracts.API.Orders.Items.Get.route\", expected: 3)"))
     }
 }
 

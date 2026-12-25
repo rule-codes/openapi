@@ -118,7 +118,10 @@ let package = Package(
         .testTarget(
             name: "OpenAPI Interface Tests",
             dependencies: [
-                .target(name: "OpenAPI Interface")
+                .target(name: "OpenAPI Interface"),
+                .target(name: "OpenAPI"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
             ]
         ),
         .testTarget(

@@ -16,8 +16,6 @@ extension OpenAPI.Generator {
 
         private(set) var coding: Set<String> = []
 
-        private(set) var counts: OpenAPI.Map<Int> = [:]
-
         private var kinds: [String: String] = [:]
 
         private(set) var requests: OpenAPI.Map<String> = [:]
@@ -519,7 +517,6 @@ extension OpenAPI.Generator.Contracts {
 
                 """
         }
-        counts["\(operation).route"] = 1 + lines.count { $0.hasPrefix("\"") }
         let origin = call.route.origin.map { ["HTTP.Target.Origin(\(Name.literal($0)))"] } ?? []
         return """
             extension \(operation): \(call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation") {

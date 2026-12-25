@@ -91,7 +91,6 @@ extension OpenAPI.Generator {
             described: described.map(\.key),
             headers: headers,
             replied: replied,
-            counts: contracts.counts,
             reached: chain.reached,
             requests: contracts.requests,
             formats: profile.known

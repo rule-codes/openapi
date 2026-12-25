@@ -55,6 +55,9 @@
         "responses": {"200": {"description": "", "content": {"text/plain": {"schema": {"type": "string"}}}}}
       }
     },
+    "/status/": {
+      "get": {"responses": {"200": {"description": ""}}}
+    },
     "/files": {
       "post": {
         "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object", "required": ["file", "purpose"], "properties": {

@@ -91,9 +91,9 @@
                 }
             }
             try Self.write(modules, of: namespace, to: sources, over: old)
-            let counted = output.counted()
-            let earlier = try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(counted.name)/Generated")
-            try Self.write([counted], of: namespace, to: counts, over: earlier)
+            var counted: [File] = []
+            for module in modules { counted += try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(module.name)/Generated") }
+            try Self.write(OpenAPI.Generator.Output.counted(modules), of: namespace, to: counts, over: counted)
             try save(output.record)
             print("\(output.record.operations.count) operations and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")
             for gap in output.gaps { print(gap) }

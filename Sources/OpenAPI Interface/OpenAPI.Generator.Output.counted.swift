@@ -1,23 +1,45 @@
 extension OpenAPI.Generator.Output {
 
-    public func counted() -> Module {
-        let types = "\(namespace) Types"
-        let imports = ["Benchmark", "Testing", Self.imported(module), Self.imported(types)].sorted()
-        let calls = counts.map { "        Self.record(\"\($0.name)\", expected: \($0.element)) { Benchmark.consume(\($0.name)) }\n" }
+    public static func counted(_ modules: [Module]) -> [Module] {
+        modules.compactMap { module in
+            let calls = module.files.flatMap { routes(in: $0.element) }
+            guard !calls.isEmpty else { return nil }
+            return Module(name: module.name, files: ["Routes": text(calls, of: module.name)])
+        }
+    }
+
+    private static func routes(in text: String) -> [(name: String, count: Int)] {
+        var routes: [(name: String, count: Int)] = []
+        var isRoute = false
+        for line in text.split(separator: "\n") {
+            if line.hasPrefix("extension "), line.hasSuffix(": HTTP.Operation {") || line.hasSuffix(": HTTP.Acknowledged {") {
+                routes.append((line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", 1))
+            } else if line.contains(OpenAPI.Generator.Coverage.Route.opening) {
+                isRoute = line.hasSuffix("{")
+            } else if line == "    }" {
+                isRoute = false
+            } else if isRoute, line.drop(while: \.isWhitespace).first == "\"", let last = routes.indices.last {
+                routes[last].count += 1
+            }
+        }
+        return routes
+    }
+
+    private static func text(_ calls: [(name: String, count: Int)], of module: String) -> String {
+        let imports = ["Benchmark", "Testing", imported(module)].sorted()
+        let lines = calls.map { "        Self.record(\"\($0.name)\", expected: \($0.count)) { Benchmark.consume(\($0.name)) }\n" }
         var tests: [String] = []
-        for start in stride(from: 0, to: calls.count, by: 50) {
+        for start in stride(from: 0, to: lines.count, by: 50) {
             let number = start / 50 + 1
             tests.append(
-                "    @Test\n    func `Routes \(number)`() {\n" + calls[start..<min(start + 50, calls.count)].joined() + "    }\n"
+                "    @Test\n    func `Routes \(number)`() {\n" + lines[start..<min(start + 50, lines.count)].joined() + "    }\n"
             )
         }
-        guard !tests.isEmpty else { return Module(name: module, files: [:]) }
         let text =
             imports.map { "import \($0)\n" }.joined() + "\nextension Allocations {\n" + tests.joined(separator: "\n") + "}\n"
         let indented = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()
             .map { $0.isEmpty ? "\n" : "    \($0)\n" }.joined()
-        let file = "#if (os(macOS) || os(Linux)) && !DEBUG\n" + indented + "#endif\n"
-        return Module(name: module, files: ["Routes": OpenAPI.Generator.Layout().text(file)])
+        return OpenAPI.Generator.Layout().text("#if (os(macOS) || os(Linux)) && !DEBUG\n" + indented + "#endif\n")
     }
 
     static func imported(_ module: String) -> String {

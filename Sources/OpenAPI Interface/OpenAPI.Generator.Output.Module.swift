@@ -53,7 +53,7 @@ extension OpenAPI.Generator.Output {
     }
 
     private static func exports(_ modules: some Swift::Sequence<String>) -> String {
-        modules.map { "@_exported public import \($0)\n" }.joined()
+        modules.sorted().map { "@_exported public import \($0)\n" }.joined()
     }
 
     private static func sizes(_ contracts: OpenAPI.Map<String>) -> OpenAPI.Map<Int> {

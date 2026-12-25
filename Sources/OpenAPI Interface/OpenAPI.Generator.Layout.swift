@@ -38,7 +38,10 @@ extension OpenAPI.Generator.Layout {
         let lists = groups.filter { line[$0.open] != "{" }
         let sides = Self.split(line, at: ": ")
         let widest = lists.max { $0.close - $0.open < $1.close - $1.open }.flatMap { $0.open + 1 < $0.close ? $0 : nil }
-        if sides.count == 2, widest.map({ line[$0.open] == "<" }) ?? true {
+        let isType = widest.map { group in
+            line[group.open] == "<" || line[group.open] == "[" && Self.split(Array(line[(group.open + 1)..<group.close]), at: ", ").count == 1
+        }
+        if sides.count == 2, isType ?? true {
             let isOpen = sides[1].suffix(2) == [" ", "{"]
             let type = isOpen ? Array(sides[1].dropLast(2)) : sides[1]
             let isWhole = isOpen && indent + line.count - 2 <= width

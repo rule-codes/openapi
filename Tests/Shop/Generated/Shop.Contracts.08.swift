@@ -1,31 +1,132 @@
 #if Compiled
+    public import Form
+    public import HTTP
+    import HTTP_Router_Form
+    public import HTTP_Router_Interface
+    public import HTTP_Router_Reply
+    public import HTTP_Router_XML
+    import IETF_RFC_9110
+    public import Interface
     public import Shop_Types
+    public import XML
 
-    extension Shop {
-        public struct Path: Sendable {
-            let contract: ShopContracts.API
-
-            public init(_ api: ShopContracts.API) { contract = api }
+    extension ShopContracts {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+        public struct API: API.Interface, Sendable {
+            public protocol Interface {
+                var counters: ShopContracts.API.Counters { get }
+                var orders: ShopContracts.API.Orders { get }
+                var status: ShopContracts.API.Status { get }
+                var files: ShopContracts.API.Files { get }
+                var grants: ShopContracts.API.Grants { get }
+                func assumeRole(_ request: ShopContracts.API.Request.AssumeRole) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole
+            }
         }
     }
 
-    extension Shop.Path {
-        public var counters: Shop.Path.Counters { .init(contract: contract) }
+    extension ShopContracts.API: HTTP.Interface {}
 
-        public var orders: Shop.Path.Orders { .init(contract: contract) }
+    extension ShopContracts.API.AssumeRole: HTTP.Operation {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .post
+            "v1"
+            HTTP.Body.form(ShopContracts.API.Request.AssumeRole.self, in: .dotted, marks: ["Action": "AssumeRole", "Version": "1"])
+        }
 
-        public var files: Shop.Path.Files { .init(contract: contract) }
+        public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<ShopContracts.API.Reply.AssumeRole>, Shop.Failure.Refusal> {
+            .init(HTTP.Reply.XML(ShopContracts.API.Reply.AssumeRole.markup, as: "AssumeRoleResult", within: "AssumeRoleResponse"), or: Shop.Failure.refusal)
+        }
+    }
 
-        public var grants: Shop.Path.Grants { .init(contract: contract) }
+    extension ShopContracts.API {
+        public enum Request {}
+    }
 
-        public func counter(_ counterId: UInt64) -> Shop.Path.Counter { .init(contract: contract, counterId: counterId) }
+    extension ShopContracts.API.Request {
+        public struct AssumeRole: Hashable, Sendable, Form.Coded {
+            public var role: String
+            public var tags: [ShopContracts.API.Request.AssumeRole.Tags]?
 
-        public func order(_ orderId: String) -> Shop.Path.Order { .init(contract: contract, orderId: orderId) }
+            public init(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) {
+                self.role = role
+                self.tags = tags
+            }
+        }
+    }
 
-        public func file(_ fileId: String) -> Shop.Path.File { .init(contract: contract, fileId: fileId) }
+    extension ShopContracts.API {
+        public enum Reply {}
+    }
 
-        public func assumeRole(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole {
-            try await self.contract.assumeRole(ShopContracts.API.Request.AssumeRole(role: role, tags: tags))
+    extension ShopContracts.API.Reply {
+        public struct AssumeRole: Hashable, Sendable, XML.Coded {
+            public var arn: String
+
+            public init(arn: String) {
+                self.arn = arn
+            }
+        }
+    }
+
+    extension ShopContracts.API.Request.AssumeRole.Tags {
+        public static var fields: Shop.Choices<Self> {
+            .init(
+                read: { (node: Form.Node) throws(Form.Error) in
+                    Self(
+                        key: try Form.Member("Key", String.fields).read(from: node)
+                    )
+                },
+                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
+                    var members: [Form.Node.Member] = []
+                    try Form.Member("Key", String.fields).write(value.key, into: &members)
+                    node = Form.Node(record: members)
+                }
+            )
+        }
+    }
+
+    extension ShopContracts.API.Request.AssumeRole {
+        public static var fields: Shop.Choices<Self> {
+            .init(
+                read: { (node: Form.Node) throws(Form.Error) in
+                    Self(
+                        role: try Form.Member("Role", String.fields).read(from: node),
+                        tags: try Form.Member("Tags", Form.Optional(Form.Numbered(ShopContracts.API.Request.AssumeRole.Tags.fields, under: "member"))).read(from: node)
+                    )
+                },
+                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
+                    var members: [Form.Node.Member] = []
+                    try Form.Member("Role", String.fields).write(value.role, into: &members)
+                    try Form.Member("Tags", Form.Optional(Form.Numbered(ShopContracts.API.Request.AssumeRole.Tags.fields, under: "member"))).write(value.tags, into: &members)
+                    node = Form.Node(record: members)
+                }
+            )
+        }
+    }
+
+    extension ShopContracts.API.Request.AssumeRole {
+        public struct Tags: Hashable, Sendable, Form.Coded {
+            public var key: String
+
+            public init(key: String) {
+                self.key = key
+            }
+        }
+    }
+
+    extension ShopContracts.API.Reply.AssumeRole {
+        public static var markup: XML.Coder<Self> {
+            .init(
+                read: { (xml: XML) throws(XML.Error) in
+                    Self(
+                        arn: try XML.Member("Arn", String.markup).required(in: xml)
+                    )
+                },
+                write: { (value: Self, xml: inout XML) throws(XML.Error) in
+                    try XML.Member("Arn", String.markup).write(value.arn, into: &xml)
+                }
+            )
         }
     }
 #endif

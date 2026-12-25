@@ -45,7 +45,7 @@ extension OpenAPI.Generator.Support {
             ("HTTP", true, has("HTTP.")),
             (
                 "HTTP_Router", hasMultipart || hasHeaders || hasMedia,
-                hasMultipart || hasHeaders || hasMedia || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<")
+                hasMultipart || hasHeaders || hasMedia || has("HTTP.Body.Coded(") || has("HTTP.Segment(") || has("HTTP.Segment.Value<")
                     || has("HTTP.Segments.Reserved<") || has("HTTP.Segments.Address<")
                     || has("HTTP.Target.Origin(") || has("HTTP.Query.Pair(")
                     || has("HTTP.Header.Exact<") || has("HTTP.Reply.Cases<")

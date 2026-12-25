@@ -24,8 +24,6 @@ extension OpenAPI.Generator {
 
         public var replied: OpenAPI.Map<[String]>
 
-        public var counts: OpenAPI.Map<Int>
-
         var reached: OpenAPI.Map<[String]>
 
         var requests: OpenAPI.Map<String>

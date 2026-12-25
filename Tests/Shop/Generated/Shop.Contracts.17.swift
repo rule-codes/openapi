@@ -1,14 +1,10 @@
 #if Compiled
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct File: Sendable {
+    extension Shop.Path.Order {
+        public struct Notes: Sendable {
             let contract: ShopContracts.API
-            let fileId: String
+            let orderId: String
         }
-    }
-
-    extension Shop.Path.File {
-        public var content: Shop.Path.File.Content { .init(contract: contract, fileId: fileId) }
     }
 #endif
