@@ -49,7 +49,6 @@ extension OpenAPI.Generator.Tree {
             }
         }
         let below = Below(paths, places.map(\.words))
-        // A route with a fixed query goes first: the plain one of its path would take its requests.
         for (path, query, words, item) in places.filter({ !$0.query.isEmpty }) + places.filter({ $0.query.isEmpty }) {
             for method in Self.methods {
                 guard let operation = item.operations[method] else { continue }

@@ -114,8 +114,6 @@ extension OpenAPI.Generator.Route {
         )
     }
 
-    /// The word under which a path word becomes a member of a contract: one that `@Interface`
-    /// declares for itself is told apart from it, as such an operation's name is.
     private static func member(_ word: String) -> String {
         OpenAPI.Generator.Name.reserved.contains(OpenAPI.Generator.Name(word).property) ? "\(word) value" : word
     }
