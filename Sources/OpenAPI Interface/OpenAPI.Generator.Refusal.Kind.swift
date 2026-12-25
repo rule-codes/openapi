@@ -1,0 +1,13 @@
+extension OpenAPI.Generator.Refusal {
+
+    public enum Kind: String, Sendable, Hashable {
+
+        case operation = "operations"
+
+        case step = "steps"
+
+        case type = "types"
+
+        case value = "values"
+    }
+}

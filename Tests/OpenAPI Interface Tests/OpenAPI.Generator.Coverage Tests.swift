@@ -1,0 +1,85 @@
+import OpenAPI_Interface
+import Testing
+
+@Suite struct `OpenAPI.Generator.Coverage Tests` {}
+
+extension `OpenAPI.Generator.Coverage Tests` {
+
+    typealias Shop = `OpenAPI Interface Tests`
+
+    static func output() throws -> OpenAPI.Generator.Output {
+        let get = Shop.operation()
+        return try Shop.output(
+            paths: """
+                {"/orders": {"get": \(get), "post": \(get)}, "/orders/{order_id}/items/{id}": {"get": \(get)},
+                 "/orders/{order_id}.pdf": {"get": \(get)}}
+                """
+        )
+    }
+
+    static func route(_ lines: String...) -> String {
+        """
+        extension Shop.Orders.List: HTTP.Operation {
+            @HTTP.Route<Input>.Builder
+            public static var route: HTTP.Route<Input> {
+        \(lines.map { "        \($0)\n" }.joined())    }
+        }
+        """
+    }
+}
+
+extension `OpenAPI.Generator.Coverage Tests` {
+
+    @Test
+    func `the generated files cover all that has words`() throws {
+        let output = try Self.output()
+        let coverage = OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element))
+        #expect(coverage.missing == ["GET /orders/{order_id}.pdf"])
+        #expect(coverage.gaps == output.gaps)
+        #expect(coverage.foreign.isEmpty)
+        #expect(coverage.unread.isEmpty)
+        #expect(!coverage.isComplete)
+    }
+
+    @Test
+    func `routes written by hand are compared by method and path, whatever they call a parameter`() throws {
+        let coverage = OpenAPI.Generator.Coverage(
+            try Self.output(),
+            sources: [
+                Self.route(".get", "\"orders\"", "HTTP.Query.form(Shop.Page.self)"),
+                Self.route(".get", "\"orders\"", "\\.order", "HTTP.Segment(\"items\")", "\\.item"),
+                Self.route(".get", "\"orders\"", "HTTP.Segment.Value<String>(ending: \".pdf\")"),
+                Self.route(".delete", "\"orders\"", "\\.id"),
+                Self.route(".get", "\"shops\"", "Shop.Address.Part()"),
+            ]
+        )
+        #expect(coverage.missing == ["POST /orders"])
+        #expect(coverage.foreign == ["DELETE /orders/{id}"])
+        #expect(coverage.unread == ["GET /shops/Shop.Address.Part()"])
+    }
+
+    @Test
+    func `a package is complete when it has each operation and each has its models`() throws {
+        let output = try Shop.output(paths: #"{"/orders": {"get": \#(Shop.operation())}}"#)
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
+        #expect(OpenAPI.Generator.Coverage(output, sources: []).description == "missing: GET /orders")
+    }
+
+    @Test
+    func `a body and a reply without a model are listed`() throws {
+        let output = try Shop.output(
+            paths: """
+                {"/files": {"post": {"requestBody": {"content": {"image/png": {}}},
+                                     "responses": {"200": {"description": "", "content": {"text/html": {}}}}}}}
+                """
+        )
+        let coverage = OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element))
+        #expect(!coverage.isComplete)
+        #expect(
+            coverage.description == """
+                body without a model: POST /files (image/png)
+                reply without a model: POST /files (text/html)
+                """
+        )
+    }
+}

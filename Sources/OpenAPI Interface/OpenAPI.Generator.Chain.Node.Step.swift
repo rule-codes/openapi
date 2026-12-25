@@ -4,6 +4,10 @@ extension OpenAPI.Generator.Chain.Node {
 
         let names: [String]
 
+        let entry: String
+
+        let given: String?
+
         var node: OpenAPI.Generator.Chain.Node
     }
 }
@@ -15,6 +19,7 @@ extension OpenAPI.Generator.Chain.Node.Step {
     private static let endings = ["_id", "_number", "_name", "_slug", "_sha", "_login", "_username"]
 
     var name: String? {
+        if let given { return given }
         guard let last = names.last, !Self.general.contains(last) else { return nil }
         let ending = Self.endings.first(where: last.hasSuffix) ?? ""
         return OpenAPI.Generator.Name(String(last.dropLast(ending.count))).property

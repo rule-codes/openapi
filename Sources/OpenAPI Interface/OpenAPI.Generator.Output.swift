@@ -4,9 +4,7 @@ extension OpenAPI.Generator {
 
         public var files: OpenAPI.Map<String>
 
-        public var operations: OpenAPI.Map<String>
-
-        public var types: OpenAPI.Map<String>
+        public var record: Record
 
         public var gaps: [Gap]
     }

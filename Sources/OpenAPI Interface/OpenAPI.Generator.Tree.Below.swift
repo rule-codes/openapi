@@ -2,9 +2,9 @@ extension OpenAPI.Generator.Tree {
 
     struct Below {
 
-        private var any: Set<String> = []
+        private var any: Set<[Route.Word]> = []
 
-        private var parameters: Set<String> = []
+        private var parameters: Set<[Route.Word]> = []
 
         private(set) var hasChange = false
     }
@@ -12,21 +12,21 @@ extension OpenAPI.Generator.Tree {
 
 extension OpenAPI.Generator.Tree.Below {
 
-    init(_ paths: OpenAPI.Paths) {
+    init(_ paths: OpenAPI.Paths, _ places: [[OpenAPI.Generator.Route.Word]]) {
         self.init()
-        for (path, item) in paths.items {
+        for (_, item) in paths.items {
             hasChange = hasChange || item.operations[.put] != nil || item.operations[.patch] != nil
-            var parent = path[...]
-            while let slash = parent.lastIndex(of: "/"), slash > parent.startIndex {
-                let word = parent[parent.index(after: slash)...]
-                parent = parent[..<slash]
-                any.insert(String(parent))
-                if word.hasPrefix("{") { parameters.insert(String(parent)) }
+        }
+        for words in places {
+            for index in words.indices.dropFirst() {
+                let place = Array(words[..<index])
+                any.insert(place)
+                if words[index].literal == nil { parameters.insert(place) }
             }
         }
     }
 
-    func hasAny(_ path: OpenAPI.Path) -> Bool { any.contains(path.description) }
+    func hasAny(_ words: [OpenAPI.Generator.Route.Word]) -> Bool { any.contains(words) }
 
-    func hasParameter(_ path: OpenAPI.Path) -> Bool { parameters.contains(path.description) }
+    func hasParameter(_ words: [OpenAPI.Generator.Route.Word]) -> Bool { parameters.contains(words) }
 }

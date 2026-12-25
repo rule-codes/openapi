@@ -6,9 +6,81 @@ extension OpenAPI.Generator {
 
         public var root: OpenAPI.Path
 
-        public init(namespace: String, root: OpenAPI.Path = OpenAPI.Path([])) {
+        public var spelling: Spelling
+
+        public var operations: OpenAPI.Map<String>
+
+        public var steps: OpenAPI.Map<String>
+
+        public var types: OpenAPI.Map<String>
+
+        public var values: OpenAPI.Map<OpenAPI.Map<[String]>>
+
+        public init(
+            namespace: String,
+            root: OpenAPI.Path = OpenAPI.Path([]),
+            spelling: Spelling = Spelling(),
+            operations: OpenAPI.Map<String> = [:],
+            steps: OpenAPI.Map<String> = [:],
+            types: OpenAPI.Map<String> = [:],
+            values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:]
+        ) {
             self.namespace = namespace
             self.root = root
+            self.spelling = spelling
+            self.operations = operations
+            self.steps = steps
+            self.types = types
+            self.values = values
         }
+    }
+}
+
+extension OpenAPI.Generator.Profile {
+
+    public init(_ value: IETF.RFC.`8259`.Value) throws(OpenAPI.Error) {
+        let location = JSON_Schema.Location()
+        var namespace: String?
+        var profile = Self(namespace: "")
+        for (name, member) in try OpenAPI.Map(members: value, at: location) {
+            let place = location.appending(name)
+            switch name {
+            case "namespace": namespace = try member.text(at: place)
+            case "root": profile.root = try Self.path(member, at: place)
+            case "spelling": profile.spelling = try Spelling(member, at: place)
+            case "operations": profile.operations = try OpenAPI.Map(texts: member, at: place)
+            case "steps": profile.steps = try OpenAPI.Map(texts: member, at: place)
+            case "types": profile.types = try OpenAPI.Map(texts: member, at: place)
+            case "values": profile.values = try Self.values(member, at: place)
+            default: throw .unexpected(member, at: place)
+            }
+        }
+        guard let namespace else { throw .missing("namespace", at: location) }
+        profile.namespace = namespace
+        self = profile
+    }
+
+    private static func path(
+        _ value: IETF.RFC.`8259`.Value,
+        at location: JSON_Schema.Location
+    ) throws(OpenAPI.Error) -> OpenAPI.Path {
+        guard let path = OpenAPI.Path(try value.text(at: location)) else { throw .unexpected(value, at: location) }
+        return path
+    }
+
+    private static func values(
+        _ value: IETF.RFC.`8259`.Value,
+        at location: JSON_Schema.Location
+    ) throws(OpenAPI.Error) -> OpenAPI.Map<OpenAPI.Map<[String]>> {
+        var values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:]
+        for (schema, properties) in try OpenAPI.Map(members: value, at: location) {
+            let place = location.appending(schema)
+            var told: OpenAPI.Map<[String]> = [:]
+            for (property, list) in try OpenAPI.Map(members: properties, at: place) {
+                told[property] = try list.texts(at: place.appending(property))
+            }
+            values[schema] = told
+        }
+        return values
     }
 }

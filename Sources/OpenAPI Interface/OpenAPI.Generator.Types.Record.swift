@@ -15,6 +15,7 @@ extension OpenAPI.Generator.Types {
         _ encoding: Encoding
     ) throws(OpenAPI.Error) -> Record {
         let full = "\(holder).\(name)"
+        declare(name, in: holder)
         var body: [String] = []
         let all = try fields(shape, in: full, encoding, &body)
         let fields = all.filter { !$0.optional } + all.filter(\.optional)

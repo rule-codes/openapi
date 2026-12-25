@@ -1,0 +1,180 @@
+import OpenAPI_Interface
+import Testing
+
+@Suite struct `OpenAPI.Generator.Profile Tests` {}
+
+extension `OpenAPI.Generator.Profile Tests` {
+
+    typealias Shop = `OpenAPI Interface Tests`
+
+    static func profile(_ text: String) throws -> OpenAPI.Generator.Profile {
+        try OpenAPI.Generator.Profile(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
+    }
+
+    static let one = Shop.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##)
+
+    static let order = #"{"order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
+}
+
+extension `OpenAPI.Generator.Profile Tests` {
+
+    @Test
+    func `a profile is read from its file`() throws {
+        let profile = try Self.profile(
+            """
+            {"namespace": "Shop", "root": "/v1", "spelling": {"separator": ".", "ending": ".json"},
+             "operations": {"GET /v1/orders": "all"}, "steps": {"/v1/orders/{id}": "order"},
+             "types": {"order": "Purchase"}, "values": {"order": {"state": ["open", "paid"]}}}
+            """
+        )
+        let expected = OpenAPI.Generator.Profile(
+            namespace: "Shop",
+            root: try #require(OpenAPI.Path("/v1")),
+            spelling: .init(separator: ".", ending: ".json"),
+            operations: ["GET /v1/orders": "all"],
+            steps: ["/v1/orders/{id}": "order"],
+            types: ["order": "Purchase"],
+            values: ["order": ["state": ["open", "paid"]]]
+        )
+        #expect(profile == expected)
+    }
+
+    @Test
+    func `a profile without a namespace is refused`() {
+        #expect(throws: OpenAPI.Error.missing("namespace", at: JSON_Schema.Location())) { try Self.profile("{}") }
+    }
+
+    @Test
+    func `a profile with an entry the generator does not know is refused`() {
+        #expect(throws: OpenAPI.Error.unexpected("x", at: JSON_Schema.Location(["name"]))) {
+            try Self.profile(#"{"namespace": "Shop", "name": "x"}"#)
+        }
+    }
+}
+
+extension `OpenAPI.Generator.Profile Tests` {
+
+    @Test
+    func `an operation, a type and a step take the names of the profile`() throws {
+        let output = try Shop.output(
+            paths: #"{"/orders/{id}": {"get": \#(Self.one)}}"#,
+            schemas: Self.order,
+            profile: .init(
+                namespace: "Shop",
+                operations: ["GET /orders/{id}": "fetch"],
+                steps: ["/orders/{id}": "order"],
+                types: ["order": "Purchase"]
+            )
+        )
+        #expect(output.record.operations == ["GET /orders/{id}": "orders.fetch(id:)"])
+        #expect(output.record.calls == ["GET /orders/{id}": "order(_:).fetch"])
+        #expect(output.record.types == ["order": "Purchase"])
+        let contract = try #require(output.files["API.Orders"])
+        #expect(contract.contains("func fetch(id: String) async throws(Shop.Failure) -> Shop.Purchase\n"))
+        #expect(output.files["Path"]?.contains("public func order(_ id: String) -> Shop.Path.Order {") == true)
+        #expect(output.files["Path.Order"]?.contains("{ try await self.contract.orders.fetch(id: self.id) }") == true)
+        #expect(output.files["Types.Purchase"]?.contains("    public struct Purchase: ") == true)
+    }
+
+    @Test(arguments: [
+        (OpenAPI.Generator.Profile(namespace: "Shop", operations: ["GET /orders": "all"]), "operations", "GET /orders", "unknown"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", operations: ["GET /orders/{id}": "all orders"]), "operations", "GET /orders/{id}", "invalid"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", operations: ["GET /orders/{id}": "call"]), "operations", "GET /orders/{id}", "taken"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", steps: ["/orders/{order}": "order"]), "steps", "/orders/{order}", "unknown"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", steps: ["/orders/{id}": "Order"]), "steps", "/orders/{id}", "invalid"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", types: ["purchase": "Purchase"]), "types", "purchase", "unknown"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", types: ["order": "purchase"]), "types", "order", "invalid"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", types: ["order": "String"]), "types", "order", "taken"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", values: ["order": ["id": ["a"]]]), "values", "order", "unknown"),
+    ])
+    func `an entry that does not fit the description is refused by name`(
+        profile: OpenAPI.Generator.Profile,
+        kind: String,
+        entry: String,
+        reason: String
+    ) throws {
+        let error = #expect(throws: OpenAPI.Generator.Error.self) {
+            try Shop.output(paths: #"{"/orders/{id}": {"get": \#(Self.one)}}"#, schemas: Self.order, profile: profile)
+        }
+        guard case .profile(let refusals)? = error else {
+            Issue.record("the profile was not refused")
+            return
+        }
+        #expect(refusals.map(\.entry) == [entry])
+        #expect(refusals.map(\.kind.rawValue) == [kind])
+        #expect(refusals.map { String(describing: $0.reason) } == [reason])
+    }
+
+    @Test
+    func `a separator splits a path word, and the last part is the call`() throws {
+        let output = try Shop.output(
+            paths: #"{"/chat.postMessage": {"post": \#(Shop.operation())}, "/users.list": {"get": \#(Shop.operation())}}"#,
+            profile: .init(namespace: "Shop", spelling: .init(separator: "."))
+        )
+        #expect(output.record.operations == ["POST /chat.postMessage": "chat.postMessage()", "GET /users.list": "users.list()"])
+        #expect(output.record.calls == ["POST /chat.postMessage": "chat.postMessage", "GET /users.list": "users.list"])
+        #expect(output.files["API.Chat"]?.contains("        .post\n        \"chat.postMessage\"\n") == true)
+    }
+
+    @Test
+    func `the ending of a path is no part of its words, and stays in its route`() throws {
+        let get = #"{"get": \#(Shop.operation())}"#
+        let paths = #"{"/calls.json": \#(get), "/calls/{sid}.json": \#(get), "/calls/{sid}/events.json": \#(get)}"#
+        let output = try Shop.output(paths: paths, profile: .init(namespace: "Shop", spelling: .init(ending: ".json")))
+        #expect(output.gaps.isEmpty)
+        #expect(
+            output.record.operations == [
+                "GET /calls/{sid}/events.json": "calls.events.get(sid:)",
+                "GET /calls.json": "calls.get()",
+                "GET /calls/{sid}.json": "calls.get(sid:)",
+            ]
+        )
+        #expect(output.files["API.Calls"]?.contains("        .get\n        \"calls.json\"\n") == true)
+        let member = "        \"calls\"\n        HTTP.Segment.Value<String>(ending: \".json\")\n"
+        #expect(output.files["API.Calls"]?.contains(member) == true)
+        #expect(output.files["API.Calls.Events"]?.contains("        \"calls\"\n        \\.sid\n        \"events.json\"\n") == true)
+        #expect(try Shop.output(paths: paths).gaps.map(\.operation) == ["GET /calls/{sid}.json"])
+    }
+
+    @Test
+    func `the values of the profile tell the members of a union apart`() throws {
+        let event = #"{"type": "object", "required": ["event"], "properties": {"event": {"type": "string"}}}"#
+        let output = try Shop.output(
+            paths: ##"{"/events": {"get": \##(Shop.operation(reply: ##"{"$ref": "#/components/schemas/event"}"##))}}"##,
+            schemas: ##"""
+                {"event": {"anyOf": [{"$ref": "#/components/schemas/labeled"}, {"$ref": "#/components/schemas/unlabeled"}]},
+                 "labeled": \##(event), "unlabeled": \##(event)}
+                """##,
+            profile: .init(
+                namespace: "Shop",
+                values: ["labeled": ["event": ["labeled"]], "unlabeled": ["event": ["unlabeled", "label_removed"]]]
+            )
+        )
+        let text = try #require(output.files["Types.Event"])
+        #expect(
+            text.contains(
+                """
+                                    if json.isObject && json["event"] == .string("labeled") { return .labeled(try Shop.Labeled.coder.parse(json: json)) }
+                                    if json.isObject && (json["event"] == .string("unlabeled") || json["event"] == .string("label_removed")) { return .unlabeled(try Shop.Unlabeled.coder.parse(json: json)) }
+
+                """
+            )
+        )
+    }
+
+    @Test
+    func `values for a property the schema does not have are refused`() {
+        let schemas = ##"""
+            {"event": {"anyOf": [{"$ref": "#/components/schemas/a"}, {"$ref": "#/components/schemas/b"}]},
+             "a": {"type": "object", "properties": {"id": {"type": "string"}}},
+             "b": {"type": "object", "properties": {"id": {"type": "string"}}}}
+            """##
+        #expect(throws: OpenAPI.Generator.Error.self) {
+            try Shop.output(
+                paths: ##"{"/events": {"get": \##(Shop.operation(reply: ##"{"$ref": "#/components/schemas/event"}"##))}}"##,
+                schemas: schemas,
+                profile: .init(namespace: "Shop", values: ["a": ["kind": ["a"]]])
+            )
+        }
+    }
+}

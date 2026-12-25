@@ -7,3 +7,14 @@ extension OpenAPI.Generator {
         public var kind: Kind
     }
 }
+
+extension OpenAPI.Generator.Gap: CustomStringConvertible {
+
+    public var description: String {
+        switch kind {
+        case .path: "path without words: \(operation)"
+        case .body(let media): "body without a model: \(operation) (\(media))"
+        case .reply(let media): "reply without a model: \(operation) (\(media))"
+        }
+    }
+}

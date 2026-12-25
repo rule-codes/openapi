@@ -13,11 +13,20 @@ let package = Package(
     products: [
         .library(name: "OpenAPI", targets: ["OpenAPI"]),
         .library(name: "OpenAPI Interface", targets: ["OpenAPI Interface"]),
+        .library(name: "OpenAPI Interface Command", targets: ["OpenAPI Interface Command"]),
+    ],
+    traits: [
+        .trait(
+            name: "Command",
+            description: "OpenAPI Interface Command: the command with which a vendor's package writes and checks its own interface"
+        )
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
         .package(url: "https://github.com/rule-codes/json-schema", branch: "main"),
+        .package(url: "https://github.com/rule-codes/command", branch: "main"),
+        .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
     ],
     targets: [
         .target(
@@ -34,6 +43,14 @@ let package = Package(
                 .target(name: "OpenAPI")
             ]
         ),
+        .target(
+            name: "OpenAPI Interface Command",
+            dependencies: [
+                .target(name: "OpenAPI Interface"),
+                .product(name: "Command", package: "command", condition: .when(traits: ["Command"])),
+                .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
+            ]
+        ),
         .testTarget(
             name: "OpenAPI Tests",
             dependencies: [
@@ -44,6 +61,15 @@ let package = Package(
             name: "OpenAPI Interface Tests",
             dependencies: [
                 .target(name: "OpenAPI Interface")
+            ]
+        ),
+        .testTarget(
+            name: "OpenAPI Interface Command Tests",
+            dependencies: [
+                .target(name: "OpenAPI Interface Command"),
+                .product(name: "Command", package: "command", condition: .when(traits: ["Command"])),
+                .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
+                .product(name: "File System Test Support", package: "file-system", condition: .when(traits: ["Command"])),
             ]
         ),
     ],

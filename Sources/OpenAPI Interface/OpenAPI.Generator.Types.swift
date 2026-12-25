@@ -2,11 +2,17 @@ extension OpenAPI.Generator {
 
     struct Types {
 
-        let space: String
+        let profile: Profile
 
         var schemas: Schemas
 
         private let names: [String: String]
+
+        private var told: Set<String> = []
+
+        private(set) var nestedNames: Set<String> = []
+
+        private(set) var refusals: [OpenAPI.Generator.Refusal]
 
         var loops: Loops
 
@@ -30,27 +36,46 @@ extension OpenAPI.Generator.Types {
 
     init(document: OpenAPI.Document, profile: OpenAPI.Generator.Profile) {
         var names: [String: String] = [:]
+        var refusals: [OpenAPI.Generator.Refusal] = []
         var used: Set<String> = Name.taken.union(Name.shared)
-        for schema in document.components?.schemas?.names ?? [] {
+        for (schema, name) in profile.types {
+            if !Name.isType(name) {
+                refusals.append(.init(kind: .type, entry: schema, reason: .invalid))
+            } else if !used.insert(name).inserted {
+                refusals.append(.init(kind: .type, entry: schema, reason: .taken))
+            }
+            names[schema] = name
+        }
+        for schema in document.components?.schemas?.names ?? [] where names[schema] == nil {
             var name = Name(schema).type
             while used.contains(name) { name += "Value" }
             used.insert(name)
             names[schema] = name
         }
         self.init(
-            space: profile.namespace,
+            profile: profile,
             schemas: OpenAPI.Generator.Schemas(document),
             names: names,
+            refusals: refusals,
             loops: OpenAPI.Generator.Loops()
         )
     }
 
-    private init(space: String, schemas: OpenAPI.Generator.Schemas, names: [String: String], loops: OpenAPI.Generator.Loops) {
-        self.space = space
+    private init(
+        profile: OpenAPI.Generator.Profile,
+        schemas: OpenAPI.Generator.Schemas,
+        names: [String: String],
+        refusals: [OpenAPI.Generator.Refusal],
+        loops: OpenAPI.Generator.Loops
+    ) {
+        self.profile = profile
         self.schemas = schemas
         self.names = names
+        self.refusals = refusals
         self.loops = loops
     }
+
+    var space: String { profile.namespace }
 
     mutating func drain() -> String {
         defer { nested = [] }
@@ -80,7 +105,17 @@ extension OpenAPI.Generator.Types {
             }
             files["Types.\(name)"] = "extension \(space) {\n\(text)}\n" + drain()
         }
+        for schema in profile.types.names where written[schema] == nil {
+            refusals.append(.init(kind: .type, entry: schema, reason: .unknown))
+        }
+        for schema in profile.values.names where !told.contains(schema) {
+            refusals.append(.init(kind: .value, entry: schema, reason: .unknown))
+        }
         return files
+    }
+
+    mutating func declare(_ name: String, in holder: String) {
+        if holder != space { nestedNames.insert("\(holder).\(name)") }
     }
 }
 
@@ -193,7 +228,7 @@ extension OpenAPI.Generator.Types {
         return "\(holder).\(name)"
     }
 
-    private func enumeration(
+    private mutating func enumeration(
         _ shape: Shape,
         named property: String,
         in holder: String,
@@ -210,6 +245,7 @@ extension OpenAPI.Generator.Types {
         }
         guard cases.count == values.count, values.count > 1 else { return "String" }
         let name = Self.fresh(Name(property).type, in: holder, &used)
+        declare(name, in: holder)
         body.append(Self.enumeration(name, cases, encoding))
         let type = "\(holder).\(name)"
         return texts.count > values.count && encoding.isForm ? "\(space).Change<\(type)>" : type
@@ -225,6 +261,7 @@ extension OpenAPI.Generator.Types {
         _ encoding: Encoding
     ) throws(OpenAPI.Error) -> String {
         let full = "\(holder).\(name)"
+        declare(name, in: holder)
         var body: [String] = []
         var used: Set<String> = []
         var members: [Member] = []
@@ -276,14 +313,19 @@ extension OpenAPI.Generator.Types {
                 required.append(name)
             }
             var text = "json.isObject"
-            for (name, value) in constants {
+            let told = try told(schema, shape)
+            for (name, values) in told {
+                let tests = values.map { "json[\(Name.literal(name))] == .string(\(Name.literal($0)))" }
+                text += tests.count == 1 ? " && \(tests[0])" : " && (\(tests.joined(separator: " || ")))"
+            }
+            for (name, value) in constants where told[name] == nil {
                 let literal = value.string.map { ".string(\(Name.literal($0)))" } ?? ".bool(\(value.bool == true))"
                 text += " && json[\(Name.literal(name))] == \(literal)"
             }
-            if constants.isEmpty, !required.isEmpty {
+            if constants.isEmpty, told.isEmpty, !required.isEmpty {
                 text += " && \(space).has(json, [\(required.map(Name.literal).joined(separator: ", "))])"
             }
-            return (text, constants.count * 100 + required.count)
+            return (text, (constants.count + told.count) * 100 + required.count)
 
         case .string:
             guard let values = shape.values, !values.isEmpty else { return ("json.isString", 0) }
@@ -295,6 +337,19 @@ extension OpenAPI.Generator.Types {
         case .array: return ("json.isArray", 0)
         case .null, nil: return ("true", 0)
         }
+    }
+
+    private mutating func told(_ schema: JSON_Schema, _ shape: Shape) throws(OpenAPI.Error) -> OpenAPI.Map<[String]> {
+        guard let target = OpenAPI.Generator.Schemas.reference(schema),
+            let name = OpenAPI.Components.name(of: target, in: \.schemas),
+            let values = profile.values[name]
+        else { return [:] }
+        for (property, texts) in values where shape.properties[property] == nil || texts.isEmpty {
+            let refusal = OpenAPI.Generator.Refusal(kind: .value, entry: "\(name).\(property)", reason: .unknown)
+            if !refusals.contains(refusal) { refusals.append(refusal) }
+        }
+        told.insert(name)
+        return values
     }
 
     private func alternatives(_ members: [Member]) -> String {

@@ -42,6 +42,10 @@ extension OpenAPI.Generator.Name {
         Self.started(words.isEmpty ? "Empty" : words.map(Self.capitalized).joined())
     }
 
+    static func isProperty(_ name: String) -> Bool { !name.isEmpty && Self(name).property == name }
+
+    static func isType(_ name: String) -> Bool { !name.isEmpty && Self(name).type == name }
+
     static func capitalized(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
 
     static func escaped(_ name: String) -> String { keywords.contains(name) ? "`\(name)`" : name }

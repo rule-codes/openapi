@@ -8,14 +8,14 @@ extension `OpenAPI Interface Tests` {
     static func output(
         paths: String,
         schemas: String = "{}",
-        root: OpenAPI.Path = OpenAPI.Path([])
+        profile: OpenAPI.Generator.Profile = .init(namespace: "Shop")
     ) throws -> OpenAPI.Generator.Output {
         let text = """
             {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
              "paths": \(paths), "components": {"schemas": \(schemas)}}
             """
         let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
-        return try OpenAPI.Generator(document, profile: .init(namespace: "Shop", root: root)).output()
+        return try OpenAPI.Generator(document, profile: profile).output()
     }
 
     static func operation(reply schema: String? = nil, _ rest: String = "") -> String {
@@ -38,14 +38,14 @@ extension `OpenAPI Interface Tests` {
                  "/orders/{order_id}/items": {"get": \(many), "post": \(one)}}
                 """
         )
-        #expect(output.operations["GET /orders"] == "orders.list()")
-        #expect(output.operations["POST /orders"] == "orders.create()")
-        #expect(output.operations["GET /orders/{order_id}"] == "orders.get(orderId:)")
-        #expect(output.operations["PUT /orders/{order_id}"] == "orders.replace(orderId:)")
-        #expect(output.operations["PATCH /orders/{order_id}"] == "orders.update(orderId:)")
-        #expect(output.operations["DELETE /orders/{order_id}"] == "orders.delete(orderId:)")
-        #expect(output.operations["POST /orders/{order_id}/cancel"] == "orders.cancel(orderId:)")
-        #expect(output.operations["GET /orders/{order_id}/items"] == "orders.items.list(orderId:)")
+        #expect(output.record.operations["GET /orders"] == "orders.list()")
+        #expect(output.record.operations["POST /orders"] == "orders.create()")
+        #expect(output.record.operations["GET /orders/{order_id}"] == "orders.get(orderId:)")
+        #expect(output.record.operations["PUT /orders/{order_id}"] == "orders.replace(orderId:)")
+        #expect(output.record.operations["PATCH /orders/{order_id}"] == "orders.update(orderId:)")
+        #expect(output.record.operations["DELETE /orders/{order_id}"] == "orders.delete(orderId:)")
+        #expect(output.record.operations["POST /orders/{order_id}/cancel"] == "orders.cancel(orderId:)")
+        #expect(output.record.operations["GET /orders/{order_id}/items"] == "orders.items.list(orderId:)")
         #expect(output.gaps.isEmpty)
     }
 
@@ -56,16 +56,16 @@ extension `OpenAPI Interface Tests` {
     func `a post beside a single get updates it, unless the vendor has a method for that`(extra: String, name: String) throws {
         let one = Self.operation(reply: #"{"type": "object", "properties": {"id": {"type": "string"}}}"#)
         let output = try Self.output(paths: #"{"/settings": {"get": \#(one), "post": \#(one)}\#(extra)}"#)
-        #expect(output.operations["POST /settings"] == name)
+        #expect(output.record.operations["POST /settings"] == name)
     }
 
     @Test
     func `a contract holds its operations with their routes, below the root of the profile`() throws {
         let output = try Self.output(
             paths: #"{"/v1/orders/{id}": {"get": \#(Self.operation(reply: #"{"type": "string"}"#))}, "/v2/orders": {"get": {}}}"#,
-            root: try #require(OpenAPI.Path("/v1"))
+            profile: .init(namespace: "Shop", root: try #require(OpenAPI.Path("/v1")))
         )
-        #expect(output.operations.names == ["GET /v1/orders/{id}"])
+        #expect(output.record.operations.names == ["GET /v1/orders/{id}"])
         let text = try #require(output.files["API.Orders"])
         #expect(
             text.hasSuffix(
@@ -141,7 +141,7 @@ extension `OpenAPI Interface Tests` {
                  "buyer": {"type": "object", "properties": {"last": {"$ref": "#/components/schemas/order"}}}}
                 """##
         )
-        #expect(output.types.names == ["order", "buyer"])
+        #expect(output.record.types.names == ["order", "buyer"])
         #expect(output.files["Types.Order"]?.contains("public var buyer: Shop.Buyer?\n") == true)
         #expect(output.files["Types.Buyer"]?.contains("public var last: Shop.Indirect<Shop.Order>?\n") == true)
     }

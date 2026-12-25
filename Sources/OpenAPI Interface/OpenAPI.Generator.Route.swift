@@ -26,7 +26,11 @@ extension OpenAPI.Generator {
 
 extension OpenAPI.Generator.Route {
 
-    var key: String { "\(method.rawValue.uppercased()) \(path)" }
+    var key: String { Self.key(method, path) }
+
+    static func key(_ method: OpenAPI.Method, _ path: some CustomStringConvertible) -> String {
+        "\(method.rawValue.uppercased()) \(path)"
+    }
 
     var variables: [String] {
         words.compactMap { word in
@@ -45,18 +49,24 @@ extension OpenAPI.Generator.Route {
         _ words: [Word],
         _ item: OpenAPI.Item,
         _ below: OpenAPI.Generator.Tree.Below,
+        _ profile: OpenAPI.Generator.Profile,
         _ schemas: inout OpenAPI.Generator.Schemas
     ) throws(OpenAPI.Error) {
-        let isAction = Self.isAction(words, item, hasParameter: below.hasParameter(path))
-        let holds = isAction && below.hasAny(path)
+        let hasParameter = below.hasParameter(words)
+        let isAction =
+            Self.isAction(words, item, hasParameter: hasParameter)
+            || profile.spelling.splits(path.segments.last) && Self.methods(item).count == 1
+        let holds = isAction && below.hasAny(words)
         let reply = try Self.reply(operation, schemas.document)
         let literals = words.compactMap(\.literal)
         let lists = try Self.lists(reply, &schemas)
         let name: String
-        if isAction {
+        if let given = profile.operations[Self.key(method, path)] {
+            name = given
+        } else if isAction {
             name = holds ? "callAsFunction" : OpenAPI.Generator.Name(literals.last ?? "").property
         } else if method == .post,
-            try Self.updates(words, item, hasParameter: below.hasParameter(path), hasChange: below.hasChange, &schemas)
+            try Self.updates(words, item, hasParameter: hasParameter, hasChange: below.hasChange, &schemas)
         {
             name = "update"
         } else {
@@ -68,7 +78,7 @@ extension OpenAPI.Generator.Route {
             words: words,
             place: isAction && !holds ? literals.dropLast() : literals,
             name: name,
-            isAction: isAction,
+            isAction: isAction && !holds,
             parameters: try Self.parameters(operation, item, schemas.document),
             body: try operation.body.map { body throws(OpenAPI.Error) in
                 try schemas.document.resolve(body, in: \.bodies).content
@@ -80,7 +90,11 @@ extension OpenAPI.Generator.Route {
 
     private static func isAction(_ words: [Word], _ item: OpenAPI.Item, hasParameter: Bool) -> Bool {
         guard words.count > 1, words[words.count - 1].literal != nil, words[words.count - 2].literal == nil else { return false }
-        return !hasParameter && OpenAPI.Generator.Tree.methods.filter { item.operations[$0] != nil } == [.post]
+        return !hasParameter && methods(item) == [.post]
+    }
+
+    private static func methods(_ item: OpenAPI.Item) -> [OpenAPI.Method] {
+        OpenAPI.Generator.Tree.methods.filter { item.operations[$0] != nil }
     }
 
     private static func updates(

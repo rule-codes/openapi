@@ -11,11 +11,17 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `.package(url: "https://github.com/rule-codes/openapi", branch: "main")`
 - `.product(name: "OpenAPI", package: "openapi")`
 - `.product(name: "OpenAPI Interface", package: "openapi")`
+- `.product(name: "OpenAPI Interface Command", package: "openapi")`, which needs `traits: ["Command"]` on the `.package` line
 
 ## Products
 
 - `OpenAPI` (library)
 - `OpenAPI Interface` (library), which writes the Swift source of an `@Interface` client of the API a description gives: its contracts with their routes, its types, and a chain of calls over them
+- `OpenAPI Interface Command` (library), the command `OpenAPI.Generator.Command.main()` with which a vendor's package writes its interface from the description it keeps (`generate`), and lists what it lacks (`coverage`)
+
+## Traits
+
+- `Command`
 
 ## Platforms
 
@@ -78,7 +84,23 @@ Reads descriptions of OpenAPI 3.0 and 3.1. The names are those of 3.1. A schema 
 ### OpenAPI_Interface
 
 - `OpenAPI.Generator` (struct)
+- `OpenAPI.Generator.Coverage` (struct)
+- `OpenAPI.Generator.Error` (enum)
 - `OpenAPI.Generator.Gap` (struct)
 - `OpenAPI.Generator.Gap.Kind` (enum)
 - `OpenAPI.Generator.Output` (struct)
 - `OpenAPI.Generator.Profile` (struct)
+- `OpenAPI.Generator.Profile.Spelling` (struct)
+- `OpenAPI.Generator.Record` (struct)
+- `OpenAPI.Generator.Record.Change` (struct)
+- `OpenAPI.Generator.Refusal` (struct)
+- `OpenAPI.Generator.Refusal.Kind` (enum)
+- `OpenAPI.Generator.Refusal.Reason` (enum)
+
+### OpenAPI_Interface_Command
+
+- `OpenAPI.Generator.Command` (enum)
+- `OpenAPI.Generator.Command.Coverage` (struct)
+- `OpenAPI.Generator.Command.Error` (enum)
+- `OpenAPI.Generator.Command.Generate` (struct)
+- `OpenAPI.Generator.Command.Places` (struct)

@@ -1,0 +1,129 @@
+#if Command
+    import Command
+    import File_System
+    import File_System_Test_Support
+    import OpenAPI_Interface_Command
+    import Testing
+
+    @Suite struct `OpenAPI.Generator.Command Tests` {}
+
+    extension `OpenAPI.Generator.Command Tests` {
+
+        struct Vendor {
+            let root: String
+        }
+
+        static func inside(_ body: (Vendor) async throws -> Void) async throws {
+            try await File.Directory.temporary { (directory: File.Directory) async throws(any Swift::Error) in
+                try await body(Vendor(root: String(directory.path)))
+            }
+        }
+    }
+
+    extension `OpenAPI.Generator.Command Tests`.Vendor {
+
+        func write(_ text: String, to path: String) throws {
+            try File(try File.Path("\(root)/" + path)).write.atomic(text)
+        }
+
+        func text(_ path: String) throws -> String? {
+            try File(try File.Path("\(root)/" + path)).read.existing().map { String(decoding: $0.map(\.underlying), as: UTF8.self) }
+        }
+
+        func describe(_ paths: String...) throws {
+            let get = #"{"get": {"responses": {"200": {"description": ""}}}}"#
+            let items = paths.map { "\"\($0)\": \(get)" }.joined(separator: ", ")
+            try write(#"{"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "paths": {\#(items)}}"#, to: "openapi.json")
+        }
+
+        func run(_ command: String) async throws {
+            var arguments = [command, "--description", "\(root)/openapi.json", "--profile", "\(root)/profile.json"]
+            arguments +=
+                command == "coverage"
+                ? ["--sources", "\(root)/Sources"] : ["--record", "\(root)/record.json", "--output", "\(root)/Sources"]
+            var parsed = try Command.parse(OpenAPI.Generator.Command.self, from: arguments, initial: .coverage(.init()))
+            try await parsed.run()
+        }
+    }
+
+    extension `OpenAPI.Generator.Command Tests` {
+
+        @Test
+        func `the command writes a package's files and its record, and finds the package complete`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.describe("/orders")
+                try await vendor.run("generate")
+                #expect(try vendor.text("Sources/Shop.API.Orders.swift")?.contains("func get() async throws(Shop.Failure)") == true)
+                #expect(
+                    try vendor.text("record.json") == """
+                        {
+                          "calls": {
+                            "GET /orders": "orders.get"
+                          },
+                          "nested": [],
+                          "operations": {
+                            "GET /orders": "orders.get()"
+                          },
+                          "types": {}
+                        }
+
+                        """
+                )
+                try await vendor.run("coverage")
+            }
+        }
+
+        @Test
+        func `the command writes nothing when a recorded name would vanish, until its entry is taken out`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.describe("/orders", "/items")
+                try await vendor.run("generate")
+                let record = try vendor.text("record.json")
+                try vendor.describe("/orders", "/shops")
+                let error = await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
+                #expect(error?.description.contains("\nGET /items: items.get() would vanish\n") == true)
+                #expect(try vendor.text("record.json") == record)
+                #expect(try vendor.text("Sources/Shop.API.Items.swift") != nil)
+                #expect(try vendor.text("Sources/Shop.API.Shops.swift") == nil)
+                try vendor.write("{}", to: "record.json")
+                try await vendor.run("generate")
+                #expect(try vendor.text("Sources/Shop.API.Items.swift") == nil)
+                #expect(try vendor.text("Sources/Shop.API.Shops.swift") != nil)
+            }
+        }
+
+        @Test
+        func `the command leaves a folder alone that holds files it did not write`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.describe("/orders")
+                try await vendor.run("generate")
+                try File(try File.Path("\(vendor.root)/" + "record.json")).delete()
+                await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
+                #expect(try vendor.text("record.json") == nil)
+            }
+        }
+
+        @Test
+        func `the command names the operation a package lacks`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.describe("/orders")
+                try await vendor.run("generate")
+                try vendor.describe("/orders", "/items")
+                let error = await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("coverage") }
+                #expect(error?.description == "the package does not cover the description:\nmissing: GET /items")
+            }
+        }
+
+        @Test
+        func `a file that is not there is named`() async throws {
+            try await Self.inside { vendor in
+                let error = await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
+                #expect(error?.description.hasPrefix("\(vendor.root)/profile.json: ") == true)
+            }
+        }
+    }
+#endif

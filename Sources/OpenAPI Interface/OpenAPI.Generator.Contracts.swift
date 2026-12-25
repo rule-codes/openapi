@@ -10,6 +10,8 @@ extension OpenAPI.Generator {
 
         private(set) var gaps: [Gap] = []
 
+        private(set) var refusals: [Refusal] = []
+
         init(_ profile: Profile) {
             self.profile = profile
         }
@@ -96,7 +98,7 @@ extension OpenAPI.Generator.Contracts {
 
 extension OpenAPI.Generator.Contracts {
 
-    private func drafts(_ tree: Tree, _ types: inout Types) throws(OpenAPI.Error) -> [Draft] {
+    private mutating func drafts(_ tree: Tree, _ types: inout Types) throws(OpenAPI.Error) -> [Draft] {
         let children = Set(tree.words.map { Name($0).property })
         var drafts: [Draft] = []
         for route in tree.routes {
@@ -105,8 +107,13 @@ extension OpenAPI.Generator.Contracts {
             var labels = route.variables.map { Name($0).property }
             if query != nil { labels.append("query") }
             if body.isModelled { labels.append("request") }
-            var name = Name.reserved.contains(route.name) ? route.name + "Value" : route.name
-            if children.contains(name) || drafts.contains(where: { $0.name == name && $0.labels == labels }) {
+            let isGiven = profile.operations[route.key] != nil
+            let isReserved = Name.reserved.contains(route.name)
+            var name = isReserved ? route.name + "Value" : route.name
+            let isTaken = children.contains(name) || drafts.contains { $0.name == name && $0.labels == labels }
+            if isGiven, isTaken || isReserved || !Name.isProperty(name) {
+                refusals.append(.init(kind: .operation, entry: route.key, reason: isTaken || isReserved ? .taken : .invalid))
+            } else if isTaken {
                 name += Name(route.variables.last ?? route.words.last?.literal ?? "").type
             }
             drafts.append(Draft(route: route, name: name, labels: labels, query: query, body: body))
@@ -222,18 +229,20 @@ extension OpenAPI.Generator.Contracts {
 
     private func route(_ call: OpenAPI.Generator.Call, _ operation: String, _ parts: [String]) -> String {
         var lines = [".\(call.route.method.rawValue)"]
-        var literals = profile.root.segments.map(\.description)
+        var literals: [String] = []
         var parameters = call.parameters[...]
-        for word in call.route.words {
-            switch word {
-            case .literal(let text):
-                literals.append(text)
-
-            case .parameter:
-                if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
-                literals = []
-                if let parameter = parameters.popFirst() { lines.append("\\.\(parameter.label)") }
+        for segment in call.route.path.segments {
+            guard case .parameter? = segment.parts.first, let parameter = parameters.popFirst() else {
+                literals.append(segment.description)
+                continue
             }
+            if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
+            literals = []
+            let ending = segment.parts.dropFirst().map(\.description).joined()
+            lines.append(
+                ending.isEmpty
+                    ? "\\.\(parameter.label)" : "HTTP.Segment.Value<\(parameter.type)>(ending: \(Name.literal(ending)))"
+            )
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
         return """

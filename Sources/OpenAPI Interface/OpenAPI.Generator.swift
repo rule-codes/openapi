@@ -15,19 +15,34 @@ extension OpenAPI {
 
 extension OpenAPI.Generator {
 
-    public func output() throws(OpenAPI.Error) -> Output {
+    public func output() throws(Error) -> Output {
+        let (output, refusals): (Output, [Refusal])
+        do throws(OpenAPI.Error) {
+            (output, refusals) = try written()
+        } catch {
+            throw .description(error)
+        }
+        guard refusals.isEmpty else { throw .profile(refusals) }
+        return output
+    }
+
+    private func written() throws(OpenAPI.Error) -> (Output, [Refusal]) {
         var types = Types(document: document, profile: profile)
         var contracts = Contracts(profile)
         try contracts.write(with: &types)
         var chain = Chain(profile)
         chain.write(contracts.calls)
         var files = OpenAPI.Map<String>()
-        files[profile.namespace] = Support(profile).text
+        files["Support"] = Support(profile).text
         for (name, text) in contracts.files { files[name] = Support.imports + "\n" + text }
         for (name, text) in chain.files { files[name] = Support.imports + "\n" + text }
         for (name, text) in try types.named() { files[name] = Support.imports + "\n" + text }
-        var names = OpenAPI.Map<String>()
-        for call in contracts.calls { names[call.route.key] = call.record }
-        return Output(files: files, operations: names, types: types.written, gaps: contracts.gaps)
+        var record = Record(calls: chain.names, types: types.written, nested: types.nestedNames)
+        for call in contracts.calls { record.operations[call.route.key] = call.record }
+        let unknown = profile.operations.names.filter { record.operations[$0] == nil }
+        let refusals =
+            unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
+            + types.refusals
+        return (Output(files: files, record: record, gaps: contracts.gaps), refusals)
     }
 }

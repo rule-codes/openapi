@@ -33,19 +33,23 @@ extension OpenAPI.Generator.Tree {
     ) throws(OpenAPI.Error) {
         self.init()
         guard let paths = schemas.document.paths else { return }
-        let below = Below(paths)
+        var places: [(path: OpenAPI.Path, words: [Route.Word], item: OpenAPI.Item)] = []
         for (text, item) in paths.items {
             if let reference = item.reference { throw .unresolved(reference) }
             guard let path = OpenAPI.Path(text), path.segments.starts(with: profile.root.segments) else { continue }
-            let segments = path.segments.dropFirst(profile.root.segments.count)
-            let words = segments.compactMap(Route.Word.init)
+            if let words = profile.spelling.words(path.segments.dropFirst(profile.root.segments.count)) {
+                places.append((path, words, item))
+            } else {
+                for method in Self.methods where item.operations[method] != nil {
+                    gaps.append(OpenAPI.Generator.Gap(operation: Route.key(method, text), kind: .path))
+                }
+            }
+        }
+        let below = Below(paths, places.map(\.words))
+        for (path, words, item) in places {
             for method in Self.methods {
                 guard let operation = item.operations[method] else { continue }
-                guard words.count == segments.count else {
-                    gaps.append(OpenAPI.Generator.Gap(operation: "\(method.rawValue.uppercased()) \(text)", kind: .path))
-                    continue
-                }
-                let route = try Route(operation, method, path, words, item, below, &schemas)
+                let route = try Route(operation, method, path, words, item, below, profile, &schemas)
                 insert(route, at: route.place[...])
             }
         }

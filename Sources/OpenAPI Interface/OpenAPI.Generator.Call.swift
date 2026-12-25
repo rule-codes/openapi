@@ -27,6 +27,6 @@ extension OpenAPI.Generator.Call {
     }
 
     var steps: [OpenAPI.Generator.Route.Word] {
-        route.isAction && route.name != "callAsFunction" ? route.words.dropLast() : route.words
+        route.isAction ? route.words.dropLast() : route.words
     }
 }

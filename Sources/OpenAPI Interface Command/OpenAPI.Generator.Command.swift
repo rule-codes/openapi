@@ -1,0 +1,62 @@
+#if Command
+    public import Command
+    public import OpenAPI_Interface
+
+    extension OpenAPI.Generator {
+
+        public enum Command: Sendable, Command::Command.`Protocol` {
+
+            case generate(Generate)
+
+            case coverage(Coverage)
+        }
+    }
+
+    extension OpenAPI.Generator.Command {
+
+        public static func main() async -> Never {
+            await Command::Command.main(Self.self, initial: .generate(Generate()))
+        }
+
+        public static var configuration: Command::Command.Configuration {
+            .init(
+                name: "generator",
+                abstract: "Write a vendor's package from the vendor's own OpenAPI description, and check it against that.",
+                discussion: """
+                    Run it at the root of the package. The package keeps the description as the vendor published it, and a \
+                    profile: a JSON object with the namespace of the package and, where wanted, the root of the paths it takes, \
+                    the spelling of its paths (the separator that splits a path word, as in chat.postMessage, and the ending \
+                    that is dropped, as in .json), other names for operations (by method and path), steps (by the path up to \
+                    their parameter) and types (by the vendor's name of the schema), and values: by schema and property, the \
+                    values that tell a member of a union where the description does not say them.
+                    """
+            )
+        }
+
+        public static var schema: Command::Command.Schema.Definition<Self> {
+            .init {
+                Command::Command.Subcommand.Group {
+                    Command::Command.Subcommand.Case(
+                        "generate",
+                        help: .init(abstract: Generate.configuration.abstract),
+                        initial: { Generate() },
+                        map: Self.generate
+                    )
+                    Command::Command.Subcommand.Case(
+                        "coverage",
+                        help: .init(abstract: Coverage.configuration.abstract),
+                        initial: { Coverage() },
+                        map: Self.coverage
+                    )
+                }
+            }
+        }
+
+        public mutating func run() async throws(Error) {
+            switch self {
+            case .generate(var command): try await command.run()
+            case .coverage(var command): try await command.run()
+            }
+        }
+    }
+#endif
