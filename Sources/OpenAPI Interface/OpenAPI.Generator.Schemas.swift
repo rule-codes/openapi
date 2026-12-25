@@ -95,6 +95,19 @@ extension OpenAPI.Generator.Schemas {
         return constants
     }
 
+    mutating func tags(_ members: [JSON_Schema]) throws(OpenAPI.Error) -> OpenAPI.Map<JSON_Schema>? {
+        var tags: OpenAPI.Map<JSON_Schema> = [:]
+        for member in members {
+            guard Self.reference(member) == nil else { return nil }
+            let shape = try shape(member)
+            guard shape.properties.count == 1, let (name, schema) = shape.properties.first(where: { _ in true }),
+                shape.required == [name], shape.additional == .boolean(false), tags[name] == nil
+            else { return nil }
+            tags[name] = schema
+        }
+        return tags.isEmpty ? nil : tags
+    }
+
     mutating func lists(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
         if try kind(schema) == .array { return true }
         let properties = try shape(schema).properties

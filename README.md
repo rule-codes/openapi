@@ -21,6 +21,8 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 `generate` writes two modules, each into the `Generated` folder of its target under `Sources`: `<Namespace> Types` with the named types, and `<Namespace>` with the contracts, their routes and the chain, which exports the first. The vendor's package declares both targets, declares `enum <Namespace>` in the first and its failure type in the second, and offers one product of the second. A profile with `"oneModule": true` writes both into the `<Namespace>` target instead: across two modules, the compiler reads the call types of the contracts as not copyable. Each module is spread over at most 600 files of about equal size.
 
+Operations that share a method and an address are told apart in the description's path: `/#X-Amz-Target=Shop.GetItem` sends that header with the call, and takes its name from its `operationId`; `/layers?find=Version` sends that query. A GET whose operation has `x-lists: true` is named `list`, also where its reply does not show that it is a list.
+
 ## Traits
 
 - `Command`

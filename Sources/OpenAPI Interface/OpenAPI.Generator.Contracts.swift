@@ -216,12 +216,12 @@ extension OpenAPI.Generator.Contracts {
         case .other(let media):
             gaps.append(.init(operation: route.key, kind: .body(media)))
 
-        case .record(let shape, let encoding):
+        case .record(let shape, let encoding, let media):
             let record = try types.record(symbol, shape, in: "\(full).\(written.request)", encoding)
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(symbol)"
             inputs.append(.init(label: "request", type: type, fields: record.parameters))
-            parts.append("HTTP.Body.\(encoding.isForm ? "form" : "json")(\(type).self)")
+            parts.append(encoding.isForm ? "HTTP.Body.form(\(type).self)" : Self.json(type, as: media))
 
         case .upload(let shape, let files, let encoding):
             let record = try types.upload(symbol, shape, files: files, in: "\(full).\(written.request)", encoding)
@@ -234,11 +234,11 @@ extension OpenAPI.Generator.Contracts {
             inputs.append(.init(label: "request", type: raw.type, fields: nil))
             parts.append(raw.body)
 
-        case .value(let schema):
+        case .value(let schema, let media):
             var used: Set<String> = []
             let type = try types.type(schema, named: "\(symbol) body", in: "\(full).\(written.request)", .json, &written.requests, &used)
             inputs.append(.init(label: "request", type: type, fields: nil))
-            parts.append("HTTP.Body.json(\(type).self)")
+            parts.append(Self.json(type, as: media))
         }
         for (index, segment) in route.path.segments.enumerated() {
             guard case .parameter(let name)? = segment.parts.first, profile.addresses.contains(name) else { continue }
@@ -254,6 +254,14 @@ extension OpenAPI.Generator.Contracts {
         )
         let operation = call.name == "callAsFunction" ? "\(full).Operation" : "\(full).\(symbol)"
         written.routes.append(self.route(call, operation, parts))
+    }
+
+    private static func json(_ type: String, as media: String) -> String {
+        let name = media.prefix { $0 != ";" }.split(separator: "/").map { $0.filter { !$0.isWhitespace } }
+        guard name.count == 2, name != ["application", "json"], !name.contains(where: { $0.contains("*") }) else {
+            return "HTTP.Body.json(\(type).self)"
+        }
+        return "HTTP.Body.json(\(type).self, type: \(Name.literal(name[0])), subtype: \(Name.literal(name[1])))"
     }
 
     private mutating func result(
@@ -315,7 +323,8 @@ extension OpenAPI.Generator.Contracts {
             }
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
-        lines += (call.route.query + call.route.fixed).map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
+        lines += call.route.address.parts
+        lines += call.route.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
         if case .raw(let raw) = call.route.reply, let accept = raw.accept { lines.append(accept) }
         var reply = ""
         if case .raw(let raw) = call.route.reply {

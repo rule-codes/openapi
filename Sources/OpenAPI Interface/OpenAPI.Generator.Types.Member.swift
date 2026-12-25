@@ -5,5 +5,6 @@ extension OpenAPI.Generator.Types {
         let type: String
         let test: String
         let weight: Int
+        var tag: String?
     }
 }

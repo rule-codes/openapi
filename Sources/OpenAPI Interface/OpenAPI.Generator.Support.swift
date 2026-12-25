@@ -49,7 +49,7 @@ extension OpenAPI.Generator.Support {
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
             ("IETF_RFC_4648", true, has(OpenAPI.Generator.Base64.module)),
             ("Form_IETF_RFC_4648", false, has(OpenAPI.Generator.Base64.module) && has("@Form(")),
-            ("JSON_IETF_RFC_4648", false, has(OpenAPI.Generator.Base64.module) && has("@Coded(")),
+            ("JSON_IETF_RFC_4648", false, has(OpenAPI.Generator.Base64.module) && (has("@Coded(") || has("Bytes.coder"))),
             ("IETF_RFC_9110", false, has("@HTTP.Route<") || has("HTTP.Header.Exact<")),
             ("Interface", true, isContract),
             ("JSON", codes || namesJSON, isJSON || namesJSON),

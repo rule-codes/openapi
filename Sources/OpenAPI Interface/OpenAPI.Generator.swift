@@ -88,7 +88,7 @@ extension OpenAPI.Generator {
             for method in OpenAPI.Method.allCases {
                 guard let operation = item.operations[method] else { continue }
                 let parameters = try Route.parameters(operation, item, document)
-                described.append((Route.key(method, (path?.description ?? address.path) + Address.suffix(address.query)), parameters.filter { $0.place == .header }))
+                described.append((Route.key(method, (path?.description ?? address.path) + address.suffix), parameters.filter { $0.place == .header && !address.fixes($0) }))
             }
         }
         return described

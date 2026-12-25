@@ -6,7 +6,7 @@ extension OpenAPI.Generator {
 
         let path: OpenAPI.Path
 
-        let query: [(name: String, value: String)]
+        let address: OpenAPI.Generator.Address
 
         let fixed: [(name: String, value: String)]
 
@@ -44,7 +44,7 @@ extension OpenAPI.Generator.Route {
         }
     }
 
-    var key: String { Self.key(method, path.description + OpenAPI.Generator.Address.suffix(query)) }
+    var key: String { Self.key(method, path.description + address.suffix) }
 
     static func key(_ method: OpenAPI.Method, _ path: some CustomStringConvertible) -> String {
         "\(method.rawValue.uppercased()) \(path)"
@@ -64,7 +64,7 @@ extension OpenAPI.Generator.Route {
         _ operation: OpenAPI.Operation,
         _ method: OpenAPI.Method,
         _ path: OpenAPI.Path,
-        _ query: [(name: String, value: String)],
+        _ address: OpenAPI.Generator.Address,
         _ words: [Word],
         _ item: OpenAPI.Item,
         _ below: OpenAPI.Generator.Tree.Below,
@@ -75,17 +75,20 @@ extension OpenAPI.Generator.Route {
         let acts = OpenAPI.Generator.Tree.acting.contains(method)
         let isAction =
             profile.spelling.acts(path.segments.last)
-            || acts
+            || acts && address.header == nil
                 && (Self.isAction(words, item, hasParameter: hasParameter)
                     || profile.spelling.splits(path.segments.last) && Self.acting(item).count == 1)
         let holds =
             isAction && (below.hasAny(words) || OpenAPI.Generator.Tree.describing.contains { item.operations[$0] != nil })
         let reply: Reply = method == .head ? .none : try Self.reply(operation, schemas.document)
         let literals = words.compactMap(\.literal)
-        let lists = try Self.lists(reply, &schemas)
+        let isStated = operation.extensions["x-lists"]?.bool == true
+        let lists = isStated ? true : try Self.lists(reply, &schemas)
         let name: String
-        if let given = profile.operations[Self.key(method, path.description + OpenAPI.Generator.Address.suffix(query))] {
+        if let given = profile.operations[Self.key(method, path.description + address.suffix)] {
             name = given
+        } else if address.header != nil, let identifier = operation.identifier {
+            name = OpenAPI.Generator.Name(identifier).property
         } else if isAction {
             name = holds ? "callAsFunction" : OpenAPI.Generator.Name(literals.last ?? "").property
         } else if method == .post,
@@ -95,14 +98,14 @@ extension OpenAPI.Generator.Route {
         } else {
             name = Self.name(method, lists: lists)
         }
-        let told = profile.operations[Self.key(method, path.description + OpenAPI.Generator.Address.suffix(query))] == nil
-        let word = told && name != "callAsFunction" ? OpenAPI.Generator.Address.word(query) : ""
+        let told = profile.operations[Self.key(method, path.description + address.suffix)] == nil
+        let word = told && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
         let origin = (operation.servers ?? item.servers)?.first?.origin
-        let parameters = try Self.parameters(operation, item, schemas.document)
+        let parameters = try Self.parameters(operation, item, schemas.document).filter { !address.fixes($0) }
         self.init(
             method: method,
             path: path,
-            query: query,
+            address: address,
             fixed: parameters.compactMap(Self.fixed),
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,

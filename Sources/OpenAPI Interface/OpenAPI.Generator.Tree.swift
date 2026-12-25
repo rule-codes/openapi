@@ -33,7 +33,7 @@ extension OpenAPI.Generator.Tree {
     ) throws(OpenAPI.Error) {
         self.init()
         guard let paths = schemas.document.paths else { return }
-        var places: [(path: OpenAPI.Path, query: [(name: String, value: String)], words: [Route.Word], item: OpenAPI.Item)] = []
+        var places: [(path: OpenAPI.Path, address: OpenAPI.Generator.Address, words: [Route.Word], item: OpenAPI.Item)] = []
         for (text, item) in paths.items {
             if let reference = item.reference { throw .unresolved(reference) }
             let address = OpenAPI.Generator.Address(text)
@@ -41,7 +41,7 @@ extension OpenAPI.Generator.Tree {
             let segments = try Self.place(of: item, at: path).segments
             guard segments.starts(with: profile.root.segments) else { continue }
             if let words = profile.spelling.words(segments.dropFirst(profile.root.segments.count)) {
-                places.append((path, address.query, words, item))
+                places.append((path, address, words, item))
             } else {
                 for method in Self.methods where item.operations[method] != nil {
                     gaps.append(OpenAPI.Generator.Gap(operation: Route.key(method, text), kind: .path))
@@ -49,10 +49,10 @@ extension OpenAPI.Generator.Tree {
             }
         }
         let below = Below(paths, places.map(\.words))
-        for (path, query, words, item) in places.filter({ !$0.query.isEmpty }) + places.filter({ $0.query.isEmpty }) {
+        for (path, address, words, item) in places.filter({ !$0.address.query.isEmpty }) + places.filter({ $0.address.query.isEmpty }) {
             for method in Self.methods {
                 guard let operation = item.operations[method] else { continue }
-                let route = try Route(operation, method, path, query, words, item, below, profile, &schemas)
+                let route = try Route(operation, method, path, address, words, item, below, profile, &schemas)
                 insert(route, at: route.place[...])
             }
         }

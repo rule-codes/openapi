@@ -269,7 +269,14 @@ extension OpenAPI.Generator.Types {
         var body: [String] = []
         var used: Set<String> = []
         var members: [Member] = []
-        for schema in schemas {
+        let tags = encoding.isForm ? nil : try self.schemas.tags(schemas)
+        for (tag, schema) in tags ?? [:] {
+            var name = Name(tag == tag.uppercased() ? tag.lowercased() : tag).property
+            while name == "other" || members.contains(where: { $0.name == name }) { name += "Value" }
+            let type = try type(schema, named: tag, in: full, encoding, &body, &used)
+            members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, tag: tag))
+        }
+        for schema in tags == nil ? schemas : [] {
             var name = try label(schema)
             while members.contains(where: { $0.name == name }) { name += "Value" }
             let type = try type(schema, named: name, in: full, encoding, &body, &used)
@@ -365,13 +372,14 @@ extension OpenAPI.Generator.Types {
         text += "                read: { (json: JSON) throws(JSON.Error) in\n"
         for member in ordered {
             let coder = Encoding.json.coder(member.type)
-            text += "                    if \(member.test) { return .\(Name.escaped(member.name))(try \(coder).parse(json: json)) }\n"
+            text += "                    if \(member.test) { return .\(Name.escaped(member.name))(try \(coder).parse(json: \(member.tag.map { "json[\(Name.literal($0))]" } ?? "json"))) }\n"
         }
         text += "                    return .other(json)\n                },\n"
         text += "                write: { (value: Self) throws(JSON.Error) in\n                    switch value {\n"
         for member in members {
             let coder = Encoding.json.coder(member.type)
-            text += "                    case .\(Name.escaped(member.name))(let value): try \(coder).json(value)\n"
+            text +=
+                "                    case .\(Name.escaped(member.name))(let value): \(member.tag.map { ".object([(\(Name.literal($0)), try \(coder).json(value))])" } ?? "try \(coder).json(value)")\n"
         }
         text += "                    case .other(let value): value\n                    }\n                }\n"
         return text + "            )\n        }\n"

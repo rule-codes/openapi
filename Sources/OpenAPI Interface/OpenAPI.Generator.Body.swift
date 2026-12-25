@@ -4,11 +4,11 @@ extension OpenAPI.Generator {
 
         case none
 
-        case record(Shape, Encoding)
+        case record(Shape, Encoding, media: String)
 
         case upload(Shape, files: [(name: String, isList: Bool)], Encoding)
 
-        case value(JSON_Schema)
+        case value(JSON_Schema, media: String)
 
         case raw(Raw)
 
@@ -49,7 +49,8 @@ extension OpenAPI.Generator.Body {
                 return
 
             case let encoding?:
-                self = shape.properties.isEmpty ? .value(schema) : .record(shape, encoding)
+                let isRecord = !shape.properties.isEmpty || shape.kind == .object && shape.additional == .boolean(false)
+                self = isRecord ? .record(shape, encoding, media: type) : .value(schema, media: type)
                 return
 
             case nil:
