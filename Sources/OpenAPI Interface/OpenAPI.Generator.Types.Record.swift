@@ -121,7 +121,8 @@ extension OpenAPI.Generator.Types {
         let label = Name.escaped(Name(text).property)
         if value.string != nil {
             let raw = Name(text).property == text ? "" : " = \(Name.literal(text))"
-            body.append("    public enum \(name): String, \(encoding.conformances) {\n        case \(label)\(raw)\n    }\n")
+            body.append("    public enum \(name): String, \(encoding.conformances), CustomStringConvertible {\n        case \(label)\(raw)\n    }\n")
+            hoist(["    public var description: String { rawValue }\n"], into: type)
         } else {
             body.append("    public enum \(name): \(encoding.conformances) {\n        case \(label)\n    }\n")
             var coder = "    public static var coder: \(space).Alternatives<Self> {\n        .init(\n"

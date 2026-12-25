@@ -29,7 +29,7 @@ extension `OpenAPI.Generator.Constant Tests` {
         )
 
         #expect(text.contains("@Absent(Shop.API.Chats.Request.Create.Role.system)\n        public let role: Shop.API.Chats.Request.Create.Role\n"))
-        #expect(text.contains("public enum Role: String, Hashable, Sendable, JSON.Coded {\n        case system\n    }"))
+        #expect(text.contains("public enum Role: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {\n        case system\n    }"))
         #expect(text.contains("case chatMessage = \"chat.message\""))
         #expect(text.contains(#"guard json == .bool(true) else"#))
         #expect(text.contains("public init(content: String) {"))

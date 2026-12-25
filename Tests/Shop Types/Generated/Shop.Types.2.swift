@@ -20,8 +20,12 @@
         }
     }
 
+    extension Shop.Buyer.Object {
+        public var description: String { rawValue }
+    }
+
     extension Shop.Buyer {
-        public enum Object: String, Hashable, Sendable, JSON.Coded {
+        public enum Object: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
             case buyer
         }
     }

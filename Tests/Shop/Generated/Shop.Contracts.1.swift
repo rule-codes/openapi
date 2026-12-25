@@ -205,6 +205,10 @@
         }
     }
 
+    extension Shop.API.Orders.Request.Create.Object {
+        public var description: String { rawValue }
+    }
+
     extension Shop.API.Orders.Request.Create.State {
         public init(rawValue: String) {
             self =
@@ -227,7 +231,7 @@
     }
 
     extension Shop.API.Orders.Request.Create {
-        public enum Object: String, Hashable, Sendable, JSON.Coded {
+        public enum Object: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
             case order
         }
     }

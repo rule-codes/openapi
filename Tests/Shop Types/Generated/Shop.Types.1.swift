@@ -32,6 +32,10 @@
         }
     }
 
+    extension Shop.Order.Object {
+        public var description: String { rawValue }
+    }
+
     extension Shop.Order.State {
         public init(rawValue: String) {
             self =
@@ -54,7 +58,7 @@
     }
 
     extension Shop.Order {
-        public enum Object: String, Hashable, Sendable, JSON.Coded {
+        public enum Object: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
             case order
         }
     }
