@@ -240,6 +240,12 @@ extension OpenAPI.Generator.Contracts {
             inputs.append(.init(label: "request", type: type, fields: nil))
             parts.append("HTTP.Body.json(\(type).self)")
         }
+        for (index, segment) in route.path.segments.enumerated() {
+            guard case .parameter(let name)? = segment.parts.first, profile.addresses.contains(name) else { continue }
+            if index != route.path.segments.indices.last || segment.parts.count > 1 || draft.query != nil {
+                refusals.append(.init(kind: .address, entry: name, reason: .followed))
+            }
+        }
         let result = try result(route, symbol, in: full, &types, &written)
         let call = OpenAPI.Generator.Call(route: route, name: draft.name, parameters: parameters, inputs: inputs, result: result)
         calls.append(call)
@@ -291,7 +297,9 @@ extension OpenAPI.Generator.Contracts {
             if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
             literals = []
             let ending = segment.parts.dropFirst().map(\.description).joined()
-            if reserved.contains(variable) {
+            if profile.addresses.contains(variable) {
+                lines.append("HTTP.Segments.Address<\(parameter.type)>()")
+            } else if reserved.contains(variable) {
                 var arguments: [String] = []
                 let following = segments.dropFirst(index + 1).count
                 if following > 0 { arguments.append("following: \(following)") }

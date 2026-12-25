@@ -752,4 +752,47 @@ extension `OpenAPI Interface Tests` {
         }
         #expect(refusals.map(\.description) == ["reserved gone: nothing the generator writes has this entry"])
     }
+
+    static let verbs = #"""
+        {"/v1/projects/{project_id}/topics/{topic_id}": {"get": {"parameters": [
+            {"name": "project_id", "in": "path", "required": true, "schema": {"type": "string"}},
+            {"name": "topic_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+            "responses": {"204": {"description": ""}}}},
+        "/v1/projects/{project_id}/topics/{topic_id}:publish": {"post": {"parameters": [
+            {"name": "project_id", "in": "path", "required": true, "schema": {"type": "string"}},
+            {"name": "topic_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+            "responses": {"204": {"description": ""}}}},
+        "/v1/projects/{project_id}/schemas:validate": {"post": {"parameters": [
+            {"name": "project_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+            "responses": {"204": {"description": ""}}}}}
+        """#
+
+    static let publish = #"""
+        {"/v2/publish/{destination}": {"post": {"parameters": [
+            {"name": "destination", "in": "path", "required": true, "schema": {"type": "string"}}],
+            "responses": {"204": {"description": ""}}}}}
+        """#
+
+    @Test
+    func `a verb that the spelling names is an action of the place it follows`() throws {
+        let spelling = OpenAPI.Generator.Profile.Spelling(verb: ":")
+        let output = try Self.output(paths: Self.verbs, profile: .init(namespace: "Shop", spelling: spelling))
+        let calls = output.record.operations
+        #expect(calls["GET /v1/projects/{project_id}/topics/{topic_id}"] == "v1.projects.topics.get(projectId:topicId:)")
+        #expect(calls["POST /v1/projects/{project_id}/topics/{topic_id}:publish"] == "v1.projects.topics.publish(projectId:topicId:)")
+        #expect(calls["POST /v1/projects/{project_id}/schemas:validate"] == "v1.projects.schemas.validate(projectId:)")
+        #expect(output.contracts.map(\.element).joined().contains("HTTP.Segment.Value<String>(ending: \":publish\")"))
+        #expect(output.gaps.isEmpty)
+    }
+
+    @Test
+    func `a parameter that the profile names as an address carries its query`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", addresses: ["destination"])
+        let output = try Self.output(paths: Self.publish, profile: profile)
+        #expect(output.contracts.map(\.element).joined().contains("HTTP.Segments.Address<String>()"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
+        #expect(throws: OpenAPI.Generator.Error.self) {
+            try Self.output(paths: Self.publish, profile: .init(namespace: "Shop", addresses: ["gone"]))
+        }
+    }
 }

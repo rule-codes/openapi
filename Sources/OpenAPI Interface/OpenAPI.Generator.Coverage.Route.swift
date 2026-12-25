@@ -99,7 +99,7 @@ extension OpenAPI.Generator.Coverage.Route {
             path += "/{\(part.dropFirst(2))}"
         } else if let text = Self.argument(of: part, after: "HTTP.Segment(\"") {
             path += "/" + text
-        } else if part.hasPrefix("HTTP.Segment.form(") {
+        } else if part.hasPrefix("HTTP.Segment.form(") || part.hasPrefix("HTTP.Segments.Address<") {
             path += "/{}"
         } else if part.hasPrefix("HTTP.Segment.Value<") || part.hasPrefix("HTTP.Segments.Reserved<") {
             path += "/{}" + (part.firstRange(of: "ending: \"").flatMap { Self.quoted(part[$0.upperBound...]) } ?? "")

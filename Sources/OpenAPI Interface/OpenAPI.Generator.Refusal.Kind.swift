@@ -15,5 +15,7 @@ extension OpenAPI.Generator.Refusal {
         case format = "formats"
 
         case parameter = "reserved"
+
+        case address = "addresses"
     }
 }

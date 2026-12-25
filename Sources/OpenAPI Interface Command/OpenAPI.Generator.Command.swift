@@ -33,7 +33,8 @@
                     paths and components are joined to the first (also); corrections merged into the description, where \
                     null takes a member out; and oneModule, which writes types and contracts into one target. Header parameters \
                     the package leaves to itself are listed by name (omitted), and path parameters that keep their slashes, where the \
-                    description does not mark them, too (reserved).
+                    description does not mark them, too (reserved), and those that hold a whole address with its query (addresses). In \
+                    spelling, verb is the character before an action at the end of a path, as in Google's {name}:publish.
                     """
             )
         }

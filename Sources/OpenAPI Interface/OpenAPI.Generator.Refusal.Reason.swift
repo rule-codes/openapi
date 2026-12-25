@@ -11,5 +11,7 @@ extension OpenAPI.Generator.Refusal {
         case absent = "the description has no such property of this schema"
 
         case unfit = "the format is not byte or base64url, or the property holds no text"
+
+        case followed = "an address is the last segment of its path, and its operation takes no query"
     }
 }

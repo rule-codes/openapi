@@ -52,10 +52,12 @@ extension OpenAPI.Generator {
         let unheard = profile.omitted.filter { !headerNames.contains($0.lowercased()) }
         let variables = Set(contracts.calls.flatMap(\.route.variables))
         let unmatched = profile.reserved.filter { !variables.contains($0) }
+        let unaddressed = profile.addresses.filter { !variables.contains($0) }
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
             + types.refusals + unfit + unheard.map { Refusal(kind: .header, entry: $0, reason: .unknown) }
             + unmatched.map { Refusal(kind: .parameter, entry: $0, reason: .unknown) }
+            + unaddressed.map { Refusal(kind: .address, entry: $0, reason: .unknown) }
         var headers = OpenAPI.Map<[String]>()
         for operation in described {
             let names = Route.headers(operation.headers, omitting: profile.omitted).map(\.name)

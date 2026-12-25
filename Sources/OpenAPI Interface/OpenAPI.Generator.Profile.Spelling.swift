@@ -6,9 +6,12 @@ extension OpenAPI.Generator.Profile {
 
         public var ending: String
 
-        public init(separator: Character? = nil, ending: String = "") {
+        public var verb: Character?
+
+        public init(separator: Character? = nil, ending: String = "", verb: Character? = nil) {
             self.separator = separator
             self.ending = ending
+            self.verb = verb
         }
     }
 }
@@ -23,6 +26,7 @@ extension OpenAPI.Generator.Profile.Spelling {
             switch name {
             case "separator" where text.count == 1: separator = text.first
             case "ending": ending = text
+            case "verb" where text.count == 1: verb = text.first
             default: throw .unexpected(member, at: place)
             }
         }
@@ -31,14 +35,30 @@ extension OpenAPI.Generator.Profile.Spelling {
     func words(_ segments: ArraySlice<OpenAPI.Path.Segment>) -> [OpenAPI.Generator.Route.Word]? {
         var words: [OpenAPI.Generator.Route.Word] = []
         for (index, segment) in zip(segments.indices, segments) {
-            let parts = index == segments.indices.last ? trimmed(segment.parts) : segment.parts
+            let isLast = index == segments.indices.last
+            var parts = isLast ? trimmed(segment.parts) : segment.parts
+            var action: String?
+            if isLast, let (rest, name) = acted(parts) { (parts, action) = (rest, name) }
             guard parts.count == 1 else { return nil }
             switch parts[0] {
             case .parameter(let name): words.append(.parameter(name))
             case .literal(let text): words += split(text).map { .literal($0) }
             }
+            if let action { words.append(.literal(action)) }
         }
         return words
+    }
+
+    func acts(_ segment: OpenAPI.Path.Segment?) -> Bool {
+        acted(trimmed(segment?.parts ?? [])) != nil
+    }
+
+    private func acted(_ parts: [OpenAPI.Path.Part]) -> (rest: [OpenAPI.Path.Part], name: String)? {
+        guard let verb, case .literal(let text)? = parts.last, let mark = text.lastIndex(of: verb) else { return nil }
+        let name = String(text[text.index(after: mark)...])
+        let before = String(text[..<mark])
+        guard !name.isEmpty else { return nil }
+        return (parts.dropLast() + (before.isEmpty ? [] : [.literal(before)]), name)
     }
 
     func splits(_ segment: OpenAPI.Path.Segment?) -> Bool {
