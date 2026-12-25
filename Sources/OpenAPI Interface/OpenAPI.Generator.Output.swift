@@ -4,6 +4,8 @@ extension OpenAPI.Generator {
 
         public var namespace: String
 
+        public var module: String
+
         public var types: OpenAPI.Map<String>
 
         public var contracts: OpenAPI.Map<String>

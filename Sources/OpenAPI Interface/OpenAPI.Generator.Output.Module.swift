@@ -27,13 +27,13 @@ extension OpenAPI.Generator.Output {
             for (name, text) in Self.packed(contracts.map(\.element), into: limit, named: "Contracts") {
                 shared[name] = text
             }
-            return [Module(name: namespace, files: shared)]
+            return [Module(name: module, files: shared)]
         }
         var own: OpenAPI.Map<String> = ["Exports": "@_exported public import \(imported)\n"]
         for (name, text) in Self.packed(contracts.map(\.element), into: limit, named: "Contracts") {
             own[name] = "public import \(imported)\n" + text
         }
-        return [Module(name: types, files: shared), Module(name: namespace, files: own)]
+        return [Module(name: types, files: shared), Module(name: module, files: own)]
     }
 
     private struct Declaration {

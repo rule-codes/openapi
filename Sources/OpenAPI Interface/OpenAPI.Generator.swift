@@ -67,6 +67,7 @@ extension OpenAPI.Generator {
         }
         let output = Output(
             namespace: profile.namespace,
+            module: profile.module ?? profile.namespace,
             types: shared,
             contracts: own,
             record: record,

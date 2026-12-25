@@ -4,6 +4,8 @@ extension OpenAPI.Generator {
 
         public var namespace: String
 
+        public var module: String?
+
         public var root: OpenAPI.Path
 
         public var spelling: Spelling
@@ -13,6 +15,8 @@ extension OpenAPI.Generator {
         public var steps: OpenAPI.Map<String>
 
         public var types: OpenAPI.Map<String>
+
+        public var records: [String]
 
         public var values: OpenAPI.Map<OpenAPI.Map<[String]>>
 
@@ -32,11 +36,13 @@ extension OpenAPI.Generator {
 
         public init(
             namespace: String,
+            module: String? = nil,
             root: OpenAPI.Path = OpenAPI.Path([]),
             spelling: Spelling = Spelling(),
             operations: OpenAPI.Map<String> = [:],
             steps: OpenAPI.Map<String> = [:],
             types: OpenAPI.Map<String> = [:],
+            records: [String] = [],
             values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:],
             also: [String] = [],
             omitted: [String] = [],
@@ -47,11 +53,13 @@ extension OpenAPI.Generator {
             formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
         ) {
             self.namespace = namespace
+            self.module = module
             self.root = root
             self.spelling = spelling
             self.operations = operations
             self.steps = steps
             self.types = types
+            self.records = records
             self.values = values
             self.also = also
             self.omitted = omitted
@@ -74,12 +82,14 @@ extension OpenAPI.Generator.Profile {
             let place = location.appending(name)
             switch name {
             case "namespace": namespace = try member.text(at: place)
+            case "module": profile.module = try member.text(at: place)
             case "root": profile.root = try Self.path(member, at: place)
             case "spelling": profile.spelling = try Spelling(member, at: place)
             case "operations": profile.operations = try OpenAPI.Map(texts: member, at: place)
             case "steps": profile.steps = try OpenAPI.Map(texts: member, at: place)
             case "types": profile.types = try OpenAPI.Map(texts: member, at: place)
             case "values": profile.values = try Self.values(member, at: place)
+            case "records": profile.records = try member.texts(at: place)
             case "also": profile.also = try member.texts(at: place)
             case "omitted": profile.omitted = try member.texts(at: place)
             case "reserved": profile.reserved = try member.texts(at: place)

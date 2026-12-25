@@ -826,3 +826,26 @@ extension `OpenAPI Interface Tests` {
         }
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a schema no operation refers to is written when the profile names it`() throws {
+        let paths = "{\"/items\": {\"get\": \(Self.operation())}}"
+        let schemas = "{\"Note\": {\"type\": \"object\", \"properties\": {\"text\": {\"type\": \"string\"}}}}"
+        let without = try Self.output(paths: paths, schemas: schemas)
+        let with = try Self.output(paths: paths, schemas: schemas, profile: .init(namespace: "Shop", records: ["Note"]))
+        #expect(!without.types.names.contains("Types.Note"))
+        #expect(with.types.names.contains("Types.Note"))
+        #expect(throws: OpenAPI.Generator.Error.self) {
+            try Self.output(paths: paths, schemas: schemas, profile: .init(namespace: "Shop", records: ["Absent"]))
+        }
+    }
+
+    @Test
+    func `the profile names the module where it is not the namespace`() throws {
+        let paths = "{\"/items\": {\"get\": \(Self.operation())}}"
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", module: "Shop API", isOneModule: true)
+        #expect(try Self.output(paths: paths, profile: profile).modules().map(\.name) == ["Shop API"])
+    }
+}

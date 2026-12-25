@@ -88,6 +88,16 @@ extension OpenAPI.Generator.Types {
 
     mutating func named() throws(OpenAPI.Error) -> OpenAPI.Map<String> {
         var files: OpenAPI.Map<String> = [:]
+        for schema in profile.records {
+            guard let type = names[schema] else {
+                refusals.append(.init(kind: .type, entry: schema, reason: .unknown))
+                continue
+            }
+            if written[schema] == nil {
+                written[schema] = type
+                waiting.append(schema)
+            }
+        }
         var next = 0
         while next < waiting.count {
             let schema = waiting[next]
