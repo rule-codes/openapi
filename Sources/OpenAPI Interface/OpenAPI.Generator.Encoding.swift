@@ -28,6 +28,7 @@ extension OpenAPI.Generator.Encoding {
 
     func coder(_ type: String) -> String {
         let space = isForm ? "Form" : "JSON"
+        if type.hasSuffix("?") { return "\(space).Optional(\(coder(String(type.dropLast()))))" }
         if type.hasPrefix("[String: ") { return "\(space).Dictionary(\(coder(String(type.dropFirst(9).dropLast()))))" }
         if type.hasPrefix("[") {
             let array = self == .form(.repeated) ? "Repeated" : "Array"

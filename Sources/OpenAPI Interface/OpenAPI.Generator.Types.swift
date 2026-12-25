@@ -201,7 +201,9 @@ extension OpenAPI.Generator.Types {
 
         case .array:
             let items = shape.items ?? .object(JSON_Schema.Object())
-            return "[\(try type(items, named: property, in: holder, encoding, &body, &used))]"
+            let element = try type(items, named: property, in: holder, encoding, &body, &used)
+            guard !encoding.isForm, element != Self.open(encoding), try schemas.nullable(items) else { return "[\(element)]" }
+            return "[\(element)?]"
 
         case .string:
             if let binary = shape.binary { return binary.type }

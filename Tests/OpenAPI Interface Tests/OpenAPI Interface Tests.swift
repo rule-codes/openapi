@@ -65,6 +65,22 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a list keeps the nulls its items allow`() throws {
+        let reply = #"""
+            {"type": "object", "required": ["documents", "metadatas", "ids"], "properties": {
+             "documents": {"type": "array", "items": {"type": ["string", "null"]}},
+             "metadatas": {"type": "array", "items": {"oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": {"type": "string"}}]}},
+             "ids": {"type": "array", "items": {"type": "string"}}}}
+            """#
+        let output = try Self.output(paths: #"{"/records": {"get": \#(Self.operation(reply: reply))}}"#)
+        let text = Self.all(output).joined()
+
+        #expect(text.contains("public var documents: [String?]"))
+        #expect(text.contains("public var metadatas: [[String: String]?]"))
+        #expect(text.contains("public var ids: [String]\n"))
+    }
+
+    @Test
     func `the request types of a contract that is called as a function do not take the name @Interface takes`() throws {
         let post = """
             {"requestBody": {"content": {"application/json": {"schema": {"type": "object",
