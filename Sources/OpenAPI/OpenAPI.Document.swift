@@ -55,6 +55,7 @@ extension OpenAPI {
 extension OpenAPI.Document {
 
     public init(_ value: IETF.RFC.`8259`.Value) throws(OpenAPI.Error) {
+        let value = value["swagger"] == nil ? value : try OpenAPI.`2.0`(value).converted()
         var fields = try OpenAPI.Fields(value, at: JSON_Schema.Location())
         version = try fields.require("openapi")
         info = try fields.require("info")

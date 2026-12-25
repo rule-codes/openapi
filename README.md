@@ -1,6 +1,6 @@
 # openapi
 
-Use this package when you read or write the OpenAPI description of an HTTP API: its paths, operations, parameters, bodies, responses and schemas, as values.
+Use this package when you read or write the OpenAPI description of an HTTP API: its paths, operations, parameters, bodies, responses and schemas, as values. It reads OpenAPI 3.0 and 3.1, and Swagger 2.0, which it turns into the same values as a 3.0 description. The command takes a description in JSON or YAML.
 
 Class: standard.
 

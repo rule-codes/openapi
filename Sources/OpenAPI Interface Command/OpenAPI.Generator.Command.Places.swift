@@ -2,6 +2,7 @@
     import Command
     public import OpenAPI_Interface
     import File_System
+    import IETF_RFC_8259_YAML
 
     extension OpenAPI.Generator.Command {
 
@@ -29,7 +30,7 @@
                     \.description,
                     name: .long(.literal("description")),
                     placeholder: "file",
-                    help: .init(abstract: "The vendor's description, OpenAPI 3.0 or 3.1 in JSON (default: Tests/Fixtures/openapi.json).")
+                    help: .init(abstract: "The vendor's description, OpenAPI 3.0 or 3.1 or Swagger 2.0, in JSON or YAML (default: Tests/Fixtures/openapi.json).")
                 )
                 Command::Command.Option(
                     \.profile,
@@ -52,7 +53,14 @@
         ) throws(OpenAPI.Generator.Command.Error) -> Value {
             let value: IETF.RFC.`8259`.Value
             do {
-                value = try IETF.RFC.`8259`.Decode.parse(try File(try File.Path(path)).read.bytes())
+                let file = File(try File.Path(path))
+                let bytes = try file.read.bytes()
+                value =
+                    if file.extension == "yaml" || file.extension == "yml" {
+                        try IETF.RFC.`8259`.Value(yaml: String(decoding: bytes.map(\.underlying), as: UTF8.self))
+                    } else {
+                        try IETF.RFC.`8259`.Decode.parse(bytes)
+                    }
             } catch {
                 throw .file(path, error)
             }

@@ -22,7 +22,11 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
+        .package(
+            url: "https://github.com/rule-codes/ietf-rfc-8259",
+            branch: "main",
+            traits: [.trait(name: "YAML", condition: .when(traits: ["Command"]))]
+        ),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-5321", branch: "main"),
         .package(url: "https://github.com/rule-codes/json-schema", branch: "main"),
@@ -51,6 +55,7 @@ let package = Package(
             name: "OpenAPI Interface Command",
             dependencies: [
                 .target(name: "OpenAPI Interface"),
+                .product(name: "IETF RFC 8259 YAML", package: "ietf-rfc-8259", condition: .when(traits: ["Command"])),
                 .product(name: "Command", package: "command", condition: .when(traits: ["Command"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
             ]

@@ -36,8 +36,8 @@
             try write(#"{"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "paths": {\#(items)}}"#, to: "openapi.json")
         }
 
-        func run(_ command: String) async throws {
-            var arguments = [command, "--description", "\(root)/openapi.json", "--profile", "\(root)/profile.json"]
+        func run(_ command: String, of description: String = "openapi.json") async throws {
+            var arguments = [command, "--description", "\(root)/\(description)", "--profile", "\(root)/profile.json"]
             arguments +=
                 command == "coverage"
                 ? ["--sources", "\(root)/Sources"] : ["--record", "\(root)/record.json", "--output", "\(root)/Sources"]
@@ -115,6 +115,28 @@
                 try vendor.describe("/orders", "/items")
                 let error = await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("coverage") }
                 #expect(error?.description == "the package does not cover the description:\nmissing: GET /items")
+            }
+        }
+
+        @Test(arguments: [#"openapi: 3.1.0"#, #"swagger: "2.0""#])
+        func `the command takes a description in YAML`(version: String) async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.write(
+                    """
+                    \(version)
+                    info: {title: Shop, version: "1"}
+                    paths:
+                      /orders:
+                        get:
+                          responses:
+                            200: {description: ""}
+                    """,
+                    to: "openapi.yaml"
+                )
+                try await vendor.run("generate", of: "openapi.yaml")
+                try await vendor.run("coverage", of: "openapi.yaml")
+                #expect(try vendor.text("Sources/Shop.API.Orders.swift") != nil)
             }
         }
 
