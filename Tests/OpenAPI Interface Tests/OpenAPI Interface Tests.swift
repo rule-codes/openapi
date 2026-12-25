@@ -485,6 +485,16 @@ extension `OpenAPI Interface Tests` {
 extension `OpenAPI Interface Tests` {
 
     @Test
+    func `a type named Body keeps clear of the coder's own Body`() throws {
+        let one = Self.operation(reply: ##"{"$ref": "#/components/schemas/Body"}"##)
+        let output = try Self.output(
+            paths: #"{"/mail": {"get": \#(one)}}"#,
+            schemas: #"{"Body": {"type": "object", "properties": {"text": {"type": "string"}}}}"#
+        )
+        #expect(output.record.types["Body"] == "BodyValue")
+    }
+
+    @Test
     func `a file that renames a key imports the macro that renames it`() throws {
         let one = Self.operation(reply: ##"{"$ref": "#/components/schemas/Order"}"##)
         let output = try Self.output(
