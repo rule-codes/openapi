@@ -161,8 +161,12 @@ extension OpenAPI.Generator.Contracts {
     ) throws(OpenAPI.Error) {
         let route = draft.route
         var parameters: [OpenAPI.Generator.Call.Parameter] = []
+        let paths = [String: OpenAPI.Parameter](
+            route.parameters.filter { $0.place == .path }.map { ($0.name, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         for name in route.variables {
-            let schema = route.parameters.first { $0.place == .path && $0.name == name }?.schema
+            let schema = paths[name]?.schema
             let kind = try schema.flatMap { schema throws(OpenAPI.Error) in try types.schemas.kind(schema) }
             parameters.append(.init(label: Name.escaped(Name(name).property), type: Self.scalar(kind)))
         }
