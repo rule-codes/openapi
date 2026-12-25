@@ -79,19 +79,12 @@
         public struct ListQuery: Hashable, Sendable, Form.Coded {
             public var state: Shop.API.Orders.Request.ListQuery.State?
             public var tags: Shop.Joined<String>?
-            public var buyers: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>?
-            public var limit: Int64?
+            public var ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>?
 
-            public init(
-                state: Shop.API.Orders.Request.ListQuery.State? = nil,
-                tags: Shop.Joined<String>? = nil,
-                buyers: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil,
-                limit: Int64? = nil
-            ) {
+            public init(state: Shop.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil, ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) {
                 self.state = state
                 self.tags = tags
-                self.buyers = buyers
-                self.limit = limit
+                self.ids = ids
             }
         }
     }

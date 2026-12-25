@@ -8,8 +8,7 @@
         "parameters": [
           {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["open", "in_transit"]}},
           {"name": "tags", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}},
-          {"name": "buyers", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string", "format": "uuid"}}},
-          {"name": "limit", "in": "query", "schema": {"type": "integer"}}
+          {"name": "ids", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string", "format": "uuid"}}}
         ],
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/order"}}}}}}
       },
