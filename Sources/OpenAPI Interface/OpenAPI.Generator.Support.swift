@@ -12,12 +12,12 @@ extension OpenAPI.Generator {
 
 extension OpenAPI.Generator.Support {
 
-    static func file(_ text: String) -> String {
-        let imports = imports(for: text)
+    static func file(_ text: String, codes: Bool = false) -> String {
+        let imports = imports(for: text, codes: codes)
         return imports.isEmpty ? text : imports + "\n" + text
     }
 
-    private static func imports(for text: String) -> String {
+    private static func imports(for text: String, codes: Bool) -> String {
         let has = { (part: String) in text.contains(part) }
         let isContract = has("@Interface(")
         let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.Multipart.")
@@ -38,7 +38,7 @@ extension OpenAPI.Generator.Support {
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
             ("IETF_RFC_9110", false, has("@HTTP.Route<")),
             ("Interface", true, isContract),
-            ("JSON", true, isJSON || namesJSON),
+            ("JSON", codes || namesJSON, isJSON || namesJSON),
             ("JSON_Macros", true, has("@Coded(")),
         ]
         return imports.lazy.filter(\.isUsed).reduce(into: "") { lines, line in

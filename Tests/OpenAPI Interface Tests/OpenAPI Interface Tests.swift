@@ -252,20 +252,22 @@ extension `OpenAPI Interface Tests` {
     @Test
     func `a file imports what it uses, public only where its public interface needs it`() throws {
         let order = ##"{"$ref": "#/components/schemas/order"}"##
+        let names = #"{"type": "array", "items": {"type": "string"}}"#
         let body = #"{"requestBody": {"content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}},"#
         let output = try Self.output(
-            paths: #"{"/notes": {"post": \#(body) "responses": {}}}, "/orders": {"get": \#(Self.operation(reply: order))}}"#,
+            paths: #"{"/notes": {"post": \#(body) "responses": {}}}, "/orders": {"get": \#(Self.operation(reply: order))}, "/names": {"get": \#(Self.operation(reply: names))}}"#,
             schemas: #"{"order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
         )
         func imports(_ name: String) throws -> [String] {
             try #require(output.files[name]).split(separator: "\n").map(String.init).filter { $0.contains("import ") }
         }
         let contract = ["public import HTTP", "public import HTTP_Router_Interface"]
-        let rest = ["import IETF_RFC_9110", "public import Interface", "public import JSON"]
+        let rest = ["import IETF_RFC_9110", "public import Interface"]
         #expect(try imports("Types.Order") == ["public import JSON", "public import JSON_Macros"])
         #expect(try imports("Path").isEmpty)
-        #expect(try imports("API.Notes") == contract + ["import HTTP_Router_JSON"] + rest)
-        #expect(try imports("API.Orders") == contract + ["public import HTTP_Router_JSON"] + rest)
+        #expect(try imports("API.Notes") == contract + ["import HTTP_Router_JSON"] + rest + ["import JSON"])
+        #expect(try imports("API.Orders") == contract + ["public import HTTP_Router_JSON"] + rest + ["import JSON"])
+        #expect(try imports("API.Names") == contract + ["public import HTTP_Router_JSON"] + rest + ["public import JSON"])
     }
 }
 

@@ -12,6 +12,8 @@ extension OpenAPI.Generator {
 
         private(set) var refusals: [Refusal] = []
 
+        private(set) var coding: Set<String> = []
+
         init(_ profile: Profile) {
             self.profile = profile
         }
@@ -39,6 +41,7 @@ extension OpenAPI.Generator.Contracts {
         var routes: [String] = []
         var requests: [String] = []
         var replies: [String] = []
+        var codes = false
     }
 
     mutating func write(with types: inout Types) throws(OpenAPI.Error) {
@@ -79,6 +82,7 @@ extension OpenAPI.Generator.Contracts {
         text += Self.space("Request", in: full, written.requests)
         text += Self.space("Reply", in: full, written.replies)
         files[names.joined(separator: ".")] = text + types.drain()
+        if written.codes { coding.insert(names.joined(separator: ".")) }
     }
 
     private static func space(_ name: String, in full: String, _ types: [String]) -> String {
@@ -241,7 +245,9 @@ extension OpenAPI.Generator.Contracts {
 
         case .value(let schema):
             var used: Set<String> = []
-            return " -> " + (try types.type(schema, named: symbol, in: "\(full).Reply", .json, &written.replies, &used))
+            let type = try types.type(schema, named: symbol, in: "\(full).Reply", .json, &written.replies, &used)
+            if !type.hasPrefix("\(profile.namespace).") { written.codes = true }
+            return " -> \(type)"
         }
     }
 
