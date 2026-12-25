@@ -138,7 +138,8 @@ extension OpenAPI.Generator.Types {
         text += "            self.init(\(arguments.joined(separator: ", ")))\n        }\n\n"
         let held = values.parameters.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
         text += "        public var values: Values { .init(\(held)) }\n\n"
-        text += "        public var files: [String: [\(file)]] {\n            var parts: [String: [\(file)]] = [:]\n"
+        text += "        public var files: [String: [\(file)]] {\n"
+        text += "            \(parts.isEmpty ? "let" : "var") parts: [String: [\(file)]] = [:]\n"
         for part in parts {
             let key = Name.literal(part.key)
             if part.isList {

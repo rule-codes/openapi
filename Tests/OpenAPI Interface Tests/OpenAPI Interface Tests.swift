@@ -243,6 +243,15 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a multipart body without a file binds its parts as a constant`() throws {
+        let schema = #"{"type": "object", "properties": {"purpose": {"type": "string"}}}"#
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
+        let text = try #require(output.files["API.Files"])
+        #expect(text.contains("let parts: [String: [HTTP.Body.Multipart.File]] = [:]"))
+    }
+
+    @Test
     func `a property with a prefix is a dictionary of the fields under it`() throws {
         let schema = """
             {"type": "object", "properties": {"subject": {"type": "string"},
