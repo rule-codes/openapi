@@ -131,7 +131,7 @@ extension `OpenAPI.Generator.Answer Tests` {
     func `a list of values in a reply header keeps a value it does not have`() throws {
         let tier = Self.header("X-Tier", #"{"type": "string", "enum": ["flex", "priority"]}"#)
         let text = Self.text(try Self.output(Self.status("200", Self.order, headers: [tier])))
-        #expect(text.contains("public enum XTier: Hashable, Sendable, Form.Coded, RawRepresentable {"))
+        #expect(text.contains("public enum XTier: Hashable, Sendable, Form.Coded, RawRepresentable, CustomStringConvertible {"))
         #expect(text.contains("default: .other(rawValue)"))
     }
 

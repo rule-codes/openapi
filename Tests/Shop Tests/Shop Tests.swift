@@ -1,0 +1,80 @@
+#if Compiled
+    import Byte
+    import File_System
+    import HTTP
+    import HTTP_Router
+    import HTTP_Router_Interface
+    import HTTP_Router_Multipart
+    import IETF_RFC_4648
+    import IETF_RFC_8259
+    import IETF_RFC_9110
+    import OpenAPI_Interface
+    import Shop
+    import Testing
+
+    @Suite struct `Shop Tests` {}
+
+    extension `Shop Tests` {
+
+        static let folder = #filePath.split(separator: "/", omittingEmptySubsequences: false).dropLast(2).joined(separator: "/")
+
+        static func text(_ path: String) throws -> String? {
+            try File(File.Path("\(folder)/\(path)")).read.existing().map { String(decoding: $0.map(\.underlying), as: UTF8.self) }
+        }
+
+        static func text(_ request: HTTP.Router.Request) -> String {
+            String(decoding: (request.content ?? []).map(\.bitPattern), as: UTF8.self)
+        }
+    }
+
+    extension `Shop Tests` {
+
+        @Test
+        func `the code compiled here is what the generator writes, indented under the condition`() throws {
+            let description = try #require(try Self.text("Fixtures/Shop/openapi.json"))
+            let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(description.utf8.map { Byte($0) }))
+            for module in try OpenAPI.Generator(document, profile: .init(namespace: "Shop")).output().modules() {
+                for (name, text) in module.files {
+                    let lines = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()
+                    let written = "#if Compiled\n" + lines.map { $0.isEmpty ? "\n" : "    \($0)\n" }.joined() + "#endif\n"
+                    #expect(try Self.text("\(module.name)/Generated/Shop.\(name).swift") == written, "\(module.name), \(name)")
+                }
+            }
+        }
+
+        @Test
+        func `a request holds an expandable, a value of its own type, a header record and Base64`() throws {
+            let first = Shop.Order(id: "1", buyer: .id("7"))
+            let request = Shop.API.Orders.Request.Create(
+                id: "2",
+                state: .inTransit,
+                buyer: .object(.init(.init(name: "Ada"))),
+                replaces: Shop.Order(id: "3", replaces: .init(first)),
+                attachments: [.init(name: "note", content: .init(bytes: "fo".utf8.map(Byte.init(bitPattern:))))]
+            )
+            let call = Shop.API.Call.orders(.create(.init(idempotencyKey: "k", xLabel: ["color": "red"]), request))
+            let sent = try Shop.API.router.request(for: call)
+            #expect(sent.target.reference == "/v1/orders")
+            #expect(
+                Self.text(sent)
+                    == #"{"object":"order","id":"2","state":"in_transit","buyer":{"object":"buyer","name":"Ada"},"replaces":{"object":"order","id":"3","replaces":{"object":"order","id":"1","buyer":"7"}},"attachments":[{"name":"note","content":"Zm8="}]}"#
+            )
+        }
+
+        @Test
+        func `a form removes a value, and an enumeration gives the vendor's word`() throws {
+            let sent = try Shop.API.router.request(for: .orders(.update(orderId: "2", .init(note: .removed, created: .integer(4)))))
+            #expect(Self.text(sent) == "note=&created=4")
+            #expect("\(Shop.API.Orders.Request.ListQuery.State.inTransit)" == "in_transit")
+            #expect("\(Shop.Order.State.other("lost"))" == "lost")
+        }
+
+        @Test
+        func `an upload holds one file and a text field`() throws {
+            let file = HTTP.Body.Multipart.File(name: "a.txt", type: nil, content: "hi".utf8.map(Byte.init(bitPattern:)))
+            let sent = try Shop.API.router.request(for: .files(.create(.init(file: file, purpose: "batch"))))
+            #expect(sent.target.reference == "/v1/files")
+            #expect(Self.text(sent).contains("batch"))
+        }
+    }
+#endif

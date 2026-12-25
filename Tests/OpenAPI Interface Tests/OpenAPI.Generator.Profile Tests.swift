@@ -191,8 +191,8 @@ extension `OpenAPI.Generator.Profile Tests` {
         #expect(
             text.contains(
                 """
-                                    if json.isObject && json["event"] == .string("labeled") { return .labeled(try Shop.Labeled.coder.parse(json: json)) }
-                                    if json.isObject && (json["event"] == .string("unlabeled") || json["event"] == .string("label_removed")) { return .unlabeled(try Shop.Unlabeled.coder.parse(json: json)) }
+                                if json.isObject && json["event"] == .string("labeled") { return .labeled(try Shop.Labeled.coder.parse(json: json)) }
+                                if json.isObject && (json["event"] == .string("unlabeled") || json["event"] == .string("label_removed")) { return .unlabeled(try Shop.Unlabeled.coder.parse(json: json)) }
 
                 """
             )

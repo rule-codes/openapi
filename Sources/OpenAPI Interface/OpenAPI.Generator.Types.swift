@@ -263,8 +263,7 @@ extension OpenAPI.Generator.Types {
         }
         guard cases.count == values.count, values.count > 1 else { return "String" }
         let name = Self.fresh(Name(property).type, in: holder, &used)
-        declare(name, in: holder)
-        body.append(Self.enumeration(name, cases, encoding))
+        body.append(enumeration(name, cases, in: holder, encoding))
         let type = "\(holder).\(name)"
         return texts.count > values.count && encoding.isForm ? "\(space).Change<\(type)>" : type
     }
@@ -299,10 +298,12 @@ extension OpenAPI.Generator.Types {
             let (test, weight) = try test(schema, told: discriminator)
             members.append(Member(name: name, type: type, test: test, weight: weight))
         }
-        var text = "    public enum \(name): \(encoding.conformances) {\n"
-        for member in members { text += "        indirect case \(Name.escaped(member.name))(\(member.type))\n" }
-        text += encoding.isForm ? forms(members, encoding) : alternatives(members)
-        hoist(body, into: full)
+        var text = "    public \(encoding.isForm ? "indirect " : "")enum \(name): \(encoding.conformances) {\n"
+        for member in members {
+            text += "        \(encoding.isForm ? "" : "indirect ")case \(Name.escaped(member.name))(\(member.type))\n"
+        }
+        if !encoding.isForm { text += "        case other(JSON)\n" }
+        hoist([encoding.isForm ? forms(members, encoding) : alternatives(members)] + body, into: full)
         return text + "    }\n"
     }
 
@@ -404,44 +405,43 @@ extension OpenAPI.Generator.Types {
         let ordered = members.enumerated()
             .sorted { ($1.element.weight, $0.offset) < ($0.element.weight, $1.offset) }
             .map(\.element)
-        var text = "        case other(JSON)\n"
-        text += "        public static var coder: \(space).Alternatives<Self> {\n            .init(\n"
-        text += "                read: { (json: JSON) throws(JSON.Error) in\n"
+        var text = "    public static var coder: \(space).Alternatives<Self> {\n        .init(\n"
+        text += "            read: { (json: JSON) throws(JSON.Error) in\n"
         for (index, member) in ordered.enumerated() {
             let coder = Encoding.json.coder(member.type)
             let read = "return .\(Name.escaped(member.name))(try \(coder).parse(json: \(member.tag.map { "json[\(Name.literal($0))]" } ?? "json")))"
             if ordered[(index + 1)...].contains(where: { $0.test == member.test }) {
-                text += "                    if \(member.test) {\n"
-                text += "                        do throws(JSON.Error) { \(read) } catch {}\n"
-                text += "                    }\n"
+                text += "                if \(member.test) {\n"
+                text += "                    do throws(JSON.Error) {\n                        \(read)\n                    } catch {}\n"
+                text += "                }\n"
             } else {
-                text += "                    if \(member.test) { \(read) }\n"
+                text += "                if \(member.test) { \(read) }\n"
             }
         }
-        text += "                    return .other(json)\n                },\n"
-        text += "                write: { (value: Self) throws(JSON.Error) in\n                    switch value {\n"
+        text += "                return .other(json)\n            },\n"
+        text += "            write: { (value: Self) throws(JSON.Error) in\n                switch value {\n"
         for member in members {
             let coder = Encoding.json.coder(member.type)
             text +=
-                "                    case .\(Name.escaped(member.name))(let value): \(member.tag.map { ".object([(\(Name.literal($0)), try \(coder).json(value))])" } ?? "try \(coder).json(value)")\n"
+                "                case .\(Name.escaped(member.name))(let value): \(member.tag.map { ".object([(\(Name.literal($0)), try \(coder).json(value))])" } ?? "try \(coder).json(value)")\n"
         }
-        text += "                    case .other(let value): value\n                    }\n                }\n"
-        return text + "            )\n        }\n"
+        text += "                case .other(let value): value\n                }\n            }\n"
+        return text + "        )\n    }\n"
     }
 
     private func forms(_ members: [Member], _ encoding: Encoding) -> String {
-        var text = "        public static var fields: \(space).Choices<Self> {\n            .init(\n"
-        text += "                read: { (node: Form.Node) throws(Form.Error) in\n"
+        var text = "    public static var fields: \(space).Choices<Self> {\n        .init(\n"
+        text += "            read: { (node: Form.Node) throws(Form.Error) in\n"
         for member in members {
             let coder = encoding.coder(member.type)
-            text += "                    if let value = \(space).read(\(coder), node) { return .\(Name.escaped(member.name))(value) }\n"
+            text += "                if let value = \(space).read(\(coder), node) { return .\(Name.escaped(member.name))(value) }\n"
         }
-        text += "                    throw .shape(path: [], expected: \"one of \(members.count) forms\")\n                },\n"
-        text += "                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in\n                    switch value {\n"
+        text += "                throw .shape(path: [], expected: \"one of \(members.count) forms\")\n            },\n"
+        text += "            write: { (value: Self, node: inout Form.Node) throws(Form.Error) in\n                switch value {\n"
         for member in members {
             let coder = encoding.coder(member.type)
-            text += "                    case .\(Name.escaped(member.name))(let value): try \(coder).serialize(value, into: &node)\n"
+            text += "                case .\(Name.escaped(member.name))(let value): try \(coder).serialize(value, into: &node)\n"
         }
-        return text + "                    }\n                }\n            )\n        }\n"
+        return text + "                }\n            }\n        )\n    }\n"
     }
 }

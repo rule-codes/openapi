@@ -66,21 +66,22 @@ extension OpenAPI.Generator.Coverage.Route {
     static func records(in source: String) -> [String: [String]] {
         var records: [String: [String]] = [:]
         var holder = ""
-        var record: String?
+        var ending: String?
         for line in source.split(separator: "\n") {
             if line.hasPrefix("extension ") {
                 holder = String(line.dropFirst("extension ".count).prefix { $0 != " " && $0 != ":" })
+                ending = nil
                 continue
             }
             let part = line.drop(while: \.isWhitespace)
-            if part.hasPrefix("public struct "), part.contains("HTTP.Header.Record") {
-                record = "\(holder).\(part.dropFirst("public struct ".count).prefix { $0 != ":" })"
-            } else if let name = record, part.hasPrefix("public static var names:") {
-                records[name, default: []] += strings(in: part)
-            } else if let name = record, part.hasPrefix("public static var prefixes:") {
-                records[name, default: []] += strings(in: part).map { $0 + "*" }
-                record = nil
+            if part.hasPrefix("public static var names:") {
+                ending = ""
+            } else if part.hasPrefix("public static var prefixes:") {
+                ending = "*"
+            } else if part.hasPrefix("public static var ") || part.hasPrefix("public init(") {
+                ending = nil
             }
+            if let ending { records[holder, default: []] += strings(in: part).map { $0 + ending } }
         }
         return records
     }

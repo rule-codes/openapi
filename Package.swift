@@ -19,7 +19,11 @@ let package = Package(
         .trait(
             name: "Command",
             description: "OpenAPI Interface Command: the command with which a vendor's package writes and checks its own interface"
-        )
+        ),
+        .trait(
+            name: "Compiled",
+            description: "The test that compiles generated code with warnings as errors, and the packages that such code takes"
+        ),
     ],
     dependencies: [
         .package(
@@ -33,6 +37,46 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/version", branch: "main", traits: ["Parser"]),
         .package(url: "https://github.com/rule-codes/command", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
+        .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(
+            url: "https://github.com/rule-codes/coder",
+            branch: "main",
+            traits: [
+                .trait(name: "Macros", condition: .when(traits: ["Compiled"])),
+                .trait(name: "Syntax", condition: .when(traits: ["Compiled"])),
+            ]
+        ),
+        .package(
+            url: "https://github.com/rule-codes/form",
+            branch: "main",
+            traits: [
+                .trait(name: "IETF_RFC_4648", condition: .when(traits: ["Compiled"])),
+                .trait(name: "Macros", condition: .when(traits: ["Compiled"])),
+            ]
+        ),
+        .package(url: "https://github.com/rule-codes/http", branch: "main"),
+        .package(
+            url: "https://github.com/rule-codes/http-router",
+            branch: "main",
+            traits: [
+                .trait(name: "Either", condition: .when(traits: ["Compiled"])),
+                .trait(name: "Form", condition: .when(traits: ["Compiled"])),
+                .trait(name: "Interface", condition: .when(traits: ["Compiled"])),
+                .trait(name: "JSON", condition: .when(traits: ["Compiled"])),
+                .trait(name: "Multipart", condition: .when(traits: ["Compiled"])),
+            ]
+        ),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
+        .package(url: "https://github.com/rule-codes/interface", branch: "main"),
+        .package(
+            url: "https://github.com/rule-codes/json",
+            branch: "main",
+            traits: [
+                .trait(name: "IETF_RFC_4648", condition: .when(traits: ["Compiled"])),
+                .trait(name: "Macros", condition: .when(traits: ["Compiled"])),
+            ]
+        ),
     ],
     targets: [
         .target(
@@ -79,6 +123,60 @@ let package = Package(
                 .product(name: "Command", package: "command", condition: .when(traits: ["Command"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
                 .product(name: "File System Test Support", package: "file-system", condition: .when(traits: ["Command"])),
+            ]
+        ),
+        .target(
+            name: "Shop Types",
+            dependencies: [
+                .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 4648", package: "ietf-rfc-4648", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON IETF RFC 4648", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON Macros", package: "json", condition: .when(traits: ["Compiled"])),
+            ],
+            path: "Tests/Shop Types"
+        ),
+        .target(
+            name: "Shop",
+            dependencies: [
+                .target(name: "Shop Types"),
+                .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
+                .product(name: "Coder Macros", package: "coder", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form Macros", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Form", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router JSON", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Multipart", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
+                .product(name: "Interface", package: "interface", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON Macros", package: "json", condition: .when(traits: ["Compiled"])),
+            ],
+            path: "Tests/Shop"
+        ),
+        .testTarget(
+            name: "Shop Tests",
+            dependencies: [
+                .target(name: "OpenAPI Interface"),
+                .target(name: "Shop"),
+                .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
+                .product(name: "File System", package: "file-system", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Multipart", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 4648", package: "ietf-rfc-4648", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
             ]
         ),
     ],

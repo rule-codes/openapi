@@ -60,7 +60,7 @@ extension `OpenAPI Interface Tests` {
         let output = try Self.output(paths: #"{"/models": {"get": \#(Self.operation(reply: reply))}}"#, schemas: schemas)
         let text = Self.all(output).joined()
 
-        #expect(text.contains(#"do throws(JSON.Error) { return .full(try Shop.Full.coder.parse(json: json)) } catch {}"#))
+        #expect(text.contains("do throws(JSON.Error) {\n                        return .full(try Shop.Full.coder.parse(json: json))\n"))
         #expect(text.contains(#"if json.isObject && Shop.has(json, ["data"]) { return .short(try Shop.Short.coder.parse(json: json)) }"#))
     }
 
@@ -393,7 +393,11 @@ extension `OpenAPI Interface Tests` {
         let query = #""parameters": [{"name": "state", "in": "query", "schema": {"type": "string", "enum": ["open", "in"]}}], "#
         let output = try Self.output(paths: #"{"/orders": {"get": \#(Self.operation(reply: state, query))}}"#)
         let text = try #require(output.contracts["API.Orders"])
-        #expect(text.contains("    public enum State: String, Hashable, Sendable, Form.Coded {\n        case open\n        case `in`\n    }\n"))
+        #expect(
+            text.contains(
+                "    public enum State: String, Hashable, Sendable, Form.Coded, CustomStringConvertible {\n        case open\n        case `in`\n    }\n"
+            )
+        )
         #expect(text.contains("        case open\n        case `in`\n        case other(String)\n"))
     }
 }
@@ -575,11 +579,11 @@ extension `OpenAPI Interface Tests` {
         )
         let modules = output.modules()
         #expect(modules.map(\.name) == ["Shop Types", "Shop"])
-        #expect(modules.first?.files.names.first == "Support")
+        #expect(modules.first?.files["Support"] == nil)
         #expect(modules.last?.files["Exports"] == "@_exported public import Shop_Types\n")
         #expect(modules.first?.files.map(\.element).joined().contains("public struct Order: ") == true)
         let contracts = try #require(modules.last?.files.filter { $0.name != "Exports" })
-        #expect(contracts.allSatisfy { $0.element.hasPrefix("public import Shop_Types\n") })
+        #expect(contracts.allSatisfy { $0.element.contains("public import Shop_Types\n") })
     }
 
     @Test
@@ -737,7 +741,14 @@ extension `OpenAPI Interface Tests` {
 
     @Test
     func `the support types hold their value without an indirect case, which crashes the compiler`() throws {
-        let support = try #require(try Self.output(paths: "{}").types["Support"])
+        let reply = ##"""
+            {"type": "object", "properties": {"buyer": {"x-expansionResources": {"oneOf": []}, "anyOf": [{"type": "string"}, {"$ref": "#/components/schemas/buyer"}]}}}
+            """##
+        let output = try Self.output(
+            paths: #"{"/orders": {"get": \#(Self.operation(reply: reply))}}"#,
+            schemas: #"{"buyer": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
+        )
+        let support = try #require(output.types["Support"])
         #expect(!support.contains("    indirect case "))
         #expect(support.contains("public struct Indirect<Value: Hashable & Sendable & JSON.Coded>"))
         #expect(support.contains("case object(Shop.Indirect<Value>)\n"))

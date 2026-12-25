@@ -1,0 +1,76 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Shop", "version": "1"},
+  "servers": [{"url": "https://api.shop.example/v1"}],
+  "paths": {
+    "/orders": {
+      "get": {
+        "parameters": [
+          {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["open", "in_transit"]}},
+          {"name": "tags", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer"}}
+        ],
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/order"}}}}}}
+      },
+      "post": {
+        "parameters": [
+          {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
+          {"name": "X-Label-*", "in": "header", "schema": {"type": "string"}}
+        ],
+        "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/order"}}}},
+        "responses": {
+          "200": {"description": "", "headers": {"X-Rate-Limit": {"required": true, "schema": {"type": "integer"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/order"}}}},
+          "202": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/buyer"}}}},
+          "204": {"description": ""}
+        }
+      }
+    },
+    "/orders/{order_id}": {
+      "post": {
+        "parameters": [{"name": "order_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"content": {"application/x-www-form-urlencoded": {"schema": {"type": "object", "properties": {
+          "note": {"anyOf": [{"type": "string", "enum": ["gift", "plain"]}, {"type": "string", "enum": [""]}]},
+          "created": {"anyOf": [{"type": "object", "properties": {"after": {"type": "integer"}}}, {"type": "integer"}]}
+        }}}}},
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/event"}}}}}
+      }
+    },
+    "/files": {
+      "post": {
+        "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object", "required": ["file", "purpose"], "properties": {
+          "file": {"type": "string", "format": "binary"},
+          "purpose": {"type": "string"}
+        }}}}},
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/attachment"}}}}}
+      }
+    },
+    "/files/{file_id}/content": {
+      "get": {
+        "parameters": [{"name": "file_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "", "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}}}
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "order": {"type": "object", "required": ["object", "id"], "properties": {
+        "object": {"type": "string", "enum": ["order"]},
+        "id": {"type": "string"},
+        "state": {"type": "string", "enum": ["open", "in_transit"]},
+        "buyer": {"x-expansionResources": {"oneOf": []}, "anyOf": [{"type": "string"}, {"$ref": "#/components/schemas/buyer"}]},
+        "replaces": {"$ref": "#/components/schemas/order"},
+        "attachments": {"type": "array", "items": {"$ref": "#/components/schemas/attachment"}}
+      }},
+      "buyer": {"type": "object", "required": ["object", "name"], "properties": {
+        "object": {"type": "string", "enum": ["buyer"]},
+        "name": {"type": "string"}
+      }},
+      "attachment": {"type": "object", "required": ["name", "content"], "properties": {
+        "name": {"type": "string"},
+        "kept": {"type": "boolean", "enum": [true]},
+        "content": {"type": "string", "format": "byte"}
+      }},
+      "event": {"anyOf": [{"$ref": "#/components/schemas/order"}, {"$ref": "#/components/schemas/buyer"}, {"$ref": "#/components/schemas/attachment"}]}
+    }
+  }
+}

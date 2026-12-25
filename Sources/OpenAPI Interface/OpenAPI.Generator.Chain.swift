@@ -36,28 +36,39 @@ extension OpenAPI.Generator.Chain {
         for call in calls { root.insert(call, call.steps[...], profile) }
         let namespace = profile.namespace
         let full = "\(namespace).Path"
-        let (members, links) = members(root, full, [], root.steps, [], indent: 2)
+        let (members, links) = members(root, full, [], root.steps, [])
         files["Path"] = """
             extension \(namespace) {
                 public struct Path: Sendable {
-            \(members)
+                    let contract: \(namespace).API
+
                     public init(_ api: \(namespace).API) { contract = api }
                 }
             }
 
-            """
-        for link in links { files["Path.\(link.name)"] = "extension \(full) {\n\(text(link, full, indent: 1))}\n" }
+            """ + Self.extended(full, members)
+        for link in links { files["Path.\(link.name)"] = text(link, full) }
         for entry in profile.steps.names where !entries.contains(entry) {
             refusals.append(.init(kind: .step, entry: entry, reason: .unknown))
         }
     }
 
-    private mutating func text(_ link: Link, _ outer: String, indent: Int) -> String {
-        let space = String(repeating: "    ", count: indent)
+    private mutating func text(_ link: Link, _ outer: String) -> String {
         let full = "\(outer).\(link.name)"
-        let (members, links) = members(link.node, full, link.held, link.own, link.trail, indent: indent + 1)
-        let nested = links.reduce(into: "") { $0 += "\n" + text($1, full, indent: indent + 1) }
-        return "\(space)public struct \(link.name): Sendable {\n\(members)\(nested)\(space)}\n"
+        let (members, links) = members(link.node, full, link.held, link.own, link.trail)
+        let stored = ["contract: \(profile.namespace).API"] + link.held.map { "\($0.label): \($0.type)" }
+        let text = """
+            extension \(outer) {
+                public struct \(link.name): Sendable {
+            \(stored.map { "        let \($0)\n" }.joined())    }
+            }
+
+            """
+        return links.reduce(into: text + Self.extended(full, members)) { $0 += "\n" + self.text($1, full) }
+    }
+
+    private static func extended(_ name: String, _ members: [String]) -> String {
+        members.isEmpty ? "" : "\nextension \(name) {\n" + members.map { "    \($0)\n" }.joined(separator: "\n") + "}\n"
     }
 
     private mutating func members(
@@ -65,11 +76,9 @@ extension OpenAPI.Generator.Chain {
         _ full: String,
         _ held: [Call.Parameter],
         _ own: [Node.Step],
-        _ trail: [String],
-        indent: Int
-    ) -> (text: String, links: [Link]) {
-        let space = String(repeating: "    ", count: indent)
-        var lines = ["let contract: \(profile.namespace).API"] + held.map { "let \($0.label): \($0.type)" }
+        _ trail: [String]
+    ) -> (members: [String], links: [Link]) {
+        var lines: [String] = []
         var links: [Link] = []
         var used = Set(node.words.map { Name($0).type })
 
@@ -114,7 +123,7 @@ extension OpenAPI.Generator.Chain {
             while !replies.insert(reply).inserted { reply += "Value" }
             lines.append(method(call, reply, held, isWhole: true))
         }
-        return (lines.map { "\(space)\($0)\n" }.joined(), links)
+        return (lines, links)
     }
 
     private mutating func check(_ step: Node.Step, _ shared: Set<String>) {

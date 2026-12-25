@@ -34,36 +34,37 @@ extension OpenAPI.Generator.Answer.Coded {
         )
     }
 
-    static func cases(_ type: String, _ cases: [(status: OpenAPI.Generator.Route.Status, body: Self?)]) -> Self {
+    static func cases(_ type: String) -> Self { Self(output: type, type: "HTTP.Reply.Cases<\(type)>", value: "\(type).coder") }
+
+    static func coder(_ type: String, _ cases: [(status: OpenAPI.Generator.Route.Status, body: Self?)]) -> String {
         let known = cases.map(\.status.code).filter { $0 != OpenAPI.Generator.Route.Status.any }
         var read = ""
         var write = ""
         for (status, body) in cases {
             let isAny = status.code == OpenAPI.Generator.Route.Status.any
             let given = body.map { ".\(status.name)(try \($0.value).parse(&reply))" } ?? ".\(status.name)"
-            read += "                    \(isAny ? "default" : "case \(status.code)"): \(given)\n"
+            read += "                \(isAny ? "default" : "case \(status.code)"): \(given)\n"
             let code = isAny ? "let code) where ![\(known.joined(separator: ", "))].contains(code)" : "\(status.code))"
-            write += "                    case (.\(status.name)\(body == nil ? "" : "(let value)"), \(code): "
+            write += "                case (.\(status.name)\(body == nil ? "" : "(let value)"), \(code): "
             write += (body.map { "try \($0.value).serialize(value, into: &reply)" } ?? "break") + "\n"
         }
-        if known.count == cases.count { read += "                    default: throw .malformed\n" }
+        if known.count == cases.count { read += "                default: throw .malformed\n" }
         let reply = "reply: inout HTTP.Router.Response) throws(HTTP.Router.Error) in"
-        return Self(
-            output: type,
-            type: "HTTP.Reply.Cases<\(type)>",
-            value: """
-                HTTP.Reply.Cases(
-                                reading: { (status: HTTP.Status, \(reply)
-                                    switch status.code {
-                \(read)                    }
-                                },
-                                writing: { (value: \(type), status: HTTP.Status, \(reply)
-                                    switch (value, status.code) {
-                \(write)                    default: throw .unprintable
-                                    }
-                                }
-                            )
-                """
-        )
+        return """
+                static var coder: HTTP.Reply.Cases<\(type)> {
+                    .init(
+                        reading: { (status: HTTP.Status, \(reply)
+                            switch status.code {
+            \(read)                }
+                        },
+                        writing: { (value: \(type), status: HTTP.Status, \(reply)
+                            switch (value, status.code) {
+            \(write)                default: throw .unprintable
+                            }
+                        }
+                    )
+                }
+
+            """
     }
 }

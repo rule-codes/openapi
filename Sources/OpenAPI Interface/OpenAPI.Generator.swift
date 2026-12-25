@@ -36,7 +36,6 @@ extension OpenAPI.Generator {
         var shared: OpenAPI.Map<String> = [:]
         var own: OpenAPI.Map<String> = [:]
         let origins = Set(contracts.calls.compactMap(\.route.origin)).sorted()
-        shared["Support"] = Support(profile, origins: origins).text
         for (name, text) in contracts.files { own[name] = Support.file(text, codes: contracts.coding.contains(name)) }
         for (name, text) in chain.files { own[name] = Support.file(text) }
         for (name, text) in try types.named() { shared[name] = Support.file(text) }
@@ -46,6 +45,7 @@ extension OpenAPI.Generator {
             }
         }
         let unheld = try types.unheld(below: contracts.roots + records)
+        shared["Support"] = Support(profile, origins: origins).text(for: (shared.map(\.element) + own.map(\.element)))
         var record = Record(calls: chain.names, types: types.written, nested: types.nestedNames)
         var bases = OpenAPI.Map<String>()
         var fixed = OpenAPI.Map<String>()

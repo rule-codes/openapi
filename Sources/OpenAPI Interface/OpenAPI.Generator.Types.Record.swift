@@ -123,14 +123,13 @@ extension OpenAPI.Generator.Types {
             let raw = Name(text).property == text ? "" : " = \(Name.literal(text))"
             body.append("    public enum \(name): String, \(encoding.conformances) {\n        case \(label)\(raw)\n    }\n")
         } else {
-            var written = "    public enum \(name): \(encoding.conformances) {\n        case \(label)\n"
-            written += "        public static var coder: \(space).Alternatives<Self> {\n            .init(\n"
-            written += "                read: { (json: JSON) throws(JSON.Error) in\n"
-            written += "                    guard json == .bool(\(text)) else { throw .typeMismatch(expected: \"\(text)\", got: \"another value\") }\n"
-            written += "                    return .\(label)\n                },\n"
-            written += "                write: { (_: Self) throws(JSON.Error) in .bool(\(text)) }\n"
-            written += "            )\n        }\n    }\n"
-            body.append(written)
+            body.append("    public enum \(name): \(encoding.conformances) {\n        case \(label)\n    }\n")
+            var coder = "    public static var coder: \(space).Alternatives<Self> {\n        .init(\n"
+            coder += "            read: { (json: JSON) throws(JSON.Error) in\n"
+            coder += "                guard json == .bool(\(text)) else { throw .typeMismatch(expected: \"\(text)\", got: \"another value\") }\n"
+            coder += "                return .\(label)\n            },\n"
+            coder += "            write: { (_: Self) throws(JSON.Error) in .bool(\(text)) }\n        )\n    }\n"
+            hoist([coder], into: type)
         }
         return (type, label)
     }
@@ -178,10 +177,10 @@ extension OpenAPI.Generator.Types {
         }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
         for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
-        text += "        }\n\n"
-        text += "        public init?(values: Values, files: [String: [\(file)]]) {\n"
+        text += "        }\n    }\n"
+        var members = "    public init?(values: Values, files: [String: [\(file)]]) {\n"
         for part in parts where !part.optional && !part.isList {
-            text += "            guard let \(part.label) = files[\(Name.literal(part.key))]?.first else { return nil }\n"
+            members += "        guard let \(part.label) = files[\(Name.literal(part.key))]?.first else { return nil }\n"
         }
         let filed = [String: (key: String, optional: Bool, isList: Bool)](
             parts.map { ($0.label, ($0.key, $0.optional, $0.isList)) },
@@ -194,23 +193,23 @@ extension OpenAPI.Generator.Types {
             if part.isList { return "\(Name.argument(parameter.label)): files[\(Name.literal(part.key))] ?? []" }
             return "\(Name.argument(parameter.label)): \(part.optional ? "files[\(Name.literal(part.key))]?.first" : parameter.label)"
         }
-        text += "            self.init(\(arguments.joined(separator: ", ")))\n        }\n\n"
+        members += "        self.init(\(arguments.joined(separator: ", ")))\n    }\n\n"
         let held = values.parameters.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
-        text += "        public var values: Values { .init(\(held)) }\n\n"
-        text += "        public var files: [String: [\(file)]] {\n"
-        text += "            \(parts.isEmpty ? "let" : "var") parts: [String: [\(file)]] = [:]\n"
+        members += "    public var values: Values { .init(\(held)) }\n\n"
+        members += "    public var files: [String: [\(file)]] {\n"
+        members += "        \(parts.isEmpty ? "let" : "var") parts: [String: [\(file)]] = [:]\n"
         for part in parts {
             let key = Name.literal(part.key)
             if part.isList {
-                text += "            if !\(part.label).isEmpty { parts[\(key)] = \(part.label) }\n"
+                members += "        if !\(part.label).isEmpty { parts[\(key)] = \(part.label) }\n"
             } else if part.optional {
-                text += "            parts[\(key)] = \(part.label).map { [$0] }\n"
+                members += "        parts[\(key)] = \(part.label).map { [$0] }\n"
             } else {
-                text += "            parts[\(key)] = [\(part.label)]\n"
+                members += "        parts[\(key)] = [\(part.label)]\n"
             }
         }
-        text += "            return parts\n        }\n\n"
-        text += values.text + "    }\n"
+        members += "        return parts\n    }\n"
+        hoist([members, values.text], into: full)
         return Record(text: text, parameters: parameters)
     }
 
@@ -254,20 +253,20 @@ extension OpenAPI.Generator.Types {
         }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
         for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
-        text += "        }\n\n"
-        text += "        public static var names: [String] { \(list(exact.properties.names)) }\n"
-        text += "        public static var lists: [String] { \(list(lists)) }\n"
-        text += "        public static var prefixes: [String] { \(list(prefixes)) }\n\n"
+        text += "        }\n    }\n"
+        var members = "    public static var names: [String] { \(list(exact.properties.names)) }\n"
+        members += "    public static var lists: [String] { \(list(lists)) }\n"
+        members += "    public static var prefixes: [String] { \(list(prefixes)) }\n\n"
         let arguments =
             values.parameters.map { "\(Name.argument($0.label)): values.\($0.label)" }
             + fields.map { "\(Name.argument($0.label)): prefixed[\(Name.literal($0.prefix))] ?? [:]" }
-        text += "        public init(values: Values, prefixed: [String: [String: String]]) {\n"
-        text += "            self.init(\(arguments.joined(separator: ", ")))\n        }\n\n"
+        members += "    public init(values: Values, prefixed: [String: [String: String]]) {\n"
+        members += "        self.init(\(arguments.joined(separator: ", ")))\n    }\n\n"
         let held = values.parameters.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
-        text += "        public var values: Values { .init(\(held)) }\n\n"
+        members += "    public var values: Values { .init(\(held)) }\n\n"
         let dictionary = fields.map { "\(Name.literal($0.prefix)): \($0.label)" }.joined(separator: ", ")
-        text += "        public var prefixed: [String: [String: String]] { [\(fields.isEmpty ? ":" : dictionary)] }\n\n"
-        text += values.text + "    }\n"
+        members += "    public var prefixed: [String: [String: String]] { [\(fields.isEmpty ? ":" : dictionary)] }\n"
+        hoist([members, values.text], into: full)
         return Record(text: text, parameters: parameters)
     }
 
@@ -288,24 +287,29 @@ extension OpenAPI.Generator.Types {
         }
     }
 
-    static func enumeration(_ name: String, _ cases: OpenAPI.Map<String>, _ encoding: Encoding) -> String {
+    mutating func enumeration(_ name: String, _ cases: OpenAPI.Map<String>, in holder: String, _ encoding: Encoding) -> String {
+        declare(name, in: holder)
+        let full = "\(holder).\(name)"
         guard !encoding.isForm || encoding == .reply else {
             let lines = cases.map { name, value in
                 "        case \(Name.escaped(name))\(name == value ? "" : " = \(Name.literal(value))")\n"
             }
-            return "    public enum \(name): String, \(encoding.conformances) {\n\(lines.joined())    }\n"
+            hoist(["    public var description: String { rawValue }\n"], into: full)
+            return "    public enum \(name): String, \(encoding.conformances), CustomStringConvertible {\n\(lines.joined())    }\n"
         }
         var other = "other"
         while cases[other] != nil { other += "Value" }
-        var text = "    public enum \(name): \(encoding.conformances), RawRepresentable {\n"
+        var text = "    public enum \(name): \(encoding.conformances), RawRepresentable, CustomStringConvertible {\n"
         for (name, _) in cases { text += "        case \(Name.escaped(name))\n" }
-        text += "        case \(other)(String)\n"
-        text += "        public init(rawValue: String) {\n            self = switch rawValue {\n"
-        for (name, value) in cases { text += "            case \(Name.literal(value)): .\(Name.escaped(name))\n" }
-        text += "            default: .\(other)(rawValue)\n            }\n        }\n"
-        text += "        public var rawValue: String {\n            switch self {\n"
-        for (name, value) in cases { text += "            case .\(Name.escaped(name)): \(Name.literal(value))\n" }
-        text += "            case .\(other)(let value): value\n            }\n        }\n    }\n"
+        text += "        case \(other)(String)\n    }\n"
+        var members = "    public init(rawValue: String) {\n        self =\n            switch rawValue {\n"
+        for (name, value) in cases { members += "            case \(Name.literal(value)): .\(Name.escaped(name))\n" }
+        members += "            default: .\(other)(rawValue)\n            }\n    }\n\n"
+        members += "    public var rawValue: String { description }\n\n"
+        members += "    public var description: String {\n        switch self {\n"
+        for (name, value) in cases { members += "        case .\(Name.escaped(name)): \(Name.literal(value))\n" }
+        members += "        case .\(other)(let value): value\n        }\n    }\n"
+        hoist([members], into: full)
         return text
     }
 }

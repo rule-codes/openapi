@@ -338,7 +338,9 @@ extension OpenAPI.Generator.Contracts {
                 "    public enum \(symbol)Reply: Hashable, Sendable {\n"
                     + told.map { status, body in "        case \(status.name)\(body.map { "(\($0.output))" } ?? "")\n" }.joined() + "    }\n"
             )
-            body = .cases("\(holder).\(symbol)Reply", told)
+            let type = "\(holder).\(symbol)Reply"
+            types.hoist([OpenAPI.Generator.Answer.Coded.coder(type, told)], into: type)
+            body = .cases(type)
         }
         let whole = OpenAPI.Generator.Answer.Coded.parts(headers, body)
         return .init(result: " -> \(whole.output)", body: modelled.isEmpty ? "" : " -> \(body.output)", coder: whole)

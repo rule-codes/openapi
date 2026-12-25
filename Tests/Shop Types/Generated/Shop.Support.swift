@@ -1,0 +1,181 @@
+#if Compiled
+    public import Form
+    public import JSON
+
+    extension Shop {
+        public static func read<C: Form.Coding>(_ coder: C, _ node: Form.Node) -> C.Output? {
+            var node = node
+            do throws(C.Failure) {
+                return try coder.parse(&node)
+            } catch {
+                return nil
+            }
+        }
+    }
+
+    extension Shop {
+        public static func has(_ json: JSON, _ keys: [String]) -> Bool {
+            let present = Set((json.object ?? []).map(\.key))
+            return keys.allSatisfy(present.contains)
+        }
+    }
+
+    extension Shop {
+        public struct Choices<Output> {
+            let read: @Sendable (Form.Node) throws(Form.Error) -> Output
+            let write: @Sendable (Output, inout Form.Node) throws(Form.Error) -> Void
+
+            public init(
+                read: @escaping @Sendable (Form.Node) throws(Form.Error) -> Output,
+                write: @escaping @Sendable (Output, inout Form.Node) throws(Form.Error) -> Void
+            ) {
+                self.read = read
+                self.write = write
+            }
+        }
+    }
+
+    extension Shop.Choices: Form.Coding {
+        public typealias Input = Form.Node
+        public typealias Buffer = Form.Node
+        public typealias Failure = Form.Error
+
+        public func parse(_ input: inout Form.Node) throws(Form.Error) -> Output { try read(input) }
+
+        public func serialize(_ output: borrowing Output, into buffer: inout Form.Node) throws(Form.Error) { try write(copy output, &buffer) }
+    }
+
+    extension Shop {
+        public struct Alternatives<Output> {
+            let read: @Sendable (JSON) throws(JSON.Error) -> Output
+            let write: @Sendable (Output) throws(JSON.Error) -> JSON
+
+            public init(
+                read: @escaping @Sendable (JSON) throws(JSON.Error) -> Output,
+                write: @escaping @Sendable (Output) throws(JSON.Error) -> JSON
+            ) {
+                self.read = read
+                self.write = write
+            }
+        }
+    }
+
+    extension Shop.Alternatives: JSON.Coding {
+        public typealias Input = JSON.Span.Stream
+        public typealias Buffer = [UInt8]
+        public typealias Failure = JSON.Error
+
+        public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Output { try read(try JSON.coder.parse(&input)) }
+
+        public func serialize(_ output: borrowing Output, into buffer: inout [UInt8]) throws(JSON.Error) {
+            JSON.Encode.encode(try write(copy output).value, into: &buffer)
+        }
+    }
+
+    extension Shop {
+        public struct Joined<Element: Hashable & Sendable & Form.Coded>: Hashable, Sendable, ExpressibleByArrayLiteral {
+            public var elements: [Element]
+
+            public init(_ elements: [Element]) { self.elements = elements }
+
+            public init(arrayLiteral elements: Element...) { self.elements = elements }
+        }
+    }
+
+    extension Shop.Joined: Form.Coded {
+        public static var fields: Shop.Choices<Self> {
+            .init(
+                read: { (node: Form.Node) throws(Form.Error) in
+                    guard case .value(let text) = node else { throw .shape(path: [], expected: "a list joined by commas") }
+                    var elements: [Element] = []
+                    for part in text.split(separator: ",") {
+                        var node = Form.Node.value(String(part))
+                        elements.append(try Element.fields.parse(&node))
+                    }
+                    return Self(elements)
+                },
+                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
+                    var texts: [String] = []
+                    for element in value.elements {
+                        var written = Form.Node.empty
+                        try Element.fields.serialize(element, into: &written)
+                        guard case .value(let text) = written else { throw .shape(path: [], expected: "a single value") }
+                        texts.append(text)
+                    }
+                    node = texts.isEmpty ? .empty : .value(texts.joined(separator: ","))
+                }
+            )
+        }
+    }
+
+    extension Shop {
+        public enum Change<Value: Hashable & Sendable>: Hashable, Sendable {
+            case removed
+            case set(Value)
+        }
+    }
+
+    extension Shop.Change: Form.Coded where Value: Form.Coded {
+        public static var fields: Shop.Choices<Self> {
+            .init(
+                read: { (node: Form.Node) throws(Form.Error) in
+                    if node == .value("") { return .removed }
+                    var node = node
+                    return .set(try Value.fields.parse(&node))
+                },
+                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
+                    switch value {
+                    case .removed: node = .value("")
+                    case .set(let value): try Value.fields.serialize(value, into: &node)
+                    }
+                }
+            )
+        }
+    }
+
+    extension Shop {
+        // TRACKING: rule-codes/toolchain-issues#148. Swift 6.4.x crashes on a generic enum with an indirect case in a consumed input.
+        public struct Indirect<Value: Hashable & Sendable & JSON.Coded>: Hashable, Sendable, JSON.Coded {
+            private var storage: [Value]
+
+            public init(_ value: Value) { storage = [value] }
+        }
+    }
+
+    extension Shop.Indirect {
+        public var value: Value {
+            get { storage[0] }
+            set { storage[0] = newValue }
+        }
+
+        public static var coder: Shop.Alternatives<Self> {
+            .init(
+                read: { (json: JSON) throws(JSON.Error) in Self(try Value.coder.parse(json: json)) },
+                write: { (value: Self) throws(JSON.Error) in try Value.coder.json(value.value) }
+            )
+        }
+    }
+
+    extension Shop {
+        public enum Expandable<Value: Hashable & Sendable & JSON.Coded>: Hashable, Sendable, JSON.Coded {
+            case id(String)
+            case object(Shop.Indirect<Value>)
+        }
+    }
+
+    extension Shop.Expandable {
+        public static var coder: Shop.Alternatives<Self> {
+            .init(
+                read: { (json: JSON) throws(JSON.Error) in
+                    json.isString ? .id(try String.coder.parse(json: json)) : .object(.init(try Value.coder.parse(json: json)))
+                },
+                write: { (value: Self) throws(JSON.Error) in
+                    switch value {
+                    case .id(let id): .string(id)
+                    case .object(let object): try Value.coder.json(object.value)
+                    }
+                }
+            )
+        }
+    }
+#endif
