@@ -23,6 +23,12 @@ extension OpenAPI.Generator.Output {
         for (name, text) in Self.packed(named, into: limit, named: "Types") {
             shared[name] = text
         }
+        if isOneModule {
+            for (name, text) in Self.packed(contracts.map(\.element), into: limit, named: "Contracts") {
+                shared[name] = text
+            }
+            return [Module(name: namespace, files: shared)]
+        }
         var own: OpenAPI.Map<String> = ["Exports": "@_exported public import \(imported)\n"]
         for (name, text) in Self.packed(contracts.map(\.element), into: limit, named: "Contracts") {
             own[name] = "public import \(imported)\n" + text

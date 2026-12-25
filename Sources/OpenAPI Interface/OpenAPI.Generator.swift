@@ -65,7 +65,8 @@ extension OpenAPI.Generator {
             gaps: contracts.gaps,
             bases: bases,
             described: described.map(\.key),
-            headers: headers
+            headers: headers,
+            isOneModule: profile.isOneModule
         )
         return (output, refusals)
     }

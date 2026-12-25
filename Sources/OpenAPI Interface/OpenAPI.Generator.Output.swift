@@ -17,5 +17,7 @@ extension OpenAPI.Generator {
         public var described: [String]
 
         public var headers: OpenAPI.Map<[String]>
+
+        public var isOneModule: Bool
     }
 }

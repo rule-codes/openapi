@@ -488,6 +488,22 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a profile that asks for one module gets the types and the contracts in the namespace's module`() throws {
+        let reply = ##"{"$ref": "#/components/schemas/order"}"##
+        let output = try Self.output(
+            paths: #"{"/orders": {"get": \#(Self.operation(reply: reply))}}"#,
+            schemas: #"{"order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#,
+            profile: .init(namespace: "Shop", isOneModule: true)
+        )
+        let modules = output.modules()
+        #expect(modules.map(\.name) == ["Shop"])
+        let written = try #require(modules.first).files.map(\.element).joined()
+        #expect(written.contains("public struct Order: "))
+        #expect(written.contains("extension Shop.API"))
+        #expect(!written.contains("import Shop_Types"))
+    }
+
+    @Test
     func `a file keeps the imports of each file its declarations came from, also when they are apart`() throws {
         let one = Self.operation(reply: #"{"type": "string"}"#)
         let output = try Self.output(paths: #"{"/orders": {"get": \#(one)}}"#)
