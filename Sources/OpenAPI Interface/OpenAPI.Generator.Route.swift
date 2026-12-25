@@ -45,11 +45,17 @@ extension OpenAPI.Generator.Route {
     private static let ignoredHeaders: Set<String> = ["accept", "content-type", "authorization"]
 
     static func headers(_ parameters: [OpenAPI.Parameter], omitting omitted: [String]) -> [OpenAPI.Parameter] {
+        kept(parameters.filter { !ignoredHeaders.contains($0.name.lowercased()) }, omitting: omitted)
+    }
+
+    static func kept(_ parameters: [OpenAPI.Parameter], omitting omitted: [String]) -> [OpenAPI.Parameter] {
         let omitted = Set(omitted.map { $0.lowercased() })
-        return parameters.filter { parameter in
-            let name = parameter.name.lowercased()
-            return parameter.place == .header && !ignoredHeaders.contains(name) && !omitted.contains(name)
-        }
+        return parameters.filter { $0.place == .header && !omitted.contains($0.name.lowercased()) }
+    }
+
+    private static func isStated(_ name: String, by response: OpenAPI.Response) -> Bool {
+        guard name.lowercased() == "content-type", let content = response.content else { return false }
+        return content.contains { !$0.0.contains("*") }
     }
 
     var key: String { Self.key(method, path.description + address.suffix) }
@@ -129,10 +135,7 @@ extension OpenAPI.Generator.Route {
             marks: try Self.marks(address, body, &schemas),
             reply: reply,
             statuses: statuses,
-            headers: OpenAPI.Generator.Route.headers(
-                try Self.replied(operation, schemas.document),
-                omitting: profile.omitted
-            ),
+            headers: Self.kept(try Self.replied(operation, schemas.document), omitting: profile.omitted),
             lists: lists
         )
     }
@@ -269,7 +272,7 @@ extension OpenAPI.Generator.Route {
         var headers: [OpenAPI.Parameter] = []
         for (_, response) in successes {
             for (name, component) in response.headers ?? [:]
-            where !headers.contains(where: { $0.name.lowercased() == name.lowercased() }) {
+            where !isStated(name, by: response) && !headers.contains(where: { $0.name.lowercased() == name.lowercased() }) {
                 let header = try document.resolve(component, in: \.headers)
                 let isAlways = successes.allSatisfy { $0.response.headers?[name] != nil }
                 headers.append(

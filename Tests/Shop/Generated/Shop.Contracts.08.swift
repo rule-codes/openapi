@@ -1,132 +1,128 @@
 #if Compiled
+    public import Byte
+    import Coder_Macros
     public import Form
+    public import Form_Macros
     public import HTTP
-    import HTTP_Router_Form
+    public import HTTP_Router
+    public import HTTP_Router_Form
     public import HTTP_Router_Interface
     public import HTTP_Router_Reply
-    public import HTTP_Router_XML
-    import IETF_RFC_9110
+    public import IETF_RFC_9110
     public import Interface
     public import Shop_Types
-    public import XML
 
-    extension ShopContracts {
+    extension ShopContracts.API {
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct API: API.Interface, Sendable {
+        public struct Raw: Raw.Interface, Sendable {
             public protocol Interface {
-                var counters: ShopContracts.API.Counters { get }
-                var orders: ShopContracts.API.Orders { get }
-                var status: ShopContracts.API.Status { get }
-                var files: ShopContracts.API.Files { get }
-                var grants: ShopContracts.API.Grants { get }
-                func assumeRole(_ request: ShopContracts.API.Request.AssumeRole) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole
+                func get(fileId: String) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Raw.Reply.GetHeaders, [Byte]>
+                func head(fileId: String) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Raw.Reply.HeadHeaders, HTTP.Reply.Nothing>
             }
         }
     }
 
-    extension ShopContracts.API: HTTP.Interface {}
+    extension ShopContracts.API.Raw: HTTP.Interface {}
 
-    extension ShopContracts.API.AssumeRole: HTTP.Operation {
+    extension ShopContracts.API.Raw.Get: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
-            .post
-            "v1"
-            HTTP.Body.form(ShopContracts.API.Request.AssumeRole.self, in: .dotted, marks: ["Action": "AssumeRole", "Version": "1"])
+            .get
+            "v1/raw"
+            \.fileId
         }
 
-        public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<ShopContracts.API.Reply.AssumeRole>, Shop.Failure.Refusal> {
-            .init(HTTP.Reply.XML(ShopContracts.API.Reply.AssumeRole.markup, as: "AssumeRoleResult", within: "AssumeRoleResponse"), or: Shop.Failure.refusal)
-        }
-    }
-
-    extension ShopContracts.API {
-        public enum Request {}
-    }
-
-    extension ShopContracts.API.Request {
-        public struct AssumeRole: Hashable, Sendable, Form.Coded {
-            public var role: String
-            public var tags: [ShopContracts.API.Request.AssumeRole.Tags]?
-
-            public init(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) {
-                self.role = role
-                self.tags = tags
-            }
+        public static var reply: HTTP.Reply.Answer<HTTP.Reply.Parts<HTTP.Header.Form<HTTP.Router.Response, ShopContracts.API.Raw.Reply.GetHeaders>, HTTP.Reply.Octets>, Shop.Failure.Refusal> {
+            .init(HTTP.Reply.Parts(HTTP.Header.reply(ShopContracts.API.Raw.Reply.GetHeaders.self), HTTP.Reply.Octets()), or: Shop.Failure.refusal)
         }
     }
 
-    extension ShopContracts.API {
+    extension ShopContracts.API.Raw.Head: HTTP.Operation {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .head
+            "v1/raw"
+            \.fileId
+        }
+
+        public static var reply: HTTP.Reply.Answer<HTTP.Reply.Parts<HTTP.Header.Form<HTTP.Router.Response, ShopContracts.API.Raw.Reply.HeadHeaders>, HTTP.Reply.Nothing>, Shop.Failure.Refusal> {
+            .init(HTTP.Reply.Parts(HTTP.Header.reply(ShopContracts.API.Raw.Reply.HeadHeaders.self), HTTP.Reply.Nothing()), or: Shop.Failure.refusal)
+        }
+    }
+
+    extension ShopContracts.API.Raw {
         public enum Reply {}
     }
 
-    extension ShopContracts.API.Reply {
-        public struct AssumeRole: Hashable, Sendable, XML.Coded {
-            public var arn: String
+    extension ShopContracts.API.Raw.Reply {
+        public struct GetHeaders: Hashable, Sendable, HTTP.Header.Record {
+            public var contentType: String?
 
-            public init(arn: String) {
-                self.arn = arn
+            public init(contentType: String? = nil) {
+                self.contentType = contentType
             }
         }
     }
 
-    extension ShopContracts.API.Request.AssumeRole.Tags {
-        public static var fields: Shop.Choices<Self> {
-            .init(
-                read: { (node: Form.Node) throws(Form.Error) in
-                    Self(
-                        key: try Form.Member("Key", String.fields).read(from: node)
-                    )
-                },
-                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
-                    var members: [Form.Node.Member] = []
-                    try Form.Member("Key", String.fields).write(value.key, into: &members)
-                    node = Form.Node(record: members)
-                }
-            )
-        }
-    }
+    extension ShopContracts.API.Raw.Reply {
+        public struct HeadHeaders: Hashable, Sendable, HTTP.Header.Record {
+            public var contentType: String?
 
-    extension ShopContracts.API.Request.AssumeRole {
-        public static var fields: Shop.Choices<Self> {
-            .init(
-                read: { (node: Form.Node) throws(Form.Error) in
-                    Self(
-                        role: try Form.Member("Role", String.fields).read(from: node),
-                        tags: try Form.Member("Tags", Form.Optional(Form.Numbered(ShopContracts.API.Request.AssumeRole.Tags.fields, under: "member"))).read(from: node)
-                    )
-                },
-                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
-                    var members: [Form.Node.Member] = []
-                    try Form.Member("Role", String.fields).write(value.role, into: &members)
-                    try Form.Member("Tags", Form.Optional(Form.Numbered(ShopContracts.API.Request.AssumeRole.Tags.fields, under: "member"))).write(value.tags, into: &members)
-                    node = Form.Node(record: members)
-                }
-            )
-        }
-    }
-
-    extension ShopContracts.API.Request.AssumeRole {
-        public struct Tags: Hashable, Sendable, Form.Coded {
-            public var key: String
-
-            public init(key: String) {
-                self.key = key
+            public init(contentType: String? = nil) {
+                self.contentType = contentType
             }
         }
     }
 
-    extension ShopContracts.API.Reply.AssumeRole {
-        public static var markup: XML.Coder<Self> {
-            .init(
-                read: { (xml: XML) throws(XML.Error) in
-                    Self(
-                        arn: try XML.Member("Arn", String.markup).required(in: xml)
-                    )
-                },
-                write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member("Arn", String.markup).write(value.arn, into: &xml)
-                }
-            )
+    extension ShopContracts.API.Raw.Reply.GetHeaders {
+        public static var names: [String] { ["Content-Type"] }
+        public static var lists: [String] { [] }
+        public static var prefixes: [String] { [] }
+
+        public init(values: Values, prefixed: [String: [String: String]]) {
+            self.init(contentType: values.contentType)
+        }
+
+        public var values: Values { .init(contentType: contentType) }
+
+        public var prefixed: [String: [String: String]] { [:] }
+    }
+
+    extension ShopContracts.API.Raw.Reply.GetHeaders {
+        @Form(keys: .snake, arrays: .repeated)
+        public struct Values: Hashable, Sendable, Form.Coded {
+            @Named("Content-Type")
+            public var contentType: String?
+
+            public init(contentType: String? = nil) {
+                self.contentType = contentType
+            }
+        }
+    }
+
+    extension ShopContracts.API.Raw.Reply.HeadHeaders {
+        public static var names: [String] { ["Content-Type"] }
+        public static var lists: [String] { [] }
+        public static var prefixes: [String] { [] }
+
+        public init(values: Values, prefixed: [String: [String: String]]) {
+            self.init(contentType: values.contentType)
+        }
+
+        public var values: Values { .init(contentType: contentType) }
+
+        public var prefixed: [String: [String: String]] { [:] }
+    }
+
+    extension ShopContracts.API.Raw.Reply.HeadHeaders {
+        @Form(keys: .snake, arrays: .repeated)
+        public struct Values: Hashable, Sendable, Form.Coded {
+            @Named("Content-Type")
+            public var contentType: String?
+
+            public init(contentType: String? = nil) {
+                self.contentType = contentType
+            }
         }
     }
 #endif

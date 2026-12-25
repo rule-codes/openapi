@@ -45,7 +45,7 @@ extension OpenAPI.Generator {
             }
         }
         let unheld = try types.unheld(below: contracts.roots + records)
-        shared["Support"] = Support(profile, origins: origins).text(for: (shared.map(\.element) + own.map(\.element)))
+        shared["Support"] = Support(profile, origins: origins, servers: document.servers ?? []).text(for: (shared.map(\.element) + own.map(\.element)))
         var record = Record(
             calls: chain.names,
             types: types.written,
@@ -76,7 +76,7 @@ extension OpenAPI.Generator {
         for operation in described {
             let names = Route.headers(operation.headers, omitting: profile.omitted).map(\.name)
             if !names.isEmpty { headers[operation.key] = names }
-            let answered = Route.headers(operation.replied, omitting: profile.omitted).map(\.name)
+            let answered = Route.kept(operation.replied, omitting: profile.omitted).map(\.name)
             if !answered.isEmpty { replied[operation.key] = answered }
         }
         let output = Output(

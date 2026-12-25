@@ -192,6 +192,7 @@ let package = Package(
                 .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Multipart", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router XML", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 4648", package: "ietf-rfc-4648", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),

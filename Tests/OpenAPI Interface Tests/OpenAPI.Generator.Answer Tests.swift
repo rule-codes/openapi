@@ -70,6 +70,17 @@ extension `OpenAPI.Generator.Answer Tests` {
         #expect(output.replied["GET /order"] == ["Link", "X-Remaining"])
     }
 
+    @Test(arguments: [
+        (##""content": {"*/*": {"schema": {"type": "string", "format": "binary"}}}"##, "[Byte]"), ("", "HTTP.Reply.Nothing"),
+    ])
+    func `a reply whose media type the description leaves open gives it as a header`(content: String, body: String) throws {
+        let output = try Self.output(Self.status("200", content, headers: [Self.header("Content-Type")]))
+        let text = Self.text(output)
+        #expect(text.contains("-> HTTP.Reply.Message<Shop.API.Order.Reply.GetHeaders, \(body)>"))
+        #expect(text.contains("public var contentType: String?\n"))
+        #expect(output.replied["GET /order"] == ["Content-Type"])
+    }
+
     @Test
     func `a header that only one of the statuses has is optional`() throws {
         let output = try Self.output(

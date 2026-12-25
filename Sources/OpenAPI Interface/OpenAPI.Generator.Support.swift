@@ -6,9 +6,12 @@ extension OpenAPI.Generator {
 
         let origins: [String]
 
-        init(_ profile: Profile, origins: [String]) {
+        let servers: [OpenAPI.Server]
+
+        init(_ profile: Profile, origins: [String], servers: [OpenAPI.Server]) {
             self.profile = profile
             self.origins = origins
+            self.servers = servers
         }
     }
 }
@@ -83,6 +86,27 @@ extension OpenAPI.Generator.Support {
         return "extension \(profile.namespace) {\n    public static let origins: [String] = [\(list)]\n}\n"
     }
 
+    private var addressed: String {
+        let functions = servers.compactMap { server in
+            server.extensions["x-name"]?.string.map { Self.address(of: server, named: $0) }
+        }
+        guard !functions.isEmpty else { return "" }
+        return "extension \(profile.namespace) {\n\(functions.joined(separator: "\n"))}\n"
+    }
+
+    private static func address(of server: OpenAPI.Server, named name: String) -> String {
+        var address = OpenAPI.Generator.Name.literal(server.template)
+        var parameters: [String] = []
+        for (key, variable) in server.variables ?? [:] {
+            let label = OpenAPI.Generator.Name(key).property
+            address = address.replacing("{\(key)}", with: "\\(\(OpenAPI.Generator.Name.escaped(label)))")
+            let given = variable.default.isEmpty ? "" : " = \(OpenAPI.Generator.Name.literal(variable.default))"
+            parameters.append("\(OpenAPI.Generator.Name.argument(label)): String\(given)")
+        }
+        let function = OpenAPI.Generator.Name.escaped(OpenAPI.Generator.Name(name).property)
+        return "    public static func \(function)(\(parameters.joined(separator: ", "))) -> String {\n        \(address)\n    }\n"
+    }
+
     func text(for sources: [String]) -> String {
         let space = profile.namespace
         let uses = { (texts: [String], name: String) in texts.contains { $0.contains("\(space).\(name)") } }
@@ -93,7 +117,7 @@ extension OpenAPI.Generator.Support {
             parts.insert(text, at: 0)
             written.append(text)
         }
-        let text = ([named].filter { !$0.isEmpty } + parts).joined(separator: "\n")
+        let text = ([named, addressed].filter { !$0.isEmpty } + parts).joined(separator: "\n")
         let modules = ["Coder", "Form", "JSON", "XML"].filter { text.contains("\($0).") }
         guard !modules.isEmpty else { return text }
         return modules.map { "public import \($0)\n" }.joined() + "\n" + text

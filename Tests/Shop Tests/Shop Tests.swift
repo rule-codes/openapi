@@ -6,6 +6,7 @@
     import HTTP_Router
     import HTTP_Router_Interface
     import HTTP_Router_Multipart
+    import HTTP_Router_Reply
     import HTTP_Router_XML
     import IETF_RFC_4648
     import IETF_RFC_8259
@@ -174,6 +175,26 @@
             #expect(throws: Form.Error.invalid(path: ["since"], value: "18446744073709551616", expected: "UInt64")) {
                 try Shop.API.Counters.Request.UpdateQuery.fields.parse(&query)
             }
+        }
+
+        @Test
+        func `the media type a description leaves open is read and written with the bytes, and without a body`() throws {
+            var whole = HTTP.Router.Response(status: .ok)
+            whole.headers.append(HTTP.Field(name: .contentType, value: .init(unchecked: "image/jpeg")))
+            var head = whole
+            whole.content = [1, 2].map { Byte($0) }
+            let original = try Shop.API.Raw.Get.reply.success.parse(&whole)
+            #expect(original.headers.contentType == "image/jpeg" && original.body.map(\.bitPattern) == [1, 2])
+            var written = HTTP.Router.Response(status: .ok)
+            try Shop.API.Raw.Get.reply.success.serialize(original, into: &written)
+            #expect(written.headers.map(\.value.text) == ["image/jpeg"])
+            #expect(try Shop.API.Raw.Head.reply.success.parse(&head).headers.contentType == "image/jpeg")
+        }
+
+        @Test
+        func `a named server is a function of what its address leaves open`() {
+            #expect(Shop.ownOrigin(shopId: "a") == "https://a.eu.shop.example/v1")
+            #expect(Shop.ownOrigin(shopId: "a", region: "us") == "https://a.us.shop.example/v1")
         }
     }
 #endif

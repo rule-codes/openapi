@@ -1,7 +1,10 @@
 {
   "openapi": "3.1.0",
   "info": {"title": "Shop", "version": "1"},
-  "servers": [{"url": "https://api.shop.example/v1"}],
+  "servers": [
+    {"url": "https://api.shop.example/v1"},
+    {"url": "https://{shop_id}.{region}.shop.example/v1", "x-name": "own origin", "variables": {"shop_id": {"default": ""}, "region": {"default": "eu"}}}
+  ],
   "paths": {
     "/counters/{counter_id}": {
       "post": {
@@ -95,6 +98,16 @@
       "get": {
         "parameters": [{"name": "file_id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {"200": {"description": "", "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}}}
+      }
+    },
+    "/raw/{file_id}": {
+      "head": {
+        "parameters": [{"name": "file_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "", "headers": {"Content-Type": {"schema": {"type": "string"}}}}}
+      },
+      "get": {
+        "parameters": [{"name": "file_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "", "headers": {"Content-Type": {"schema": {"type": "string"}}}, "content": {"*/*": {"schema": {"type": "string", "format": "binary"}}}}}
       }
     }
   },

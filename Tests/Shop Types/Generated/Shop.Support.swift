@@ -4,6 +4,12 @@
     public import XML
 
     extension Shop {
+        public static func ownOrigin(shopId: String, region: String = "eu") -> String {
+            "https://\(shopId).\(region).shop.example/v1"
+        }
+    }
+
+    extension Shop {
         public static func markup<Value: Form.Coded & Sendable>(of _: Value.Type) -> XML.Coder<Value> {
             .init(
                 text: { (text: String) throws(XML.Error) in
