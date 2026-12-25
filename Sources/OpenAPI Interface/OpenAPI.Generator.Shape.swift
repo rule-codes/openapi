@@ -62,9 +62,10 @@ extension OpenAPI.Generator.Shape {
         return values?.allSatisfy { $0.string != nil } == true ? .string : nil
     }
 
-    var binary: OpenAPI.Generator.Base64? {
-        if let encoding { return OpenAPI.Generator.Base64(encoding) }
-        return format.flatMap(OpenAPI.Generator.Base64.init)
+    var stated: OpenAPI.Generator.Format? {
+        guard kind == nil || kind == .string else { return nil }
+        if let encoding { return ["base64", "base64url"].contains(encoding) ? OpenAPI.Generator.Format(name: encoding) : nil }
+        return format.flatMap(OpenAPI.Generator.Format.init(name:))
     }
 
     var members: [JSON_Schema] {

@@ -151,6 +151,13 @@ extension OpenAPI.Generator.Contracts {
         return shape.properties.isEmpty ? nil : shape
     }
 
+    private static func isWhole(_ variable: String, in route: Route) -> Bool {
+        route.path.segments.contains { segment in
+            guard segment.parts.count == 1, case .parameter(variable)? = segment.parts.first else { return false }
+            return true
+        }
+    }
+
     private static func scalar(_ kind: JSON_Schema.Kind?) -> String {
         switch kind {
         case .integer: "Int64"
@@ -179,7 +186,8 @@ extension OpenAPI.Generator.Contracts {
         for name in route.variables {
             let schema = paths[name]?.schema
             let shape = try schema.map { schema throws(OpenAPI.Error) in try types.schemas.shape(schema) }
-            let type = shape?.binary?.type ?? Self.scalar(shape?.kind)
+            let isWhole = Self.isWhole(name, in: route) && !profile.addresses.contains(name) && !profile.reserved.contains(name) && paths[name]?.reserved != true
+            let type = isWhole ? shape?.stated?.type ?? Self.scalar(shape?.kind) : Self.scalar(shape?.kind)
             parameters.append(.init(label: Name.escaped(Name(name).property), type: type))
         }
         var inputs: [OpenAPI.Generator.Call.Input] = []
@@ -315,7 +323,7 @@ extension OpenAPI.Generator.Contracts {
                 if following > 0 { arguments.append("following: \(following)") }
                 if !ending.isEmpty { arguments.append("ending: \(Name.literal(ending))") }
                 lines.append("HTTP.Segments.Reserved<\(parameter.type)>(\(arguments.joined(separator: ", ")))")
-            } else if OpenAPI.Generator.Base64.allCases.contains(where: { $0.type == parameter.type }) {
+            } else if OpenAPI.Generator.Format.allCases.contains(where: { $0.type == parameter.type }) {
                 lines.append("HTTP.Segment.form(\(parameter.type).self)")
             } else {
                 lines.append(

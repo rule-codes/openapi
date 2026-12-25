@@ -1,0 +1,106 @@
+import OpenAPI_Interface
+import Testing
+
+@Suite struct `OpenAPI.Generator.Format Tests` {
+
+    typealias Shop = `OpenAPI Interface Tests`
+
+    static let formats: [(name: String, value: String, module: String)] = [
+        ("date-time", "IETF.RFC.`3339`.DateTime", "IETF_RFC_3339"),
+        ("dateTime", "IETF.RFC.`3339`.DateTime", "IETF_RFC_3339"),
+        ("date", "IETF.RFC.`3339`.FullDate", "IETF_RFC_3339"),
+        ("time", "IETF.RFC.`3339`.FullTime", "IETF_RFC_3339"),
+        ("uuid", "IETF.RFC.`9562`.UUID", "IETF_RFC_9562"),
+        ("uri", "IETF.RFC.`3986`.URI", "IETF_RFC_3986"),
+        ("uri-template", "IETF.RFC.`6570`.Template", "IETF_RFC_6570"),
+        ("email", "Email::Email.Address", "Email"),
+        ("hostname", "Domain::Domain", "Domain"),
+        ("ipv4", "IETF.RFC.`791`.IPv4.Address", "IETF_RFC_791"),
+        ("ipv6", "IETF.RFC.`4291`.IPv6.Address", "IETF_RFC_4291"),
+        ("decimal", "Decimal::Decimal.Format128", "Decimal"),
+        ("int64", "Int64", "Coder"),
+        ("currency", "ISO.`4217`.Code", "ISO_4217"),
+    ]
+
+    private static func text(
+        _ schema: String,
+        profile: OpenAPI.Generator.Profile = .init(namespace: "Shop")
+    ) throws -> String {
+        let item = ##"{"$ref": "#/components/schemas/Item"}"##
+        let output = try Shop.output(
+            paths: #"""
+                {"/items/{key}": {"post": {
+                    "parameters": [{"name": "key", "in": "path", "required": true, "schema": \#(schema)},
+                                   {"name": "after", "in": "query", "schema": \#(schema)}],
+                    "requestBody": {"content": {"application/json": {"schema": \#(item)}}},
+                    "responses": {"200": {"description": "", "content": {"application/json": {"schema": \#(item)}}}}}}}
+                """#,
+            schemas: #"""
+                {"Item": {"type": "object", "required": ["one"], "properties": {
+                    "one": \#(schema), "many": {"type": "array", "items": \#(schema)}, "note": {"type": "string"}}}}
+                """#,
+            profile: profile
+        )
+        return (output.types.map(\.element) + output.contracts.map(\.element)).joined()
+    }
+
+    @Test(arguments: formats)
+    func `a text of a stated format is its value, wherever it stands`(name: String, value: String, module: String) throws {
+        let text = try Self.text(#"{"type": "string", "format": "\#(name)"}"#)
+        let type = "Coder::Coder.Text<\(value)>"
+        #expect(text.contains("public var one: \(type)\n"))
+        #expect(text.contains("public var many: [\(type)]?\n"))
+        #expect(text.contains("public var after: \(type)?\n"))
+        #expect(text.contains("(key: \(type), _ query:"))
+        #expect(text.contains("HTTP.Segment.form(\(type).self)"))
+        #expect(text.contains("public import \(module)\n"))
+        #expect(text.contains("public var note: String?\n"))
+    }
+
+    @Test(arguments: [#"{"type": "string", "format": "repo.nwo"}"#, #"{"type": "string", "contentEncoding": "gzip", "format": "uri"}"#])
+    func `a text of a format without a type stays text`(schema: String) throws {
+        #expect(try Self.text(schema).contains("public var one: String\n"))
+    }
+
+    @Test
+    func `an integer of format int64 stays an integer, in a path too`() throws {
+        let text = try Self.text(#"{"type": "integer", "format": "int64"}"#)
+        #expect(text.contains("public var one: Int64\n"))
+        #expect(text.contains("(key: Int64, _ query:"))
+        #expect(!text.contains("Coder.Text"))
+    }
+
+    @Test
+    func `a format does not take the place of the values a text may have`() throws {
+        let text = try Self.text(#"{"type": "string", "format": "uri", "enum": ["https://a.example", "https://b.example"]}"#)
+        #expect(text.contains("public var one: Shop.Item.One\n"))
+    }
+
+    @Test
+    func `the profile states a format the description tells only in prose`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", formats: ["Item": ["note": "date-time"]])
+        let text = try Self.text(#"{"type": "string"}"#, profile: profile)
+        #expect(text.contains("public var note: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>?\n"))
+    }
+
+    @Test
+    func `the profile takes back a format that is wrong`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", formats: ["Item": ["one": "text"]])
+        let text = try Self.text(#"{"type": "string", "format": "uri"}"#, profile: profile)
+        #expect(text.contains("public var one: String\n"))
+        #expect(text.contains("public var many: [Coder::Coder.Text<IETF.RFC.`3986`.URI>]?\n"))
+    }
+
+    @Test
+    func `a parameter that is part of its segment stays text`() throws {
+        let output = try Shop.output(
+            paths: #"""
+                {"/items/{day}.json": {"get": {
+                    "parameters": [{"name": "day", "in": "path", "required": true, "schema": {"type": "string", "format": "date"}}],
+                    "responses": {"200": {"description": ""}}}}}
+                """#,
+            profile: .init(namespace: "Shop", spelling: .init(ending: ".json"))
+        )
+        #expect(output.contracts.map(\.element).joined().contains("HTTP.Segment.Value<String>(ending: \".json\")"))
+    }
+}

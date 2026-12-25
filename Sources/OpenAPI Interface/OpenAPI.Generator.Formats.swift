@@ -22,7 +22,7 @@ extension OpenAPI.Generator.Formats {
                     refusals.append(.init(kind: .format, entry: entry, reason: .absent))
                     continue
                 }
-                guard OpenAPI.Generator.Base64(format) != nil else {
+                guard format == OpenAPI.Generator.Format.plain || OpenAPI.Generator.Format(name: format) != nil else {
                     refusals.append(.init(kind: .format, entry: entry, reason: .unfit))
                     continue
                 }
@@ -90,7 +90,7 @@ extension OpenAPI.Generator.Formats {
         }
         guard isText else { return .object(object) }
         found = true
-        object.keywords.append(.format(format))
+        if format != OpenAPI.Generator.Format.plain { object.keywords.append(.format(format)) }
         return .object(object)
     }
 }

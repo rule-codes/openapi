@@ -31,6 +31,7 @@ extension OpenAPI.Generator.Support {
         let namesJSON = text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
+            ("Coder", true, has("Coder::Coder.Text<")),
             ("Coder_Macros", false, has("@Named(")),
             ("Form", true, has("Form.") || ["String", "Int64", "Double", "Bool"].contains { has(".Joined<\($0)>") }),
             ("Form_Macros", true, has("@Form(")),
@@ -47,15 +48,22 @@ extension OpenAPI.Generator.Support {
             ("HTTP_Router_JSON", readsReply, isJSON),
             ("HTTP_Router_Multipart", true, hasMultipart),
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
-            ("IETF_RFC_4648", true, has(OpenAPI.Generator.Base64.module)),
-            ("Form_IETF_RFC_4648", false, has(OpenAPI.Generator.Base64.module) && has("@Form(")),
-            ("JSON_IETF_RFC_4648", false, has(OpenAPI.Generator.Base64.module) && (has("@Coded(") || has("Bytes.coder"))),
             ("IETF_RFC_9110", false, has("@HTTP.Route<") || has("HTTP.Header.Exact<")),
             ("Interface", true, isContract),
             ("JSON", codes || namesJSON, isJSON || namesJSON),
             ("JSON_Macros", true, has("@Coded(")),
         ]
-        return imports.lazy.filter(\.isUsed).reduce(into: "") { lines, line in
+        let isRead = isJSON || has("@Coded(") || has(".coder")
+        let isForm = has("@Form(") || has("HTTP.Segment.form(") || has(".fields")
+        var stated: [String: Bool] = [:]
+        for format in OpenAPI.Generator.Format.allCases where has(format.type) {
+            guard let modules = format.modules else { continue }
+            stated[modules.type] = true
+            if isRead { stated[modules.json] = false }
+            if isForm { stated[modules.form] = false }
+        }
+        let all = imports.filter(\.isUsed).map { (module: $0.module, isPublic: $0.isPublic) } + stated.sorted { $0.key < $1.key }.map { (module: $0.key, isPublic: $0.value) }
+        return all.reduce(into: "") { lines, line in
             lines += "\(line.isPublic ? "public " : "")import \(line.module)\n"
         }
     }

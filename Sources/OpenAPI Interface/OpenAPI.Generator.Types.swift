@@ -206,8 +206,8 @@ extension OpenAPI.Generator.Types {
             return "[\(element)?]"
 
         case .string:
-            if let binary = shape.binary { return binary.type }
-            return enumeration(shape, named: property, in: holder, encoding, &body, &used)
+            let type = enumeration(shape, named: property, in: holder, encoding, &body, &used)
+            return type == "String" ? shape.stated?.type ?? type : type
 
         case .integer: return "Int64"
         case .number: return "Double"
@@ -235,7 +235,7 @@ extension OpenAPI.Generator.Types {
             var texts = true
             for member in members {
                 let shape = try schemas.shape(member)
-                if shape.kind != .string || shape.binary != nil { texts = false }
+                if shape.kind != .string || shape.stated != nil { texts = false }
             }
             if texts { return "String" }
         }

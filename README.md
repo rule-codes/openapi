@@ -23,6 +23,34 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 Operations that share a method and an address are told apart in the description's path: `/#X-Amz-Target=Shop.GetItem` sends that header with the call, and takes its name from its `operationId`; `/layers?find=Version` sends that query. A GET whose operation has `x-lists: true` is named `list`, also where its reply does not show that it is a list.
 
+### Formats
+
+A string whose `format` the description states is a typed value. `byte` and `base64url` (also as `contentEncoding`) are the bytes themselves. Every other format is `Coder.Text<Value>`, which keeps the text as it was sent (`text`) and gives the value where the text holds one (`value`):
+
+| Format | Value |
+|---|---|
+| `date-time`, also spelled `dateTime` | ``IETF.RFC.`3339`.DateTime`` |
+| `date` | ``IETF.RFC.`3339`.FullDate`` |
+| `time` | ``IETF.RFC.`3339`.FullTime`` |
+| `uuid` | ``IETF.RFC.`9562`.UUID`` |
+| `uri` | ``IETF.RFC.`3986`.URI`` |
+| `uri-template` | ``IETF.RFC.`6570`.Template`` |
+| `email` | `Email.Address` |
+| `hostname` | `Domain` |
+| `ipv4` | ``IETF.RFC.`791`.IPv4.Address`` |
+| `ipv6` | ``IETF.RFC.`4291`.IPv6.Address`` |
+| `decimal` | `Decimal.Format128` |
+| `int64` in text | `Int64` |
+| `currency` | ``ISO.`4217`.Code`` |
+
+A string of any other format is a `String`. So is a path parameter that is only part of its segment, or that keeps its slashes.
+
+Why the text is kept: a vendor sends values that break the format its own description states, and one of them must not make a whole reply unreadable. The examples in the descriptions of GitHub, Docker and Mailgun (25 December 2026) break it in 8 of 2,407 date-times and 5 of 13,266 URIs. No example of the other formats breaks it, but those are few (60 emails, 49 dates, 33 templates, 5 UUIDs) or none, which does not show that a vendor never sends one. The date-time type alone would also rewrite 83 valid texts, such as one that ends in `.000Z`. Base64 has no such count, and stays the plain type.
+
+A profile's `formats` states, by schema and property, the format of a property the description tells only in prose, or `text` where the format it states is wrong: `{"formats": {"Message": {"created_at": "date-time", "link": "text"}}}`.
+
+The vendor's package takes the package of each value it uses, and `json` and `form` (for `email`, the package `email`) with the trait of that name, which holds its coding.
+
 ## Traits
 
 - `Command`

@@ -679,7 +679,10 @@ extension `OpenAPI Interface Tests` {
     @Test(arguments: [
         (formats: ["File": ["nothing": "byte"]] as OpenAPI.Map<OpenAPI.Map<String>>, refusal: "formats File.nothing: the description has no such property of this schema"),
         (formats: ["Gone": ["note": "byte"]] as OpenAPI.Map<OpenAPI.Map<String>>, refusal: "formats Gone.note: the description has no such property of this schema"),
-        (formats: ["File": ["note": "rot13"]] as OpenAPI.Map<OpenAPI.Map<String>>, refusal: "formats File.note: the format is not byte or base64url, or the property holds no text"),
+        (
+            formats: ["File": ["note": "rot13"]] as OpenAPI.Map<OpenAPI.Map<String>>,
+            refusal: "formats File.note: the format is not one the generator has a type for, nor text, or the property holds no text"
+        ),
     ])
     func `an entry that does not fit the description is refused`(formats: OpenAPI.Map<OpenAPI.Map<String>>, refusal: String) throws {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop", formats: formats)
