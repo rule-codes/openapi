@@ -16,6 +16,8 @@ extension OpenAPI.Generator {
 
         private(set) var coding: Set<String> = []
 
+        private var kinds: [String: String] = [:]
+
         init(_ profile: Profile) {
             self.profile = profile
         }
@@ -51,7 +53,33 @@ extension OpenAPI.Generator.Contracts {
 
     mutating func write(with types: inout Types) throws(OpenAPI.Error) {
         let tree = try Tree(profile, &types.schemas, gaps: &gaps)
+        try agree(tree, &types)
         try write(tree, at: [], &types)
+    }
+
+    private mutating func agree(_ tree: Tree, _ types: inout Types) throws(OpenAPI.Error) {
+        for word in tree.words {
+            if let child = tree.children[word] { try agree(child, &types) }
+        }
+        for route in tree.routes {
+            for name in route.variables {
+                let type = try type(of: name, in: route, &types)
+                let place = Self.place(of: name, in: route)
+                kinds[place] = kinds[place] ?? type == type ? type : "String"
+            }
+        }
+    }
+
+    private static func place(of name: String, in route: Route) -> String {
+        let above = route.words.prefix { $0 != .parameter(name) }
+        return (above + [.parameter(name)]).map(\.description).joined(separator: "/")
+    }
+
+    private func type(of name: String, in route: Route, _ types: inout Types) throws(OpenAPI.Error) -> String {
+        let parameter = route.parameters.first { $0.place == .path && $0.name == name }
+        let shape = try parameter?.schema.map { schema throws(OpenAPI.Error) in try types.schemas.shape(schema) }
+        let isWhole = Self.isWhole(name, in: route) && !profile.addresses.contains(name) && !profile.reserved.contains(name) && parameter?.reserved != true
+        return isWhole ? shape?.stated?.type ?? Self.scalar(shape?.kind) : Self.scalar(shape?.kind)
     }
 
     private mutating func write(_ tree: Tree, at place: [String], _ types: inout Types) throws(OpenAPI.Error) {
@@ -181,15 +209,8 @@ extension OpenAPI.Generator.Contracts {
     ) throws(OpenAPI.Error) {
         let route = draft.route
         var parameters: [OpenAPI.Generator.Call.Parameter] = []
-        let paths = [String: OpenAPI.Parameter](
-            route.parameters.filter { $0.place == .path }.map { ($0.name, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
         for name in route.variables {
-            let schema = paths[name]?.schema
-            let shape = try schema.map { schema throws(OpenAPI.Error) in try types.schemas.shape(schema) }
-            let isWhole = Self.isWhole(name, in: route) && !profile.addresses.contains(name) && !profile.reserved.contains(name) && paths[name]?.reserved != true
-            let type = isWhole ? shape?.stated?.type ?? Self.scalar(shape?.kind) : Self.scalar(shape?.kind)
+            let type = kinds[Self.place(of: name, in: route)] ?? "String"
             parameters.append(.init(label: Name.escaped(Name(name).property), type: type))
         }
         var inputs: [OpenAPI.Generator.Call.Input] = []

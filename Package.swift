@@ -50,6 +50,7 @@ let package = Package(
             url: "https://github.com/rule-codes/form",
             branch: "main",
             traits: [
+                .trait(name: "IETF_RFC_9562", condition: .when(traits: ["Compiled"])),
                 .trait(name: "IETF_RFC_4648", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Macros", condition: .when(traits: ["Compiled"])),
             ]
@@ -70,12 +71,14 @@ let package = Package(
         ),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-9562", branch: "main"),
         .package(url: "https://github.com/rule-codes/interface", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/json",
             branch: "main",
             traits: [
                 .trait(name: "IETF_RFC_4648", condition: .when(traits: ["Compiled"])),
+                .trait(name: "IETF_RFC_9562", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Macros", condition: .when(traits: ["Compiled"])),
             ]
         ),
@@ -162,8 +165,12 @@ let package = Package(
                 .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router XML", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
+                .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form IETF RFC 4122", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 9562", package: "ietf-rfc-9562", condition: .when(traits: ["Compiled"])),
                 .product(name: "Interface", package: "interface", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON IETF RFC 9562", package: "json", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON Macros", package: "json", condition: .when(traits: ["Compiled"])),
                 .product(name: "XML", package: "xml", condition: .when(traits: ["Compiled"])),
             ],

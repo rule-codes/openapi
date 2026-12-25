@@ -1,15 +1,18 @@
 #if Compiled
+    public import HTTP
+    public import HTTP_Router
+    public import HTTP_Router_Multipart
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Grants: Sendable {
+        public struct Files: Sendable {
             let contract: Shop.API
         }
     }
 
-    extension Shop.Path.Grants {
-        public func get() async throws(Shop.Failure) -> Shop.Grant { try await self.contract.grants.get() }
-
-        public func replace(_ request: Shop.Grant? = nil) async throws(Shop.Failure) { try await self.contract.grants.replace(request) }
+    extension Shop.Path.Files {
+        public func create(file: HTTP.Body.Multipart.File, purpose: String) async throws(Shop.Failure) -> Shop.Attachment {
+            try await self.contract.files.create(Shop.API.Files.Request.Create(file: file, purpose: purpose))
+        }
     }
 #endif

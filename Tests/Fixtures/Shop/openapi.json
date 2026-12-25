@@ -8,6 +8,7 @@
         "parameters": [
           {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["open", "in_transit"]}},
           {"name": "tags", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}},
+          {"name": "buyers", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string", "format": "uuid"}}},
           {"name": "limit", "in": "query", "schema": {"type": "integer"}}
         ],
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/order"}}}}}}
@@ -33,6 +34,15 @@
           "created": {"anyOf": [{"type": "object", "properties": {"after": {"type": "integer"}}}, {"type": "integer"}]}
         }}}}},
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/event"}}}}}
+      }
+    },
+    "/orders/{order_id}/notes/{note_id}": {
+      "get": {
+        "parameters": [
+          {"name": "order_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "note_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {"200": {"description": "", "content": {"text/plain": {"schema": {"type": "string"}}}}}
       }
     },
     "/files": {

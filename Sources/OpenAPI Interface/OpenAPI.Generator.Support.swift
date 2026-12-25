@@ -63,13 +63,13 @@ extension OpenAPI.Generator.Support {
             ("JSON_Macros", true, has("@Coded(")),
         ]
         let isRead = isJSON || has("@Coded(") || has(".coder")
-        let isForm = has("@Form(") || has(".markup(of: ") || has("HTTP.Segment.form(") || has(".fields")
+        let isForm = has("@Form(") || has(".markup(of: ") || has("HTTP.Segment.form(") || has(".fields") || has(".Joined<")
         var stated: [String: Bool] = [:]
         for format in OpenAPI.Generator.Format.allCases where has(format.type) {
             guard let modules = format.modules else { continue }
             stated[modules.type] = true
             if isRead { stated[modules.json] = false }
-            if isForm { stated[modules.form] = false }
+            if isForm { stated[modules.form] = stated[modules.form] == true || has(".Joined<\(format.type)>") }
         }
         let all = imports.filter(\.isUsed).map { (module: $0.module, isPublic: $0.isPublic) } + stated.sorted { $0.key < $1.key }.map { (module: $0.key, isPublic: $0.value) }
         return all.reduce(into: "") { lines, line in

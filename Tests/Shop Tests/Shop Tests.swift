@@ -71,6 +71,13 @@
         }
 
         @Test
+        func `a part of a path that two operations state otherwise is text in both`() throws {
+            let id: String = "2"
+            let sent = try Shop.API.router.request(for: .orders(.update(orderId: id, .init(note: .set(.gift)))))
+            #expect(sent.target.reference == "/v1/orders/2")
+        }
+
+        @Test
         func `an upload holds one file and a text field`() throws {
             let file = HTTP.Body.Multipart.File(name: "a.txt", type: nil, content: "hi".utf8.map(Byte.init(bitPattern:)))
             let sent = try Shop.API.router.request(for: .files(.create(.init(file: file, purpose: "batch"))))

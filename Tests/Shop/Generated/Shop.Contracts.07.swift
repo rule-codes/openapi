@@ -1,29 +1,27 @@
 #if Compiled
-    public import Form
-    public import HTTP
-    public import HTTP_Router_Reply
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Orders: Sendable {
+    extension Shop {
+        public struct Path: Sendable {
             let contract: Shop.API
+
+            public init(_ api: Shop.API) { contract = api }
         }
     }
 
-    extension Shop.Path.Orders {
-        public func list(state: Shop.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil, limit: Int64? = nil) async throws(Shop.Failure) -> [Shop.Order] {
-            try await self.contract.orders.list(Shop.API.Orders.Request.ListQuery(state: state, tags: tags, limit: limit))
-        }
+    extension Shop.Path {
+        public var orders: Shop.Path.Orders { .init(contract: contract) }
 
-        public func create(_ headers: Shop.API.Orders.Request.CreateHeaders, _ request: Shop.API.Orders.Request.Create) async throws(Shop.Failure) -> Shop.API.Orders.Reply.CreateReply {
-            try await self.contract.orders.create(headers, request).body
-        }
+        public var files: Shop.Path.Files { .init(contract: contract) }
 
-        public func createReply(
-            _ headers: Shop.API.Orders.Request.CreateHeaders,
-            _ request: Shop.API.Orders.Request.Create
-        ) async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Orders.Reply.CreateHeaders, Shop.API.Orders.Reply.CreateReply> {
-            try await self.contract.orders.create(headers, request)
+        public var grants: Shop.Path.Grants { .init(contract: contract) }
+
+        public func order(_ orderId: String) -> Shop.Path.Order { .init(contract: contract, orderId: orderId) }
+
+        public func file(_ fileId: String) -> Shop.Path.File { .init(contract: contract, fileId: fileId) }
+
+        public func assumeRole(role: String, tags: [Shop.API.Request.AssumeRole.Tags]? = nil) async throws(Shop.Failure) -> Shop.API.Reply.AssumeRole {
+            try await self.contract.assumeRole(Shop.API.Request.AssumeRole(role: role, tags: tags))
         }
     }
 #endif
