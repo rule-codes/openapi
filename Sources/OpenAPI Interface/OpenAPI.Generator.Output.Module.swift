@@ -35,6 +35,8 @@ extension OpenAPI.Generator.Output {
         let imports: [String: Bool]
     }
 
+    private static let macros = ["Coder_Macros": "@Named(", "Form_Macros": "@Form(", "JSON_Macros": "@Coded("]
+
     private static func packed(_ texts: [String], into limit: Int, named name: String) -> [(String, String)] {
         let declarations = texts.flatMap(Self.declarations)
         var remaining = declarations.reduce(0) { $0 + $1.text.utf8.count }
@@ -77,7 +79,9 @@ extension OpenAPI.Generator.Output {
         func close() {
             while lines.last?.isEmpty == true { lines.removeLast() }
             if !lines.isEmpty {
-                declarations.append(Declaration(text: lines.joined(separator: "\n") + "\n", imports: imports))
+                let text = lines.joined(separator: "\n") + "\n"
+                let needed = imports.filter { module, _ in macros[module].map { text.contains($0) } ?? true }
+                declarations.append(Declaration(text: text, imports: needed))
             }
             lines = []
         }

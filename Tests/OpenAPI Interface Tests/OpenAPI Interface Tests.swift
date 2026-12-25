@@ -292,6 +292,17 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a packed file imports a macro only where one of its declarations uses it`() throws {
+        let order = #"{"type": "object", "properties": {"state": {"type": "string", "enum": ["open", "paid"]}}}"#
+        let output = try Self.output(paths: "{}", schemas: #"{"order": \#(order)}"#)
+        let types = try #require(output.modules(files: 600).first)
+
+        for (_, text) in types.files {
+            #expect(!text.contains("import JSON_Macros") || text.contains("@Coded("))
+        }
+    }
+
+    @Test
     func `only the property that closes a loop of types is stored indirectly`() throws {
         let output = try Self.output(
             paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
