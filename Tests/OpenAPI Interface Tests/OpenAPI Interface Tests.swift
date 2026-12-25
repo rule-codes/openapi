@@ -49,6 +49,21 @@ extension `OpenAPI Interface Tests` {
         #expect(output.gaps.isEmpty)
     }
 
+    @Test
+    func `a property named by a keyword is a label without backticks and a value with them`() throws {
+        let post = """
+            {"requestBody": {"content": {"application/json": {"schema": {"type": "object",
+             "properties": {"private": {"type": "boolean"}}}}}}, "responses": {}}
+            """
+        let output = try Self.output(paths: #"{"/lists": {"post": \#(post)}}"#)
+        var text = ""
+        for (_, file) in output.files { text += file }
+
+        #expect(text.contains("public init(private: Bool? = nil)"))
+        #expect(text.contains("(private: `private`)"))
+        #expect(!text.contains("(`private`:"))
+    }
+
     @Test(arguments: [
         (extra: "", name: "settings.update()"),
         (extra: #", "/shop": {"patch": {"responses": {}}}"#, name: "settings.create()"),

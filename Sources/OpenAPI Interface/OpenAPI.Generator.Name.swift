@@ -50,6 +50,11 @@ extension OpenAPI.Generator.Name {
 
     static func escaped(_ name: String) -> String { keywords.contains(name) ? "`\(name)`" : name }
 
+    static func argument(_ label: String) -> String {
+        let bare = label.replacing("`", with: "")
+        return ["inout", "let", "var"].contains(bare) ? label : bare
+    }
+
     static func literal(_ text: String) -> String {
         "\"" + text.replacing("\\", with: "\\\\").replacing("\"", with: "\\\"") + "\""
     }

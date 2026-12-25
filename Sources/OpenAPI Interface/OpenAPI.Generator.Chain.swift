@@ -119,16 +119,17 @@ extension OpenAPI.Generator.Chain {
     }
 
     private static func value(_ held: [Call.Parameter]) -> String {
-        ".init(" + (["contract"] + held.map(\.label)).map { "\($0): \($0)" }.joined(separator: ", ") + ")"
+        ".init(" + (["contract"] + held.map(\.label)).map { "\(Name.argument($0)): \($0)" }.joined(separator: ", ") + ")"
     }
 
     private func method(_ call: Call, _ name: String, _ held: [Call.Parameter]) -> String {
         let rest = call.parameters.dropFirst(held.count)
-        var parameters = rest.map { "\($0.label): \($0.type)" }
-        var arguments = held.map { "\($0.label): self.\($0.label)" } + rest.map { "\($0.label): \($0.label)" }
+        var parameters = rest.map { "\(Name.argument($0.label)): \($0.type)" }
+        var arguments =
+            held.map { "\(Name.argument($0.label)): self.\($0.label)" } + rest.map { "\(Name.argument($0.label)): \($0.label)" }
         if call.inputs.count == 1, let fields = call.inputs[0].fields {
             parameters += fields.map(\.declaration)
-            let values = fields.map { "\($0.label): \($0.label)" }.joined(separator: ", ")
+            let values = fields.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
             arguments.append("\(call.inputs[0].type)(\(values))")
         } else {
             parameters += call.inputs.map { "_ \($0.label): \($0.type)" }

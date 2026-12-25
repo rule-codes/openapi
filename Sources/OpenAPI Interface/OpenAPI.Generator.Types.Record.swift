@@ -35,7 +35,7 @@ extension OpenAPI.Generator.Types {
         let parameters = fields.map { field in
             let label = Name.escaped(field.name)
             let value = defaulted(field) ? " = [:]" : field.optional ? "? = nil" : ""
-            return (label: label, declaration: "\(label): \(field.type)\(value)")
+            return (label: label, declaration: "\(Name.argument(label)): \(field.type)\(value)")
         }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
         for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
@@ -104,7 +104,7 @@ extension OpenAPI.Generator.Types {
         let declarations = parts.map { part in
             (
                 label: part.label,
-                declaration: part.isList ? "\(part.label): [\(file)] = []" : "\(part.label): \(file)\(part.optional ? "? = nil" : "")"
+                declaration: part.isList ? "\(Name.argument(part.label)): [\(file)] = []" : "\(Name.argument(part.label)): \(file)\(part.optional ? "? = nil" : "")"
             )
         }
         let isDefaulted = { (parameter: (label: String, declaration: String)) in
