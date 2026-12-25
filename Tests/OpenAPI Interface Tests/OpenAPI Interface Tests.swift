@@ -431,3 +431,15 @@ extension `OpenAPI Interface Tests` {
         #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a multipart body passes a field named like a keyword without backticks`() throws {
+        let schema = #"{"type": "object", "properties": {"public": {"type": "boolean"}, "file": {"type": "string", "format": "binary"}}}"#
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
+        let text = try #require(output.files["API.Files"])
+        #expect(text.contains("public: values.`public`"))
+    }
+}

@@ -130,13 +130,13 @@ extension OpenAPI.Generator.Types {
         )
         let arguments = parameters.map { parameter in
             guard let part = filed[parameter.label] else {
-                return "\(parameter.label): values.\(parameter.label)"
+                return "\(Name.argument(parameter.label)): values.\(parameter.label)"
             }
-            if part.isList { return "\(parameter.label): files[\(Name.literal(part.key))] ?? []" }
-            return "\(parameter.label): \(part.optional ? "files[\(Name.literal(part.key))]?.first" : parameter.label)"
+            if part.isList { return "\(Name.argument(parameter.label)): files[\(Name.literal(part.key))] ?? []" }
+            return "\(Name.argument(parameter.label)): \(part.optional ? "files[\(Name.literal(part.key))]?.first" : parameter.label)"
         }
         text += "            self.init(\(arguments.joined(separator: ", ")))\n        }\n\n"
-        let held = values.parameters.map { "\($0.label): \($0.label)" }.joined(separator: ", ")
+        let held = values.parameters.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
         text += "        public var values: Values { .init(\(held)) }\n\n"
         text += "        public var files: [String: [\(file)]] {\n            var parts: [String: [\(file)]] = [:]\n"
         for part in parts {
