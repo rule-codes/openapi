@@ -62,6 +62,42 @@
     extension `OpenAPI.Generator.Command Tests` {
 
         @Test
+        func `an example named in placeholders is replaced in the description, and the code stays the same`() async throws {
+            try await Self.inside { vendor in
+                let description = #"""
+                    openapi: "3.0.3"
+                    info: {title: Shop, version: "1"}
+                    paths:
+                      /orders:
+                        get:
+                          responses:
+                            "200":
+                              description: no error
+                              content:
+                                application/json:
+                                  schema: {type: string}
+                                  example: "printed-by-the-vendor"   # as published
+
+                    """#
+                try vendor.write(description, to: "openapi.yaml")
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try await vendor.run("generate", of: "openapi.yaml")
+                let before = try vendor.written()
+                #expect(try vendor.text("openapi.yaml") == description)
+
+                let place = "/paths/~1orders/get/responses/200/content/application~1json/example"
+                try vendor.write(#"{"namespace": "Shop", "placeholders": ["\#(place)"]}"#, to: "profile.json")
+                try await vendor.run("generate", of: "openapi.yaml")
+                #expect(try vendor.written() == before)
+                let replaced = description.replacing("printed-by-the-vendor", with: "placeholder")
+                #expect(try vendor.text("openapi.yaml") == replaced)
+                #expect(try vendor.text("record.json")?.contains("\"placeholders\"") == true)
+                try await vendor.run("generate", of: "openapi.yaml")
+                #expect(try vendor.text("openapi.yaml") == replaced)
+            }
+        }
+
+        @Test
         func `the command writes a package's files and its record, and finds the package complete`() async throws {
             try await Self.inside { vendor in
                 try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")

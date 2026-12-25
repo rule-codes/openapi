@@ -35,6 +35,10 @@ reply.status           // the status the vendor answered with
 
 The contract's own function always gives the whole reply, an `HTTP.Reply.Message` of http-router. A header the description requires is not optional, and a reply without it is unreadable. Where a status such as 204 has no body, the body is optional; where statuses have different bodies, it is an enumeration with a case per status. The media type of a reply is no header of it. A profile leaves headers out by name with `"omitted"`, of requests and of replies, and `coverage` lists each declared header that is neither written nor left out.
 
+### Placeholders
+
+Where GitHub's secret scanner refuses an example key that a vendor prints in its own description, the profile names the place as a JSON pointer in `"placeholders"`, never the value, and `generate` writes `placeholder` there, in the description file itself, before it is committed. It replaces only texts of examples and defaults, refuses a place the generated code depends on, and lists the places in the record; the note of origin beside the file names that they were replaced.
+
 ### Formats
 
 A string whose `format` the description states is a typed value. `byte` and `base64url` (also as `contentEncoding`) are the bytes themselves. Every other format is `Coder.Text<Value>`, which keeps the text as it was sent (`text`) and gives the value where the text holds one (`value`):

@@ -30,6 +30,8 @@ extension OpenAPI.Generator {
 
         public var corrections: IETF.RFC.`8259`.Value?
 
+        public var placeholders: [String]
+
         public var isOneModule: Bool
 
         public var formats: OpenAPI.Map<OpenAPI.Map<String>>
@@ -49,6 +51,7 @@ extension OpenAPI.Generator {
             reserved: [String] = [],
             addresses: [String] = [],
             corrections: IETF.RFC.`8259`.Value? = nil,
+            placeholders: [String] = [],
             isOneModule: Bool = false,
             formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
         ) {
@@ -66,6 +69,7 @@ extension OpenAPI.Generator {
             self.reserved = reserved
             self.addresses = addresses
             self.corrections = corrections
+            self.placeholders = placeholders
             self.isOneModule = isOneModule
             self.formats = formats
         }
@@ -92,6 +96,7 @@ extension OpenAPI.Generator.Profile {
             case "records": profile.records = try member.texts(at: place)
             case "also": profile.also = try member.texts(at: place)
             case "omitted": profile.omitted = try member.texts(at: place)
+            case "placeholders": profile.placeholders = try member.texts(at: place)
             case "reserved": profile.reserved = try member.texts(at: place)
             case "addresses": profile.addresses = try member.texts(at: place)
 

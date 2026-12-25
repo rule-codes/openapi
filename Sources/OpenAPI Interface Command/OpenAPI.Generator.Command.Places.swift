@@ -53,23 +53,69 @@
             return OpenAPI.Generator(document, profile: profile)
         }
 
+        func placeheld() throws(OpenAPI.Generator.Command.Error) -> String? {
+            let profile = try Self.read(profile) { value throws(OpenAPI.Error) in try OpenAPI.Generator.Profile(value) }
+            guard !profile.placeholders.isEmpty else { return nil }
+            var others: [IETF.RFC.`8259`.Value] = []
+            for path in profile.also {
+                others.append(try Self.read(path) { value throws(OpenAPI.Error) in value })
+            }
+            let text: String
+            let isYAML: Bool
+            do {
+                let file = File(try File.Path(description))
+                isYAML = Self.isYAML(file)
+                text = String(decoding: try file.read.bytes().map(\.underlying), as: UTF8.self)
+            } catch {
+                throw .file(description, error)
+            }
+            let replaced: String
+            do throws(OpenAPI.Generator.Error) {
+                replaced = try profile.placeholding(text, with: others) { text in
+                    do throws(OpenAPI.Generator.Command.Error) {
+                        return try Self.value([Byte](utf8: text), isYAML: isYAML, of: description)
+                    } catch {
+                        return nil
+                    }
+                }
+            } catch {
+                throw .generator(error)
+            }
+            return replaced == text ? nil : replaced
+        }
+
+        private static func isYAML(_ file: File) -> Bool {
+            file.extension == "yaml" || file.extension == "yml"
+        }
+
+        private static func value(
+            _ bytes: [Byte],
+            isYAML: Bool,
+            of path: String
+        ) throws(OpenAPI.Generator.Command.Error) -> IETF.RFC.`8259`.Value {
+            do {
+                return isYAML
+                    ? try IETF.RFC.`8259`.Value(yaml: String(decoding: bytes.map(\.underlying), as: UTF8.self))
+                    : try IETF.RFC.`8259`.Decode.parse(bytes)
+            } catch {
+                throw .file(path, error)
+            }
+        }
+
         static func read<Value>(
             _ path: String,
             as make: (IETF.RFC.`8259`.Value) throws(OpenAPI.Error) -> Value
         ) throws(OpenAPI.Generator.Command.Error) -> Value {
-            let value: IETF.RFC.`8259`.Value
+            let bytes: [Byte]
+            let isYAML: Bool
             do {
                 let file = File(try File.Path(path))
-                let bytes = try file.read.bytes()
-                value =
-                    if file.extension == "yaml" || file.extension == "yml" {
-                        try IETF.RFC.`8259`.Value(yaml: String(decoding: bytes.map(\.underlying), as: UTF8.self))
-                    } else {
-                        try IETF.RFC.`8259`.Decode.parse(bytes)
-                    }
+                isYAML = Self.isYAML(file)
+                bytes = try file.read.bytes()
             } catch {
                 throw .file(path, error)
             }
+            let value = try Self.value(bytes, isYAML: isYAML, of: path)
             do throws(OpenAPI.Error) {
                 return try make(value)
             } catch {

@@ -71,6 +71,13 @@
             } else if !old.isEmpty {
                 throw .occupied(sources, record: record)
             }
+            if let replaced = try places.placeheld() {
+                do {
+                    try File(try File.Path(places.description)).write.atomic(replaced)
+                } catch {
+                    throw .file(places.description, error)
+                }
+            }
             try Self.write(modules, of: namespace, to: sources, over: old)
             try save(output.record)
             print("\(output.record.operations.count) operations and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")

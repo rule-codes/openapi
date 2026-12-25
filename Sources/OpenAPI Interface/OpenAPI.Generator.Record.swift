@@ -10,16 +10,20 @@ extension OpenAPI.Generator {
 
         public var nested: Set<String>
 
+        public var placeholders: [String]
+
         public init(
             operations: OpenAPI.Map<String> = [:],
             calls: OpenAPI.Map<String> = [:],
             types: OpenAPI.Map<String> = [:],
-            nested: Set<String> = []
+            nested: Set<String> = [],
+            placeholders: [String] = []
         ) {
             self.operations = operations
             self.calls = calls
             self.types = types
             self.nested = nested
+            self.placeholders = placeholders
         }
     }
 }
@@ -36,18 +40,23 @@ extension OpenAPI.Generator.Record {
             case "calls": calls = try OpenAPI.Map(texts: member, at: place)
             case "types": types = try OpenAPI.Map(texts: member, at: place)
             case "nested": nested = Set(try member.texts(at: place))
+            case "placeholders": placeholders = try member.texts(at: place)
             default: throw .unexpected(member, at: place)
             }
         }
     }
 
     public var value: IETF.RFC.`8259`.Value {
-        [
-            "operations": operations.json,
-            "calls": calls.json,
-            "types": types.json,
-            "nested": .array(IETF.RFC.`8259`.Array(nested.sorted().map { .string($0) })),
-        ]
+        var object: IETF.RFC.`8259`.Object = .init([
+            (key: "operations", value: operations.json),
+            (key: "calls", value: calls.json),
+            (key: "types", value: types.json),
+            (key: "nested", value: .array(IETF.RFC.`8259`.Array(nested.sorted().map { .string($0) }))),
+        ])
+        if !placeholders.isEmpty {
+            object["placeholders"] = .array(IETF.RFC.`8259`.Array(placeholders.map { .string($0) }))
+        }
+        return .object(object)
     }
 }
 

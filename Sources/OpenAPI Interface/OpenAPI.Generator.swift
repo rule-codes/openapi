@@ -46,7 +46,12 @@ extension OpenAPI.Generator {
         }
         let unheld = try types.unheld(below: contracts.roots + records)
         shared["Support"] = Support(profile, origins: origins).text(for: (shared.map(\.element) + own.map(\.element)))
-        var record = Record(calls: chain.names, types: types.written, nested: types.nestedNames)
+        var record = Record(
+            calls: chain.names,
+            types: types.written,
+            nested: types.nestedNames,
+            placeholders: profile.placeholders.sorted()
+        )
         var bases = OpenAPI.Map<String>()
         var fixed = OpenAPI.Map<String>()
         for call in contracts.calls {
