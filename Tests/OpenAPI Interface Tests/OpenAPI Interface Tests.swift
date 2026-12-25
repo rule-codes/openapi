@@ -212,3 +212,40 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("        case open\n        case `in`\n        case other(String)\n"))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test(arguments: [
+        (url: "https://api.shop.example/v1", route: "v1/orders"),
+        (url: "https://api.shop.example/client/v4/", route: "client/v4/orders"),
+        (url: "https://api.shop.example/", route: "orders"),
+        (url: "https://api.shop.example/{region}", route: "orders"),
+        (url: "/api", route: "api/orders"),
+    ])
+    func `a route starts with the path of the server, and coverage reads it so`(url: String, route: String) throws {
+        let text = """
+            {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "servers": [{"url": "\(url)"}],
+             "paths": {"/orders": {"get": \(Self.operation(reply: #"{"type": "string"}"#))}}}
+            """
+        let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
+        let output = try OpenAPI.Generator(document, profile: .init(namespace: "Shop")).output()
+        #expect(output.files["API.Orders"]?.contains("\"\(route)\"") == true)
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
+    }
+
+    @Test
+    func `a fixed value an object may leave out does not tell a member of a union apart`() throws {
+        let reply = ##"{"anyOf": [{"$ref": "#/components/schemas/Paid"}, {"$ref": "#/components/schemas/Open"}]}"##
+        let output = try Self.output(
+            paths: #"{"/orders": {"get": \#(Self.operation(reply: reply))}}"#,
+            schemas: #"""
+                {"Paid": {"type": "object", "required": ["state"],
+                          "properties": {"state": {"type": "string", "const": "paid"}, "test": {"type": "boolean", "const": true}}},
+                 "Open": {"type": "object", "required": ["state"], "properties": {"state": {"type": "string", "const": "open"}}}}
+                """#
+        )
+        let text = try #require(output.files["API.Orders"])
+        #expect(text.contains(#"json["state"] == .string("paid")"#))
+        #expect(!text.contains(#"json["test"]"#))
+    }
+}

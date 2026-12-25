@@ -247,7 +247,7 @@ extension OpenAPI.Generator.Contracts {
 
     private func route(_ call: OpenAPI.Generator.Call, _ operation: String, _ parts: [String]) -> String {
         var lines = [".\(call.route.method.rawValue)"]
-        var literals: [String] = []
+        var literals = call.route.base.segments.map(\.description)
         var parameters = call.parameters[...]
         for segment in call.route.path.segments {
             guard case .parameter? = segment.parts.first, let parameter = parameters.popFirst() else {

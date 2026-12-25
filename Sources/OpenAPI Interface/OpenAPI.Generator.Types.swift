@@ -306,12 +306,12 @@ extension OpenAPI.Generator.Types {
         let shape = try schemas.shape(schema)
         switch shape.kind {
         case .object:
-            let constants = try schemas.constants(schema)
             var required: [String] = []
             for name in shape.required {
                 if let property = shape.properties[name], try schemas.nullable(property) { continue }
                 required.append(name)
             }
+            let constants = try schemas.constants(schema).filter { shape.required.contains($0.name) }
             var text = "json.isObject"
             let told = try told(schema, shape)
             for (name, values) in told {

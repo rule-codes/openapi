@@ -38,11 +38,15 @@ extension OpenAPI.Generator {
         for (name, text) in chain.files { files[name] = Support.imports(for: text) + "\n" + text }
         for (name, text) in try types.named() { files[name] = Support.imports(for: text) + "\n" + text }
         var record = Record(calls: chain.names, types: types.written, nested: types.nestedNames)
-        for call in contracts.calls { record.operations[call.route.key] = call.record }
+        var bases = OpenAPI.Map<String>()
+        for call in contracts.calls {
+            record.operations[call.route.key] = call.record
+            if !call.route.base.segments.isEmpty { bases[call.route.key] = call.route.base.description }
+        }
         let unknown = profile.operations.names.filter { record.operations[$0] == nil }
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
             + types.refusals
-        return (Output(files: files, record: record, gaps: contracts.gaps), refusals)
+        return (Output(files: files, record: record, gaps: contracts.gaps, bases: bases), refusals)
     }
 }
