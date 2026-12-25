@@ -143,6 +143,15 @@ extension `OpenAPI.Generator.Answer Tests` {
     }
 
     @Test
+    func `a body told by its status imports privately what only its reading needs`() throws {
+        let list = Self.order.replacing(##"{"$ref": "#/components/schemas/Order"}"##, with: ##"{"type": "array", "items": {"$ref": "#/components/schemas/Order"}}"##)
+        let output = try Self.output(Self.status("200", list), Self.status("202", Self.order))
+        let lines = try #require(output.contracts["API.Order"]).split(separator: "\n")
+        #expect(lines.contains("import JSON"))
+        #expect(lines.contains("import HTTP_Router_JSON"))
+    }
+
+    @Test
     func `a profile leaves a reply header out by its name`() throws {
         let status = Self.status("200", Self.order, headers: [Self.header("Link")])
         let output = try Self.output(status, omitted: ["link"])

@@ -24,6 +24,10 @@ extension OpenAPI.Generator.Answer.Coded {
         Self(output: type, type: "HTTP.Header.Form<HTTP.Router.Response, \(type)>", value: "HTTP.Header.reply(\(type).self)")
     }
 
+    func isCoded(outside namespace: String) -> Bool {
+        type.contains("HTTP.Reply.JSON<") && !output.hasPrefix("\(namespace).")
+    }
+
     var optional: Self { Self(output: "\(output)?", type: "HTTP.Reply.Optional<\(type)>", value: "HTTP.Reply.Optional(\(value))") }
 
     static func parts(_ headers: Self, _ body: Self) -> Self {

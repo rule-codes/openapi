@@ -342,6 +342,7 @@ extension OpenAPI.Generator.Contracts {
             types.hoist([OpenAPI.Generator.Answer.Coded.coder(type, told)], into: type)
             body = .cases(type)
         }
+        if body.isCoded(outside: profile.namespace) { written.codes = true }
         let whole = OpenAPI.Generator.Answer.Coded.parts(headers, body)
         return .init(result: " -> \(whole.output)", body: modelled.isEmpty ? "" : " -> \(body.output)", coder: whole)
     }
@@ -356,6 +357,7 @@ extension OpenAPI.Generator.Contracts {
     ) throws(OpenAPI.Error) -> OpenAPI.Generator.Answer {
         var used: Set<String> = []
         let body = try body(reply, of: route, symbol, in: "\(full).\(written.reply)", &types, &written, &used)
+        if body?.isCoded(outside: profile.namespace) == true { written.codes = true }
         let result = body.map { " -> \($0.output)" } ?? ""
         guard case .raw = reply else { return .init(result: result, body: nil, coder: nil) }
         return .init(result: result, body: nil, coder: body)
@@ -383,7 +385,6 @@ extension OpenAPI.Generator.Contracts {
 
         case .value(let schema):
             let type = try types.type(schema, named: name, in: holder, .json, &written.replies, &used)
-            if !type.hasPrefix("\(profile.namespace).") { written.codes = true }
             return .json(type)
         }
     }

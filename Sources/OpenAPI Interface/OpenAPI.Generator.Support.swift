@@ -25,8 +25,8 @@ extension OpenAPI.Generator.Support {
         let isContract = has("@Interface(")
         let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.Multipart.")
         let readsReply = text.ranges(of: "HTTP.Operation {").count > text.ranges(of: "public static var reply:").count
-        let writesReply = has("HTTP.Reply.JSON")
-        let isJSON = has("HTTP.Body.json(") || readsReply || writesReply
+        let writesReply = has("HTTP.Reply.JSON<")
+        let isJSON = has("HTTP.Body.json(") || readsReply || has("HTTP.Reply.JSON")
         let hasHeaders = has("HTTP.Header.Record")
         let hasMedia = has("HTTP.Body.Media")
         let namesJSON = text.replacing("HTTP.Reply.JSON", with: "").split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
