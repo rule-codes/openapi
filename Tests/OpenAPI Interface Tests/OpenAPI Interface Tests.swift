@@ -65,6 +65,20 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `the request types of a contract that is called as a function do not take the name @Interface takes`() throws {
+        let post = """
+            {"requestBody": {"content": {"application/json": {"schema": {"type": "object",
+             "properties": {"name": {"type": "string"}}}}}}, "responses": {}}
+            """
+        let output = try Self.output(paths: #"{"/apps/{app_id}/users": {"post": \#(post)}, "/apps/{app_id}/users/by/{alias}": {"get": \#(Self.operation())}}"#)
+        let text = Self.all(output).joined()
+        #expect(output.record.operations["POST /apps/{app_id}/users"] == "apps.users.callAsFunction(appId:_:)")
+        #expect(text.contains("extension Shop.API.Apps.Users.RequestValues {"))
+        #expect(!text.contains("public enum Request {}"))
+        #expect(text.contains("extension Shop.API.Apps.Users.Run: HTTP.Acknowledged {"))
+    }
+
+    @Test
     func `a property named by a keyword is a label without backticks and a value with them`() throws {
         let post = """
             {"requestBody": {"content": {"application/json": {"schema": {"type": "object",

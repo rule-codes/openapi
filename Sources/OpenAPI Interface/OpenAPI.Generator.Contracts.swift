@@ -60,12 +60,13 @@ extension OpenAPI.Generator.Contracts {
         let full = ([profile.namespace] + names).joined(separator: ".")
         var written = Written()
         let childTypes = Set(tree.words.map { Name($0).type })
-        while childTypes.contains(written.request) { written.request += "Values" }
         while childTypes.contains(written.reply) { written.reply += "Values" }
         written.requirements = tree.words.map { word in
             "var \(Name.escaped(Name(word).property)): \(full).\(Name(word).type) { get }"
         }
         let drafts = try drafts(tree, &types)
+        let aliased = drafts.contains { $0.name == "callAsFunction" } ? childTypes.union(["Request"]) : childTypes
+        while aliased.contains(written.request) { written.request += "Values" }
         for draft in drafts {
             let symbol = Self.symbol(draft, among: drafts)
             try write(draft, symbol, in: full, &types, &written)
@@ -252,7 +253,7 @@ extension OpenAPI.Generator.Contracts {
         written.requirements.append(
             "func \(Name.escaped(call.name))(\(call.signature.joined(separator: ", "))) async throws(\(profile.namespace).Failure)\(result)"
         )
-        let operation = call.name == "callAsFunction" ? "\(full).Operation" : "\(full).\(symbol)"
+        let operation = call.name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol)"
         written.routes.append(self.route(call, operation, parts))
     }
 
