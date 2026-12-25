@@ -81,7 +81,7 @@ extension OpenAPI.Generator.Support {
                 var node = node
                 return try? coder.parse(&node)
             }
-            // Swift 6.4.x crashes on a generic enum with an indirect case in a consumed input (rule-codes/toolchain-issues#148).
+            // TRACKING: rule-codes/toolchain-issues#148. Swift 6.4.x crashes on a generic enum with an indirect case in a consumed input.
             public struct Indirect<Value: Hashable & Sendable & JSON.Coded>: Hashable, Sendable, JSON.Coded {
                 private var storage: [Value]
                 public init(_ value: Value) { storage = [value] }

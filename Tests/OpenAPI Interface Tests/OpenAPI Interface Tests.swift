@@ -698,6 +698,10 @@ extension `OpenAPI Interface Tests` {
         #expect(!support.contains("    indirect case "))
         #expect(support.contains("public struct Indirect<Value: Hashable & Sendable & JSON.Coded>"))
         #expect(support.contains("case object(Shop.Indirect<Value>)\n"))
+        #expect(
+            support.split(separator: "\n").map { $0.drop(while: \.isWhitespace) }.filter { $0.hasPrefix("//") }
+                .allSatisfy { $0.hasPrefix("// TRACKING:") }
+        )
     }
 }
 
