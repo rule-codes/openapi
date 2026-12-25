@@ -200,7 +200,7 @@ extension OpenAPI.Generator.Support.Part {
     private static func alternatives(_ space: String) -> String {
         """
         extension \(space) {
-            public struct Alternatives<Output> {
+            public struct Alternatives<Output>: Sendable {
                 let read: @Sendable (JSON) throws(JSON.Error) -> Output
                 let write: @Sendable (Output) throws(JSON.Error) -> JSON
 
@@ -232,7 +232,7 @@ extension OpenAPI.Generator.Support.Part {
     private static func choices(_ space: String) -> String {
         """
         extension \(space) {
-            public struct Choices<Output> {
+            public struct Choices<Output>: Sendable {
                 let read: @Sendable (Form.Node) throws(Form.Error) -> Output
                 let write: @Sendable (Output, inout Form.Node) throws(Form.Error) -> Void
 

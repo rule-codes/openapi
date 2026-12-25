@@ -47,7 +47,7 @@
     }
 
     extension Shop {
-        public struct Choices<Output> {
+        public struct Choices<Output>: Sendable {
             let read: @Sendable (Form.Node) throws(Form.Error) -> Output
             let write: @Sendable (Output, inout Form.Node) throws(Form.Error) -> Void
 
@@ -72,7 +72,7 @@
     }
 
     extension Shop {
-        public struct Alternatives<Output> {
+        public struct Alternatives<Output>: Sendable {
             let read: @Sendable (JSON) throws(JSON.Error) -> Output
             let write: @Sendable (Output) throws(JSON.Error) -> JSON
 
