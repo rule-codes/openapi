@@ -74,12 +74,13 @@ extension OpenAPI.Generator {
     private func described() throws(OpenAPI.Error) -> [(key: String, headers: [OpenAPI.Parameter])] {
         var described: [(key: String, headers: [OpenAPI.Parameter])] = []
         for (text, item) in document.paths?.items ?? [:] {
-            let path = OpenAPI.Path(text)
+            let address = Address(text)
+            let path = OpenAPI.Path(address.path)
             if let path, !(try Tree.place(of: item, at: path).segments.starts(with: profile.root.segments)) { continue }
             for method in OpenAPI.Method.allCases {
                 guard let operation = item.operations[method] else { continue }
                 let parameters = try Route.parameters(operation, item, document)
-                described.append((Route.key(method, path?.description ?? text), parameters.filter { $0.place == .header }))
+                described.append((Route.key(method, (path?.description ?? address.path) + Address.suffix(address.query)), parameters.filter { $0.place == .header }))
             }
         }
         return described

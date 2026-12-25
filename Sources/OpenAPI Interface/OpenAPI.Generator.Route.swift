@@ -6,6 +6,8 @@ extension OpenAPI.Generator {
 
         let path: OpenAPI.Path
 
+        let query: [(name: String, value: String)]
+
         let base: OpenAPI.Path
 
         let origin: String?
@@ -40,7 +42,7 @@ extension OpenAPI.Generator.Route {
         }
     }
 
-    var key: String { Self.key(method, path) }
+    var key: String { Self.key(method, path.description + OpenAPI.Generator.Address.suffix(query)) }
 
     static func key(_ method: OpenAPI.Method, _ path: some CustomStringConvertible) -> String {
         "\(method.rawValue.uppercased()) \(path)"
@@ -60,6 +62,7 @@ extension OpenAPI.Generator.Route {
         _ operation: OpenAPI.Operation,
         _ method: OpenAPI.Method,
         _ path: OpenAPI.Path,
+        _ query: [(name: String, value: String)],
         _ words: [Word],
         _ item: OpenAPI.Item,
         _ below: OpenAPI.Generator.Tree.Below,
@@ -78,7 +81,7 @@ extension OpenAPI.Generator.Route {
         let literals = words.compactMap(\.literal)
         let lists = try Self.lists(reply, &schemas)
         let name: String
-        if let given = profile.operations[Self.key(method, path)] {
+        if let given = profile.operations[Self.key(method, path.description + OpenAPI.Generator.Address.suffix(query))] {
             name = given
         } else if isAction {
             name = holds ? "callAsFunction" : OpenAPI.Generator.Name(literals.last ?? "").property
@@ -89,15 +92,18 @@ extension OpenAPI.Generator.Route {
         } else {
             name = Self.name(method, lists: lists)
         }
+        let told = profile.operations[Self.key(method, path.description + OpenAPI.Generator.Address.suffix(query))] == nil
+        let word = told && name != "callAsFunction" ? OpenAPI.Generator.Address.word(query) : ""
         let origin = (operation.servers ?? item.servers)?.first?.origin
         self.init(
             method: method,
             path: path,
+            query: query,
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             words: words,
             place: (isAction && !holds ? literals.dropLast() : literals).map(Self.member),
-            name: name,
+            name: name + word,
             isAction: isAction && !holds,
             parameters: try Self.parameters(operation, item, schemas.document),
             body: try operation.body.map { body throws(OpenAPI.Error) in

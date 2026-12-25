@@ -690,6 +690,26 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a query written into a path is a fixed query of its route, beside the plain operation`() throws {
+        let operation = Self.operation()
+        let output = try Self.output(
+            paths: #"""
+                {"/responses": {"post": \#(operation)}, "/responses?beta=true": {"post": \#(operation)},
+                 "/responses/{response_id}?beta=true": {"get": \#(operation), "delete": \#(operation)}}
+                """#
+        )
+        #expect(output.gaps.isEmpty)
+        #expect(output.record.operations["POST /responses"] == "responses.create()")
+        #expect(output.record.operations["POST /responses?beta=true"] == "responses.createBeta()")
+        #expect(output.record.operations["GET /responses/{response_id}?beta=true"] == "responses.getBeta(responseId:)")
+        #expect(output.record.operations["DELETE /responses/{response_id}?beta=true"] == "responses.deleteBeta(responseId:)")
+        let text = Self.all(output).joined()
+        #expect(text.contains("\"responses\"\n        HTTP.Query.Pair(\"beta\", \"true\")\n"))
+        #expect(!text.contains("?beta=true\""))
+        #expect(OpenAPI.Generator.Coverage(output, sources: Self.all(output)).isComplete)
+    }
+
+    @Test
     func `a form body keeps the keys its description allows beside the named ones`() throws {
         let body = #"{"type": "object", "properties": {"name": {"type": "string"}}, "additionalProperties": {"type": "string"}}"#
         let output = try Self.output(

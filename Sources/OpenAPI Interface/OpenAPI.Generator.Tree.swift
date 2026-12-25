@@ -33,14 +33,15 @@ extension OpenAPI.Generator.Tree {
     ) throws(OpenAPI.Error) {
         self.init()
         guard let paths = schemas.document.paths else { return }
-        var places: [(path: OpenAPI.Path, words: [Route.Word], item: OpenAPI.Item)] = []
+        var places: [(path: OpenAPI.Path, query: [(name: String, value: String)], words: [Route.Word], item: OpenAPI.Item)] = []
         for (text, item) in paths.items {
             if let reference = item.reference { throw .unresolved(reference) }
-            guard let path = OpenAPI.Path(text) else { continue }
+            let address = OpenAPI.Generator.Address(text)
+            guard let path = OpenAPI.Path(address.path) else { continue }
             let segments = try Self.place(of: item, at: path).segments
             guard segments.starts(with: profile.root.segments) else { continue }
             if let words = profile.spelling.words(segments.dropFirst(profile.root.segments.count)) {
-                places.append((path, words, item))
+                places.append((path, address.query, words, item))
             } else {
                 for method in Self.methods where item.operations[method] != nil {
                     gaps.append(OpenAPI.Generator.Gap(operation: Route.key(method, text), kind: .path))
@@ -48,10 +49,11 @@ extension OpenAPI.Generator.Tree {
             }
         }
         let below = Below(paths, places.map(\.words))
-        for (path, words, item) in places {
+        // A route with a fixed query goes first: the plain one of its path would take its requests.
+        for (path, query, words, item) in places.filter({ !$0.query.isEmpty }) + places.filter({ $0.query.isEmpty }) {
             for method in Self.methods {
                 guard let operation = item.operations[method] else { continue }
-                let route = try Route(operation, method, path, words, item, below, profile, &schemas)
+                let route = try Route(operation, method, path, query, words, item, below, profile, &schemas)
                 insert(route, at: route.place[...])
             }
         }

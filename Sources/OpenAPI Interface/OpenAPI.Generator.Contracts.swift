@@ -298,6 +298,7 @@ extension OpenAPI.Generator.Contracts {
             }
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
+        lines += call.route.query.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
         if case .raw(let raw) = call.route.reply, let accept = raw.accept { lines.append(accept) }
         var reply = ""
         if case .raw(let raw) = call.route.reply {

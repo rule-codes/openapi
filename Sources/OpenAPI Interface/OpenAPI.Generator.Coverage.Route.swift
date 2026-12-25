@@ -6,6 +6,8 @@ extension OpenAPI.Generator.Coverage {
 
         private var path = ""
 
+        private var query: [(name: String, value: String)] = []
+
         private(set) var isRead = true
 
         private var fields: [String] = []
@@ -86,7 +88,10 @@ extension OpenAPI.Generator.Coverage.Route {
         } else if part.hasPrefix("HTTP.Header."), !part.hasPrefix("HTTP.Header.Exact<"), let name = Self.strings(in: part).first {
             fields.append(name)
         }
-        if part.hasPrefix("."), let method = OpenAPI.Method(rawValue: String(part.dropFirst())) {
+        if part.hasPrefix("HTTP.Query.Pair(") {
+            let texts = Self.strings(in: part)
+            if texts.count == 2 { query.append((texts[0], texts[1])) }
+        } else if part.hasPrefix("."), let method = OpenAPI.Method(rawValue: String(part.dropFirst())) {
             self.method = method
         } else if part.hasPrefix("\""), part.hasSuffix("\""), !part.contains("\\") {
             path += "/" + part.dropFirst().dropLast()
@@ -113,5 +118,7 @@ extension OpenAPI.Generator.Coverage.Route {
 
 extension OpenAPI.Generator.Coverage.Route: CustomStringConvertible {
 
-    var description: String { "\(method?.rawValue.uppercased() ?? "") \(path.isEmpty ? "/" : path)" }
+    var description: String {
+        "\(method?.rawValue.uppercased() ?? "") \(path.isEmpty ? "/" : path)" + OpenAPI.Generator.Address.suffix(query)
+    }
 }
