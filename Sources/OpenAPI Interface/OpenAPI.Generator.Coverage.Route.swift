@@ -7,6 +7,10 @@ extension OpenAPI.Generator.Coverage {
         private var path = ""
 
         private(set) var isRead = true
+
+        private var fields: [String] = []
+
+        private var records: [String] = []
     }
 }
 
@@ -44,7 +48,44 @@ extension OpenAPI.Generator.Coverage.Route {
 
     var pattern: String { Self.pattern(of: description) }
 
+    func headers(declared records: [String: [String]]) -> [String] { fields + self.records.flatMap { records[$0] ?? [] } }
+
+    static func records(in source: String) -> [String: [String]] {
+        var records: [String: [String]] = [:]
+        var holder = ""
+        var record: String?
+        for line in source.split(separator: "\n") {
+            if line.hasPrefix("extension ") {
+                holder = String(line.dropFirst("extension ".count).prefix { $0 != " " && $0 != ":" })
+                continue
+            }
+            let part = line.drop(while: \.isWhitespace)
+            if part.hasPrefix("public struct "), part.contains("HTTP.Header.Record") {
+                record = "\(holder).\(part.dropFirst("public struct ".count).prefix { $0 != ":" })"
+            } else if let name = record, part.hasPrefix("public static var names:") {
+                records[name, default: []] += strings(in: part)
+            } else if let name = record, part.hasPrefix("public static var prefixes:") {
+                records[name, default: []] += strings(in: part).map { $0 + "*" }
+                record = nil
+            }
+        }
+        return records
+    }
+
+    private static func strings(in text: Substring) -> [String] {
+        text.split(separator: "\"", omittingEmptySubsequences: false).enumerated()
+            .filter { !$0.offset.isMultiple(of: 2) }
+            .map { String($0.element) }
+    }
+
     private mutating func read(_ part: Substring) {
+        if part.hasPrefix("HTTP.Header.record("), let type = part.dropFirst("HTTP.Header.record(".count).split(separator: ".self").first {
+            records.append(String(type))
+        } else if part.hasPrefix("HTTP.Header.Fields"), let prefix = Self.strings(in: part).first {
+            fields.append(prefix + "*")
+        } else if part.hasPrefix("HTTP.Header."), let name = Self.strings(in: part).first {
+            fields.append(name)
+        }
         if part.hasPrefix("."), let method = OpenAPI.Method(rawValue: String(part.dropFirst())) {
             self.method = method
         } else if part.hasPrefix("\""), part.hasSuffix("\""), !part.contains("\\") {

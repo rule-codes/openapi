@@ -26,6 +26,8 @@ extension OpenAPI.Generator.Support {
         let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.Multipart.")
         let readsReply = text.ranges(of: "HTTP.Operation {").count > text.ranges(of: "public static var reply:").count
         let isJSON = has("HTTP.Body.json(") || readsReply
+        let hasHeaders = has("HTTP.Header.Record")
+        let hasMedia = has("HTTP.Body.Media")
         let namesJSON = text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
@@ -33,8 +35,12 @@ extension OpenAPI.Generator.Support {
             ("Form", true, has("Form.") || ["String", "Int64", "Double", "Bool"].contains { has(".Joined<\($0)>") }),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),
-            ("HTTP_Router", hasMultipart, hasMultipart || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<") || has("HTTP.Target.Origin(")),
-            ("HTTP_Router_Form", false, has("HTTP.Body.form(") || has("HTTP.Query.form(")),
+            (
+                "HTTP_Router", hasMultipart || hasHeaders || hasMedia,
+                hasMultipart || hasHeaders || hasMedia || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<")
+                    || has("HTTP.Target.Origin(")
+            ),
+            ("HTTP_Router_Form", hasHeaders, hasHeaders || has("HTTP.Body.form(") || has("HTTP.Query.form(")),
             ("HTTP_Router_Interface", true, isContract),
             ("HTTP_Router_JSON", readsReply, isJSON),
             ("HTTP_Router_Multipart", true, hasMultipart),

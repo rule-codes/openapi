@@ -60,7 +60,7 @@ extension `OpenAPI.Generator.Profile Tests` {
             """
             {"namespace": "Shop", "root": "/v1", "spelling": {"separator": ".", "ending": ".json"},
              "operations": {"GET /v1/orders": "all"}, "steps": {"/v1/orders/{id}": "order"},
-             "types": {"order": "Purchase"}, "values": {"order": {"state": ["open", "paid"]}}}
+             "types": {"order": "Purchase"}, "values": {"order": {"state": ["open", "paid"]}}, "omitted": ["CF-RAY"]}
             """
         )
         let expected = OpenAPI.Generator.Profile(
@@ -70,7 +70,8 @@ extension `OpenAPI.Generator.Profile Tests` {
             operations: ["GET /v1/orders": "all"],
             steps: ["/v1/orders/{id}": "order"],
             types: ["order": "Purchase"],
-            values: ["order": ["state": ["open", "paid"]]]
+            values: ["order": ["state": ["open", "paid"]]],
+            omitted: ["CF-RAY"]
         )
         #expect(profile == expected)
     }

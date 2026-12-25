@@ -18,6 +18,8 @@ extension OpenAPI.Generator {
 
         public var also: [String]
 
+        public var omitted: [String]
+
         public var corrections: IETF.RFC.`8259`.Value?
 
         public init(
@@ -29,6 +31,7 @@ extension OpenAPI.Generator {
             types: OpenAPI.Map<String> = [:],
             values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:],
             also: [String] = [],
+            omitted: [String] = [],
             corrections: IETF.RFC.`8259`.Value? = nil
         ) {
             self.namespace = namespace
@@ -39,6 +42,7 @@ extension OpenAPI.Generator {
             self.types = types
             self.values = values
             self.also = also
+            self.omitted = omitted
             self.corrections = corrections
         }
     }
@@ -61,6 +65,7 @@ extension OpenAPI.Generator.Profile {
             case "types": profile.types = try OpenAPI.Map(texts: member, at: place)
             case "values": profile.values = try Self.values(member, at: place)
             case "also": profile.also = try member.texts(at: place)
+            case "omitted": profile.omitted = try member.texts(at: place)
 
             case "corrections":
                 guard member.object != nil else { throw .unexpected(member, at: place) }

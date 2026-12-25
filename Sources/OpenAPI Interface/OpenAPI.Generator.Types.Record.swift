@@ -160,6 +160,79 @@ extension OpenAPI.Generator.Types {
         return Record(text: text, parameters: parameters)
     }
 
+    mutating func headers(
+        _ name: String,
+        _ parameters: [OpenAPI.Parameter],
+        in holder: String
+    ) throws(OpenAPI.Error) -> Record {
+        let full = "\(holder).\(name)"
+        declare(name, in: holder)
+        var exact = Shape(kinds: [.object])
+        var lists: [String] = []
+        var prefixes: [String] = []
+        for parameter in parameters {
+            guard !parameter.name.hasSuffix("*") else {
+                prefixes.append(String(parameter.name.dropLast()))
+                continue
+            }
+            let (schema, isList) = try header(parameter.schema)
+            exact.properties[parameter.name] = schema
+            if parameter.required == true { exact.required.append(parameter.name) }
+            if isList { lists.append(parameter.name) }
+        }
+        let values = try record("Values", exact, in: full, .form(.repeated))
+        var labels = Set(values.parameters.map(\.label)).union(["values", "prefixed", "names", "lists", "prefixes"])
+        let fields = prefixes.map { prefix in
+            var name = Name(prefix).property
+            while labels.contains(Name.escaped(name)) { name += "Fields" }
+            labels.insert(Name.escaped(name))
+            return (prefix: prefix, label: Name.escaped(name))
+        }
+        let parameters =
+            values.parameters
+            + fields.map { (label: $0.label, declaration: "\(Name.argument($0.label)): [String: String] = [:]") }
+        let list = { (texts: [String]) in "[" + texts.map(Name.literal).joined(separator: ", ") + "]" }
+        var text = "    public struct \(name): Hashable, Sendable, HTTP.Header.Record {\n"
+        for parameter in parameters {
+            let property = parameter.declaration.replacing(" = nil", with: "").replacing(" = [:]", with: "")
+            text += "        public var \(property)\n"
+        }
+        text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
+        for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
+        text += "        }\n\n"
+        text += "        public static var names: [String] { \(list(exact.properties.names)) }\n"
+        text += "        public static var lists: [String] { \(list(lists)) }\n"
+        text += "        public static var prefixes: [String] { \(list(prefixes)) }\n\n"
+        let arguments =
+            values.parameters.map { "\(Name.argument($0.label)): values.\($0.label)" }
+            + fields.map { "\(Name.argument($0.label)): prefixed[\(Name.literal($0.prefix))] ?? [:]" }
+        text += "        public init(values: Values, prefixed: [String: [String: String]]) {\n"
+        text += "            self.init(\(arguments.joined(separator: ", ")))\n        }\n\n"
+        let held = values.parameters.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
+        text += "        public var values: Values { .init(\(held)) }\n\n"
+        let dictionary = fields.map { "\(Name.literal($0.prefix)): \($0.label)" }.joined(separator: ", ")
+        text += "        public var prefixed: [String: [String: String]] { [\(fields.isEmpty ? ":" : dictionary)] }\n\n"
+        text += values.text + "    }\n"
+        return Record(text: text, parameters: parameters)
+    }
+
+    private mutating func header(_ schema: JSON_Schema?) throws(OpenAPI.Error) -> (JSON_Schema, isList: Bool) {
+        let text = JSON_Schema.object(JSON_Schema.Object([.type(.one(.string))]))
+        guard let schema else { return (text, false) }
+        let shape = try schemas.shape(schema)
+        switch shape.kind {
+        case .object: return (text, false)
+
+        case .array:
+            guard let items = shape.items else { return (schema, true) }
+            let kind = try schemas.kind(items)
+            guard kind == .object || kind == .array else { return (schema, true) }
+            return (JSON_Schema.object(JSON_Schema.Object([.type(.one(.array)), .items(text)])), true)
+
+        default: return (schema, false)
+        }
+    }
+
     static func enumeration(_ name: String, _ cases: OpenAPI.Map<String>, _ encoding: Encoding) -> String {
         guard !encoding.isForm else {
             let lines = cases.map { name, value in

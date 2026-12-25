@@ -30,6 +30,16 @@ extension OpenAPI.Generator {
 
 extension OpenAPI.Generator.Route {
 
+    private static let ignoredHeaders: Set<String> = ["accept", "content-type", "authorization"]
+
+    static func headers(_ parameters: [OpenAPI.Parameter], omitting omitted: [String]) -> [OpenAPI.Parameter] {
+        let omitted = Set(omitted.map { $0.lowercased() })
+        return parameters.filter { parameter in
+            let name = parameter.name.lowercased()
+            return parameter.place == .header && !ignoredHeaders.contains(name) && !omitted.contains(name)
+        }
+    }
+
     var key: String { Self.key(method, path) }
 
     static func key(_ method: OpenAPI.Method, _ path: some CustomStringConvertible) -> String {
@@ -137,7 +147,12 @@ extension OpenAPI.Generator.Route {
         return try schemas.lists(schema)
     }
 
-    private static func parameters(
+    private static func same(_ one: OpenAPI.Parameter, _ other: OpenAPI.Parameter) -> Bool {
+        guard one.place == other.place else { return false }
+        return one.place == .header ? one.name.lowercased() == other.name.lowercased() : one.name == other.name
+    }
+
+    static func parameters(
         _ operation: OpenAPI.Operation,
         _ item: OpenAPI.Item,
         _ document: OpenAPI.Document
@@ -145,7 +160,7 @@ extension OpenAPI.Generator.Route {
         var parameters: [OpenAPI.Parameter] = []
         for component in (item.parameters ?? []) + (operation.parameters ?? []) {
             let parameter = try document.resolve(component, in: \.parameters)
-            if let index = parameters.firstIndex(where: { $0.name == parameter.name && $0.place == parameter.place }) {
+            if let index = parameters.firstIndex(where: { same($0, parameter) }) {
                 parameters[index] = parameter
             } else {
                 parameters.append(parameter)

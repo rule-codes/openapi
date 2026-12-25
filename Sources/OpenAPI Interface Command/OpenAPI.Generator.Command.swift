@@ -30,7 +30,7 @@
                     their parameter) and types (by the vendor's name of the schema), and values: by schema and property, the \
                     values that tell a member of a union where the description does not say them, further descriptions whose \
                     paths and components are joined to the first (also), and corrections merged into the description, where \
-                    null takes a member out.
+                    null takes a member out. Header parameters the package leaves to itself are listed by name (omitted).
                     """
             )
         }

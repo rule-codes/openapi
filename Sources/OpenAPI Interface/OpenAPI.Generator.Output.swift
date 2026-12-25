@@ -15,5 +15,7 @@ extension OpenAPI.Generator {
         public var bases: OpenAPI.Map<String>
 
         public var described: [String]
+
+        public var headers: OpenAPI.Map<[String]>
     }
 }

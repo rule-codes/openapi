@@ -9,5 +9,7 @@ extension OpenAPI.Generator.Refusal {
         case type = "types"
 
         case value = "values"
+
+        case header = "omitted"
     }
 }

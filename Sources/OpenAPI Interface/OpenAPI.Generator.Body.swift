@@ -12,6 +12,8 @@ extension OpenAPI.Generator {
 
         case raw(Raw)
 
+        case media
+
         case other(String)
     }
 }
@@ -23,6 +25,10 @@ extension OpenAPI.Generator.Body {
         _ schemas: inout OpenAPI.Generator.Schemas
     ) throws(OpenAPI.Error) {
         self = .none
+        if Self.isMedia(route.body.names) {
+            self = .media
+            return
+        }
         var fallback: Self?
         for (type, media) in route.body {
             if type.hasPrefix("multipart/form-data"), let upload = try Self.upload(media, &schemas) {
@@ -53,6 +59,11 @@ extension OpenAPI.Generator.Body {
         if let fallback { self = fallback }
     }
 
+    private static func isMedia(_ types: [String]) -> Bool {
+        types.contains("application/octet-stream") && types.contains { $0.hasPrefix("text/plain") }
+            && types.contains { $0.contains("json") }
+    }
+
     private static func upload(
         _ media: OpenAPI.Media,
         _ schemas: inout OpenAPI.Generator.Schemas
@@ -74,7 +85,7 @@ extension OpenAPI.Generator.Body {
 
     var isModelled: Bool {
         switch self {
-        case .record, .upload, .value, .raw: true
+        case .record, .upload, .value, .raw, .media: true
         case .none, .other: false
         }
     }

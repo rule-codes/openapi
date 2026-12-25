@@ -46,9 +46,17 @@ extension OpenAPI.Generator {
             if !call.route.base.segments.isEmpty { bases[call.route.key] = call.route.base.description }
         }
         let unknown = profile.operations.names.filter { record.operations[$0] == nil }
+        let described = try described()
+        let headerNames = Set(described.flatMap { $0.headers.map { $0.name.lowercased() } })
+        let unheard = profile.omitted.filter { !headerNames.contains($0.lowercased()) }
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
-            + types.refusals
+            + types.refusals + unheard.map { Refusal(kind: .header, entry: $0, reason: .unknown) }
+        var headers = OpenAPI.Map<[String]>()
+        for operation in described {
+            let names = Route.headers(operation.headers, omitting: profile.omitted).map(\.name)
+            if !names.isEmpty { headers[operation.key] = names }
+        }
         let output = Output(
             namespace: profile.namespace,
             types: shared,
@@ -56,17 +64,20 @@ extension OpenAPI.Generator {
             record: record,
             gaps: contracts.gaps,
             bases: bases,
-            described: try described()
+            described: described.map(\.key),
+            headers: headers
         )
         return (output, refusals)
     }
-    private func described() throws(OpenAPI.Error) -> [String] {
-        var described: [String] = []
+    private func described() throws(OpenAPI.Error) -> [(key: String, headers: [OpenAPI.Parameter])] {
+        var described: [(key: String, headers: [OpenAPI.Parameter])] = []
         for (text, item) in document.paths?.items ?? [:] {
             let path = OpenAPI.Path(text)
             if let path, !(try Tree.place(of: item, at: path).segments.starts(with: profile.root.segments)) { continue }
-            for method in OpenAPI.Method.allCases where item.operations[method] != nil {
-                described.append(Route.key(method, path?.description ?? text))
+            for method in OpenAPI.Method.allCases {
+                guard let operation = item.operations[method] else { continue }
+                let parameters = try Route.parameters(operation, item, document)
+                described.append((Route.key(method, path?.description ?? text), parameters.filter { $0.place == .header }))
             }
         }
         return described

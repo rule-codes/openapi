@@ -33,6 +33,7 @@ extension OpenAPI.Generator.Contracts {
         var name: String
         let labels: [String]
         let query: OpenAPI.Generator.Shape?
+        let headers: [OpenAPI.Parameter]
         let body: Body
     }
 
@@ -113,6 +114,8 @@ extension OpenAPI.Generator.Contracts {
             let body = try Body(route, &types.schemas)
             var labels = route.variables.map { Name($0).property }
             if query != nil { labels.append("query") }
+            let headers = Route.headers(route.parameters, omitting: profile.omitted)
+            if !headers.isEmpty { labels.append("headers") }
             if body.isModelled { labels.append("request") }
             let isGiven = profile.operations[route.key] != nil
             let isReserved = Name.reserved.contains(route.name)
@@ -123,7 +126,7 @@ extension OpenAPI.Generator.Contracts {
             } else if isTaken {
                 name += Name(route.variables.last ?? route.words.last?.literal ?? "").type
             }
-            drafts.append(Draft(route: route, name: name, labels: labels, query: query, body: body))
+            drafts.append(Draft(route: route, name: name, labels: labels, query: query, headers: headers, body: body))
         }
         return drafts
     }
@@ -194,9 +197,20 @@ extension OpenAPI.Generator.Contracts {
             inputs.append(.init(label: "query", type: type, fields: record.parameters))
             parts.append("HTTP.Query.form(\(type).self)")
         }
+        if !draft.headers.isEmpty {
+            let record = try types.headers("\(symbol)Headers", draft.headers, in: "\(full).\(written.request)")
+            written.requests.append(record.text)
+            let type = "\(full).\(written.request).\(symbol)Headers"
+            inputs.append(.init(label: "headers", type: type, fields: record.parameters))
+            parts.append("HTTP.Header.record(\(type).self)")
+        }
         switch draft.body {
         case .none:
             break
+
+        case .media:
+            inputs.append(.init(label: "request", type: "HTTP.Body.Media", fields: nil))
+            parts.append("HTTP.Body.Media.Coder()")
 
         case .other(let media):
             gaps.append(.init(operation: route.key, kind: .body(media)))
