@@ -370,9 +370,16 @@ extension OpenAPI.Generator.Types {
         var text = "        case other(JSON)\n"
         text += "        public static var coder: \(space).Alternatives<Self> {\n            .init(\n"
         text += "                read: { (json: JSON) throws(JSON.Error) in\n"
-        for member in ordered {
+        for (index, member) in ordered.enumerated() {
             let coder = Encoding.json.coder(member.type)
-            text += "                    if \(member.test) { return .\(Name.escaped(member.name))(try \(coder).parse(json: \(member.tag.map { "json[\(Name.literal($0))]" } ?? "json"))) }\n"
+            let read = "return .\(Name.escaped(member.name))(try \(coder).parse(json: \(member.tag.map { "json[\(Name.literal($0))]" } ?? "json")))"
+            if ordered[(index + 1)...].contains(where: { $0.test == member.test }) {
+                text += "                    if \(member.test) {\n"
+                text += "                        do throws(JSON.Error) { \(read) } catch {}\n"
+                text += "                    }\n"
+            } else {
+                text += "                    if \(member.test) { \(read) }\n"
+            }
         }
         text += "                    return .other(json)\n                },\n"
         text += "                write: { (value: Self) throws(JSON.Error) in\n                    switch value {\n"

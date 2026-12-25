@@ -51,6 +51,20 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `members of a union that pass the same test are read in turn`() throws {
+        let reply = ##"{"anyOf": [{"$ref": "#/components/schemas/Full"}, {"$ref": "#/components/schemas/Short"}]}"##
+        let schemas = """
+            {"Full": {"type": "object", "required": ["data"], "properties": {"data": {"type": "integer"}}},
+             "Short": {"type": "object", "required": ["data"], "properties": {"data": {"type": "string"}}}}
+            """
+        let output = try Self.output(paths: #"{"/models": {"get": \#(Self.operation(reply: reply))}}"#, schemas: schemas)
+        let text = Self.all(output).joined()
+
+        #expect(text.contains(#"do throws(JSON.Error) { return .full(try Shop.Full.coder.parse(json: json)) } catch {}"#))
+        #expect(text.contains(#"if json.isObject && Shop.has(json, ["data"]) { return .short(try Shop.Short.coder.parse(json: json)) }"#))
+    }
+
+    @Test
     func `a property named by a keyword is a label without backticks and a value with them`() throws {
         let post = """
             {"requestBody": {"content": {"application/json": {"schema": {"type": "object",
