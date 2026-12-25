@@ -42,6 +42,8 @@ extension OpenAPI.Generator.Contracts {
         var requests: [String] = []
         var replies: [String] = []
         var codes = false
+        var request = "Request"
+        var reply = "Reply"
     }
 
     mutating func write(with types: inout Types) throws(OpenAPI.Error) {
@@ -56,6 +58,9 @@ extension OpenAPI.Generator.Contracts {
         let names = ["API"] + place.map { Name($0).type }
         let full = ([profile.namespace] + names).joined(separator: ".")
         var written = Written()
+        let childTypes = Set(tree.words.map { Name($0).type })
+        while childTypes.contains(written.request) { written.request += "Values" }
+        while childTypes.contains(written.reply) { written.reply += "Values" }
         written.requirements = tree.words.map { word in
             "var \(Name.escaped(Name(word).property)): \(full).\(Name(word).type) { get }"
         }
@@ -79,8 +84,8 @@ extension OpenAPI.Generator.Contracts {
 
             """
         text += written.routes.map { "\n" + $0 }.joined()
-        text += Self.space("Request", in: full, written.requests)
-        text += Self.space("Reply", in: full, written.replies)
+        text += Self.space(written.request, in: full, written.requests)
+        text += Self.space(written.reply, in: full, written.replies)
         files[names.joined(separator: ".")] = text + types.drain()
         if written.codes { coding.insert(names.joined(separator: ".")) }
     }
@@ -178,9 +183,9 @@ extension OpenAPI.Generator.Contracts {
         var parts: [String] = []
         if let query = draft.query {
             let styles = route.parameters.filter { $0.place == .query }.map(\.style)
-            let record = try types.record("\(symbol)Query", query, in: "\(full).Request", OpenAPI.Generator.Encoding(styles))
+            let record = try types.record("\(symbol)Query", query, in: "\(full).\(written.request)", OpenAPI.Generator.Encoding(styles))
             written.requests.append(record.text)
-            let type = "\(full).Request.\(symbol)Query"
+            let type = "\(full).\(written.request).\(symbol)Query"
             inputs.append(.init(label: "query", type: type, fields: record.parameters))
             parts.append("HTTP.Query.form(\(type).self)")
         }
@@ -192,16 +197,16 @@ extension OpenAPI.Generator.Contracts {
             gaps.append(.init(operation: route.key, kind: .body(media)))
 
         case .record(let shape, let encoding):
-            let record = try types.record(symbol, shape, in: "\(full).Request", encoding)
+            let record = try types.record(symbol, shape, in: "\(full).\(written.request)", encoding)
             written.requests.append(record.text)
-            let type = "\(full).Request.\(symbol)"
+            let type = "\(full).\(written.request).\(symbol)"
             inputs.append(.init(label: "request", type: type, fields: record.parameters))
             parts.append("HTTP.Body.\(encoding.isForm ? "form" : "json")(\(type).self)")
 
         case .upload(let shape, let files, let encoding):
-            let record = try types.upload(symbol, shape, files: files, in: "\(full).Request", encoding)
+            let record = try types.upload(symbol, shape, files: files, in: "\(full).\(written.request)", encoding)
             written.requests.append(record.text)
-            let type = "\(full).Request.\(symbol)"
+            let type = "\(full).\(written.request).\(symbol)"
             inputs.append(.init(label: "request", type: type, fields: record.parameters))
             parts.append("HTTP.Body.multipart(\(type).self)")
 
@@ -211,7 +216,7 @@ extension OpenAPI.Generator.Contracts {
 
         case .value(let schema):
             var used: Set<String> = []
-            let type = try types.type(schema, named: "\(symbol) body", in: "\(full).Request", .json, &written.requests, &used)
+            let type = try types.type(schema, named: "\(symbol) body", in: "\(full).\(written.request)", .json, &written.requests, &used)
             inputs.append(.init(label: "request", type: type, fields: nil))
             parts.append("HTTP.Body.json(\(type).self)")
         }
@@ -245,7 +250,7 @@ extension OpenAPI.Generator.Contracts {
 
         case .value(let schema):
             var used: Set<String> = []
-            let type = try types.type(schema, named: symbol, in: "\(full).Reply", .json, &written.replies, &used)
+            let type = try types.type(schema, named: symbol, in: "\(full).\(written.reply)", .json, &written.replies, &used)
             if !type.hasPrefix("\(profile.namespace).") { written.codes = true }
             return " -> \(type)"
         }

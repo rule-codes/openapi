@@ -257,6 +257,15 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `the types of a request are held beside a path word that is named request`() throws {
+        let body = #"{"requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"id": {"type": "string"}}}}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/ips": {"post": \#(body)}, "/ips/request": {"post": \#(Self.operation())}}"#)
+        let text = try #require(output.files["API.Ips"])
+        #expect(text.contains("public enum RequestValues {}"))
+        #expect(text.contains("HTTP.Body.json(Shop.API.Ips.RequestValues."))
+    }
+
+    @Test
     func `only the property that closes a loop of types is stored indirectly`() throws {
         let output = try Self.output(
             paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
