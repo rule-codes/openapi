@@ -27,11 +27,11 @@ extension OpenAPI.Generator.Layout {
             }
             let indent = line.prefix { $0 == " " }.count
             let broken = lines(Array(line.dropFirst(indent)), indent)
+            let isCase = broken.count > 1 && line.dropFirst(indent).hasPrefix("case ")
+            if isCase, written.last?.dropFirst(indent).hasPrefix("case ") == true { written.append("") }
             written += broken
             let following = source.dropFirst(index + 1).first?.dropFirst(indent) ?? ""
-            if broken.count > 1, line.dropFirst(indent).hasPrefix("case "), following.hasPrefix("case ") || following.hasPrefix("default") {
-                written.append("")
-            }
+            if isCase, following.hasPrefix("case ") || following.hasPrefix("default") { written.append("") }
         }
         return written.joined(separator: "\n")
     }

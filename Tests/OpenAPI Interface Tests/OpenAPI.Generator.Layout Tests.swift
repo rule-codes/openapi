@@ -50,10 +50,13 @@ extension `OpenAPI.Generator.Layout Tests` {
         ),
         (
             """
+            case .zero: nil
             case .first(let value): try Shop.First.coder.parse(json: json, value)
             case .second: nil
             """,
             """
+            case .zero: nil
+
             case .first(let value):
                 try Shop.First.coder.parse(json: json, value)
 
