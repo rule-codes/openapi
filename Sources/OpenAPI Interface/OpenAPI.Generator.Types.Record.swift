@@ -25,7 +25,7 @@ extension OpenAPI.Generator.Types {
         text += "    public struct \(name): \(encoding.conformances) {\n"
         for field in fields {
             if field.isRest {
-                text += "        @Rest\n"
+                text += encoding.isForm ? "        @Remaining\n" : "        @Rest\n"
             } else if let prefix = field.prefix {
                 text += "        @Prefixed(\(Name.literal(prefix)))\n"
             } else if Name.snake(field.name) != field.key {
@@ -72,10 +72,10 @@ extension OpenAPI.Generator.Types {
             let optional = nullable || !shape.required.contains(key)
             fields.append(Field(key: key, name: name, type: type, optional: optional))
         }
-        if encoding == .json, let value = shape.additional, value != .boolean(false) {
+        if let value = shape.additional, value != .boolean(false) {
             var name = "additional"
             while labels.contains(name) { name += "Value" }
-            var element = "JSON"
+            var element = encoding.isForm ? "String" : "JSON"
             if case .object(let object) = value, !object.keywords.isEmpty, try !schemas.nullable(value) {
                 element = try type(value, named: name, in: full, encoding, &body, &used)
             }

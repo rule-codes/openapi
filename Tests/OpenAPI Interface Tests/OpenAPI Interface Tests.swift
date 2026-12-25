@@ -688,4 +688,15 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("\"safety/cases\""))
         #expect(OpenAPI.Generator.Coverage(output, sources: Self.all(output)).isComplete)
     }
+
+    @Test
+    func `a form body keeps the keys its description allows beside the named ones`() throws {
+        let body = #"{"type": "object", "properties": {"name": {"type": "string"}}, "additionalProperties": {"type": "string"}}"#
+        let output = try Self.output(
+            paths: #"{"/orders": {"post": {"requestBody": {"content": {"application/x-www-form-urlencoded": {"schema": \#(body)}}}, "responses": {}}}}"#
+        )
+        let text = Self.all(output).joined()
+        #expect(text.contains("        @Remaining\n        public var additional: [String: String]\n"))
+        #expect(!text.contains("@Rest\n"))
+    }
 }
