@@ -173,7 +173,7 @@ extension `OpenAPI Interface Tests` {
         #expect(output.gaps.isEmpty)
         #expect(text.contains("public struct Create: Hashable, Sendable, HTTP.Body.Multipart.Upload {"))
         #expect(text.contains("public init(file: HTTP.Body.Multipart.File, purpose: String, expand: [String]? = nil) {"))
-        #expect(text.contains("guard let file = files[\"file\"] else { return nil }"))
+        #expect(text.contains("guard let file = files[\"file\"]?.first else { return nil }"))
         #expect(text.contains("self.init(file: file, purpose: values.purpose, expand: values.expand)"))
         #expect(text.contains("public struct Values: Hashable, Sendable, Form.Coded {"))
         #expect(text.contains("HTTP.Body.multipart(Shop.API.Files.Request.Create.self)"))
@@ -181,11 +181,29 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
-    func `a multipart body with a list of files is named as a gap`() throws {
-        let schema = #"{"type": "object", "properties": {"files": {"type": "array", "items": {"type": "string", "format": "binary"}}}}"#
+    func `a multipart body carries a list of files`() throws {
+        let schema = #"{"type": "object", "properties": {"attachment": {"type": "array", "items": {"type": "string", "format": "binary"}}}}"#
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
-        #expect(output.gaps.map(\.kind) == [.body("multipart/form-data")])
+        let text = try #require(output.files["API.Files"])
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("public init(attachment: [HTTP.Body.Multipart.File] = []) {"))
+        #expect(text.contains("self.init(attachment: files[\"attachment\"] ?? [])"))
+        #expect(text.contains("if !attachment.isEmpty { parts[\"attachment\"] = attachment }"))
+    }
+
+    @Test
+    func `a property with a prefix is a dictionary of the fields under it`() throws {
+        let schema = """
+            {"type": "object", "properties": {"subject": {"type": "string"},
+             "headers": {"type": "object", "additionalProperties": {"type": "string"}, "x-prefix": "h:"}}}
+            """
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/mail": {"post": \#(operation)}}"#)
+        let text = try #require(output.files["API.Mail"])
+        #expect(text.contains("@Prefixed(\"h:\")\n"))
+        #expect(text.contains("public var headers: [String: String]\n"))
+        #expect(text.contains("headers: [String: String] = [:]"))
     }
 
     @Test

@@ -43,7 +43,13 @@
 
         func generator() throws(OpenAPI.Generator.Command.Error) -> OpenAPI.Generator {
             let profile = try Self.read(profile) { value throws(OpenAPI.Error) in try OpenAPI.Generator.Profile(value) }
-            let document = try Self.read(description) { value throws(OpenAPI.Error) in try OpenAPI.Document(value) }
+            var others: [IETF.RFC.`8259`.Value] = []
+            for path in profile.also {
+                others.append(try Self.read(path) { value throws(OpenAPI.Error) in value })
+            }
+            let document = try Self.read(description) { value throws(OpenAPI.Error) in
+                try OpenAPI.Document(try profile.description(value, with: others))
+            }
             return OpenAPI.Generator(document, profile: profile)
         }
 

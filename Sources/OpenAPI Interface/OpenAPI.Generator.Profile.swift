@@ -16,6 +16,10 @@ extension OpenAPI.Generator {
 
         public var values: OpenAPI.Map<OpenAPI.Map<[String]>>
 
+        public var also: [String]
+
+        public var corrections: IETF.RFC.`8259`.Value?
+
         public init(
             namespace: String,
             root: OpenAPI.Path = OpenAPI.Path([]),
@@ -23,7 +27,9 @@ extension OpenAPI.Generator {
             operations: OpenAPI.Map<String> = [:],
             steps: OpenAPI.Map<String> = [:],
             types: OpenAPI.Map<String> = [:],
-            values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:]
+            values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:],
+            also: [String] = [],
+            corrections: IETF.RFC.`8259`.Value? = nil
         ) {
             self.namespace = namespace
             self.root = root
@@ -32,6 +38,8 @@ extension OpenAPI.Generator {
             self.steps = steps
             self.types = types
             self.values = values
+            self.also = also
+            self.corrections = corrections
         }
     }
 }
@@ -52,6 +60,12 @@ extension OpenAPI.Generator.Profile {
             case "steps": profile.steps = try OpenAPI.Map(texts: member, at: place)
             case "types": profile.types = try OpenAPI.Map(texts: member, at: place)
             case "values": profile.values = try Self.values(member, at: place)
+            case "also": profile.also = try member.texts(at: place)
+
+            case "corrections":
+                guard member.object != nil else { throw .unexpected(member, at: place) }
+                profile.corrections = member
+
             default: throw .unexpected(member, at: place)
             }
         }

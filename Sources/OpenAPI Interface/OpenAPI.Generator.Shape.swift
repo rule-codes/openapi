@@ -20,6 +20,8 @@ extension OpenAPI.Generator {
 
         var format: String?
 
+        var prefix: String?
+
         var nullable = false
 
         var expands = false
@@ -45,6 +47,7 @@ extension OpenAPI.Generator.Shape {
             case .items(let schema): items = schema
             case .additionalProperties(let schema): additional = schema
             case .other("x-expansionResources", _): expands = true
+            case .other("x-prefix", let value): prefix = value.string
             default: break
             }
         }

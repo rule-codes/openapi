@@ -5,6 +5,42 @@ import Testing
 
 extension `OpenAPI.Generator.Profile Tests` {
 
+    static func value(_ text: String) throws -> IETF.RFC.`8259`.Value {
+        try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) })
+    }
+
+    @Test
+    func `further descriptions join the first by path and component, and corrections are merged over both`() throws {
+        let profile = try Self.profile(
+            """
+            {"namespace": "Shop", "also": ["more.json"],
+             "corrections": {"components": {"schemas": {"order": {"type": "string", "allOf": null}}}}}
+            """
+        )
+        #expect(profile.also == ["more.json"])
+        let described = try profile.description(
+            try Self.value(#"{"info": {"title": "a"}, "paths": {"/a": {}}, "components": {"schemas": {"order": {"allOf": [], "type": "object"}}}}"#),
+            with: [try Self.value(#"{"info": {"title": "b"}, "paths": {"/b": {}}, "components": {"schemas": {"item": {}}}}"#)]
+        )
+        #expect(
+            described
+                == (try Self.value(
+                    #"{"info": {"title": "a"}, "paths": {"/a": {}, "/b": {}}, "components": {"schemas": {"order": {"type": "string"}, "item": {}}}}"#
+                ))
+        )
+    }
+
+    @Test
+    func `two descriptions that give one name two values are refused`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop")
+        #expect(throws: OpenAPI.Error.self) {
+            try profile.description(
+                try Self.value(#"{"paths": {"/a": {"get": {}}}}"#),
+                with: [try Self.value(#"{"paths": {"/a": {"post": {}}}}"#)]
+            )
+        }
+    }
+
     typealias Shop = `OpenAPI Interface Tests`
 
     static func profile(_ text: String) throws -> OpenAPI.Generator.Profile {

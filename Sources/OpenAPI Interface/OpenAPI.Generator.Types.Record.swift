@@ -18,12 +18,15 @@ extension OpenAPI.Generator.Types {
         declare(name, in: holder)
         var body: [String] = []
         let all = try fields(shape, in: full, encoding, &body)
-        let fields = all.filter { !$0.optional && !$0.isRest } + all.filter(\.optional) + all.filter(\.isRest)
+        let defaulted = { (field: OpenAPI.Generator.Types.Field) in field.isRest || field.prefix != nil }
+        let fields = all.filter { !$0.optional && !defaulted($0) } + all.filter(\.optional) + all.filter(defaulted)
         var text = "    \(encoding.attribute)\n"
         text += "    public struct \(name): \(encoding.conformances) {\n"
         for field in fields {
             if field.isRest {
                 text += "        @Rest\n"
+            } else if let prefix = field.prefix {
+                text += "        @Prefixed(\(Name.literal(prefix)))\n"
             } else if Name.snake(field.name) != field.key {
                 text += "        @Named(\(Name.literal(field.key)))\n"
             }
@@ -31,7 +34,7 @@ extension OpenAPI.Generator.Types {
         }
         let parameters = fields.map { field in
             let label = Name.escaped(field.name)
-            let value = field.isRest ? " = [:]" : field.optional ? "? = nil" : ""
+            let value = defaulted(field) ? " = [:]" : field.optional ? "? = nil" : ""
             return (label: label, declaration: "\(label): \(field.type)\(value)")
         }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
@@ -54,6 +57,10 @@ extension OpenAPI.Generator.Types {
             var name = Name(key).property
             while labels.contains(name) { name += "Value" }
             labels.insert(name)
+            if encoding.isForm, let prefix = Shape(schema).prefix {
+                fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix))
+                continue
+            }
             var type = try type(schema, named: key, in: full, encoding, &body, &used)
             if encoding == .json, let owner, try loops.closes(schema, in: owner, &schemas) { type = "\(space).Indirect<\(type)>" }
             let nullable = try schemas.nullable(schema)
@@ -75,54 +82,73 @@ extension OpenAPI.Generator.Types {
     mutating func upload(
         _ name: String,
         _ shape: Shape,
-        files: [String],
+        files: [(name: String, isList: Bool)],
         in holder: String,
         _ encoding: Encoding
     ) throws(OpenAPI.Error) -> Record {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
         var rest = shape
-        for key in files { rest.properties[key] = nil }
-        rest.required.removeAll(where: files.contains)
+        for file in files { rest.properties[file.name] = nil }
+        let filedNames = Set(files.map(\.name))
+        rest.required.removeAll(where: filedNames.contains)
         let values = try record("Values", rest, in: full, encoding)
         var labels = Set(values.parameters.map(\.label)).union(["values", "files"])
-        let parts = files.map { key in
-            var name = Name(key).property
+        let parts = files.map { file in
+            var name = Name(file.name).property
             while labels.contains(Name.escaped(name)) { name += "Value" }
             labels.insert(Name.escaped(name))
-            return (key: key, label: Name.escaped(name), optional: !shape.required.contains(key))
+            return (key: file.name, label: Name.escaped(name), optional: !file.isList && !shape.required.contains(file.name), isList: file.isList)
         }
         let file = "HTTP.Body.Multipart.File"
         let declarations = parts.map { part in
-            (label: part.label, declaration: "\(part.label): \(file)\(part.optional ? "? = nil" : "")")
+            (
+                label: part.label,
+                declaration: part.isList ? "\(part.label): [\(file)] = []" : "\(part.label): \(file)\(part.optional ? "? = nil" : "")"
+            )
         }
-        let isDefaulted = { (parameter: (label: String, declaration: String)) in parameter.declaration.hasSuffix(" = nil") }
+        let isDefaulted = { (parameter: (label: String, declaration: String)) in
+            parameter.declaration.hasSuffix(" = nil") || parameter.declaration.hasSuffix(" = []") || parameter.declaration.hasSuffix(" = [:]")
+        }
         let all = declarations + values.parameters
         let parameters = all.filter { !isDefaulted($0) } + all.filter(isDefaulted)
         var text = "    public struct \(name): Hashable, Sendable, HTTP.Body.Multipart.Upload {\n"
-        for parameter in parameters { text += "        public var \(parameter.declaration.replacing(" = nil", with: ""))\n" }
+        for parameter in parameters {
+            let property = parameter.declaration.replacing(" = nil", with: "").replacing(" = []", with: "").replacing(" = [:]", with: "")
+            text += "        public var \(property)\n"
+        }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
         for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
         text += "        }\n\n"
-        text += "        public init?(values: Values, files: [String: \(file)]) {\n"
-        for part in parts where !part.optional {
-            text += "            guard let \(part.label) = files[\(Name.literal(part.key))] else { return nil }\n"
+        text += "        public init?(values: Values, files: [String: [\(file)]]) {\n"
+        for part in parts where !part.optional && !part.isList {
+            text += "            guard let \(part.label) = files[\(Name.literal(part.key))]?.first else { return nil }\n"
         }
-        let filed = [String: (key: String, optional: Bool)](
-            parts.map { ($0.label, ($0.key, $0.optional)) },
+        let filed = [String: (key: String, optional: Bool, isList: Bool)](
+            parts.map { ($0.label, ($0.key, $0.optional, $0.isList)) },
             uniquingKeysWith: { first, _ in first }
         )
         let arguments = parameters.map { parameter in
             guard let part = filed[parameter.label] else {
                 return "\(parameter.label): values.\(parameter.label)"
             }
-            return "\(parameter.label): \(part.optional ? "files[\(Name.literal(part.key))]" : parameter.label)"
+            if part.isList { return "\(parameter.label): files[\(Name.literal(part.key))] ?? []" }
+            return "\(parameter.label): \(part.optional ? "files[\(Name.literal(part.key))]?.first" : parameter.label)"
         }
         text += "            self.init(\(arguments.joined(separator: ", ")))\n        }\n\n"
         let held = values.parameters.map { "\($0.label): \($0.label)" }.joined(separator: ", ")
         text += "        public var values: Values { .init(\(held)) }\n\n"
-        text += "        public var files: [String: \(file)] {\n            var parts: [String: \(file)] = [:]\n"
-        for part in parts { text += "            parts[\(Name.literal(part.key))] = \(part.label)\n" }
+        text += "        public var files: [String: [\(file)]] {\n            var parts: [String: [\(file)]] = [:]\n"
+        for part in parts {
+            let key = Name.literal(part.key)
+            if part.isList {
+                text += "            if !\(part.label).isEmpty { parts[\(key)] = \(part.label) }\n"
+            } else if part.optional {
+                text += "            parts[\(key)] = \(part.label).map { [$0] }\n"
+            } else {
+                text += "            parts[\(key)] = [\(part.label)]\n"
+            }
+        }
         text += "            return parts\n        }\n\n"
         text += values.text + "    }\n"
         return Record(text: text, parameters: parameters)

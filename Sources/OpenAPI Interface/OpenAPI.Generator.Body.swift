@@ -6,7 +6,7 @@ extension OpenAPI.Generator {
 
         case record(Shape, Encoding)
 
-        case upload(Shape, files: [String], Encoding)
+        case upload(Shape, files: [(name: String, isList: Bool)], Encoding)
 
         case value(JSON_Schema)
 
@@ -59,11 +59,14 @@ extension OpenAPI.Generator.Body {
     ) throws(OpenAPI.Error) -> Self? {
         let shape = try schemas.shape(media.schema ?? .object(JSON_Schema.Object()))
         guard !shape.properties.isEmpty else { return nil }
-        var files: [String] = []
+        var files: [(name: String, isList: Bool)] = []
         for (name, property) in shape.properties {
             let part = try schemas.shape(property)
-            if part.format == "binary" { files.append(name) }
-            if let items = part.items, try schemas.shape(items).format == "binary" { return nil }
+            if let items = part.items, try schemas.shape(items).format == "binary" {
+                files.append((name, true))
+            } else if part.format == "binary" {
+                files.append((name, false))
+            }
         }
         let styles = (media.encoding ?? [:]).map { _, encoding in encoding.style }
         return .upload(shape, files: files, OpenAPI.Generator.Encoding(styles))

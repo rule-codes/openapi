@@ -28,7 +28,9 @@
                     the spelling of its paths (the separator that splits a path word, as in chat.postMessage, and the ending \
                     that is dropped, as in .json), other names for operations (by method and path), steps (by the path up to \
                     their parameter) and types (by the vendor's name of the schema), and values: by schema and property, the \
-                    values that tell a member of a union where the description does not say them.
+                    values that tell a member of a union where the description does not say them, further descriptions whose \
+                    paths and components are joined to the first (also), and corrections merged into the description, where \
+                    null takes a member out.
                     """
             )
         }
