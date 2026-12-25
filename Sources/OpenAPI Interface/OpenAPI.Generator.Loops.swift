@@ -2,12 +2,15 @@ extension OpenAPI.Generator {
 
     struct Loops {
 
-        private struct Edge: Hashable {
-            let owner: String
-            let target: String
-        }
-
         private var closing: Set<Edge>?
+    }
+}
+
+extension OpenAPI.Generator.Loops {
+
+    private struct Edge: Hashable {
+        let owner: String
+        let target: String
     }
 }
 
