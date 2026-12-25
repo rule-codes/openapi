@@ -12,26 +12,33 @@ extension OpenAPI.Generator {
 
 extension OpenAPI.Generator.Support {
 
-    static let imports = """
-        public import Coder
-        import Coder_Macros
-        public import Form
-        public import Form_Macros
-        public import HTTP
-        public import HTTP_Router
-        import HTTP_Router_Form
-        public import HTTP_Router_Interface
-        public import HTTP_Router_JSON
-        public import IETF_RFC_9110
-        public import Interface
-        public import JSON
-        public import JSON_Macros
+    static func imports(for text: String) -> String {
+        let bytes = text.contains("[Byte]") ? "public import Byte\n" : ""
+        let multipart =
+            text.contains("HTTP.Body.multipart(") || text.contains("HTTP.Body.Multipart.")
+            ? "public import HTTP_Router_Multipart\n" : ""
+        let replies = text.contains("HTTP.Reply.") ? "public import HTTP_Router_Reply\n" : ""
+        return """
+            \(bytes)public import Coder
+            import Coder_Macros
+            public import Form
+            public import Form_Macros
+            public import HTTP
+            public import HTTP_Router
+            import HTTP_Router_Form
+            public import HTTP_Router_Interface
+            public import HTTP_Router_JSON
+            \(multipart)\(replies)public import IETF_RFC_9110
+            public import Interface
+            public import JSON
+            public import JSON_Macros
 
-        """
+            """
+    }
 
     var text: String {
         """
-        \(Self.imports)
+        \(Self.imports(for: ""))
         extension \(profile.namespace) {
             public static func has(_ json: JSON, _ keys: [String]) -> Bool {
                 let present = Set((json.object ?? []).map(\\.key))

@@ -58,6 +58,62 @@ extension OpenAPI.Generator.Types {
         return fields
     }
 
+    mutating func upload(
+        _ name: String,
+        _ shape: Shape,
+        files: [String],
+        in holder: String,
+        _ encoding: Encoding
+    ) throws(OpenAPI.Error) -> Record {
+        let full = "\(holder).\(name)"
+        declare(name, in: holder)
+        var rest = shape
+        for key in files { rest.properties[key] = nil }
+        rest.required.removeAll(where: files.contains)
+        let values = try record("Values", rest, in: full, encoding)
+        var labels = Set(values.parameters.map(\.label)).union(["values", "files"])
+        let parts = files.map { key in
+            var name = Name(key).property
+            while labels.contains(Name.escaped(name)) { name += "Value" }
+            labels.insert(Name.escaped(name))
+            return (key: key, label: Name.escaped(name), optional: !shape.required.contains(key))
+        }
+        let file = "HTTP.Body.Multipart.File"
+        let declarations = parts.map { part in
+            (label: part.label, declaration: "\(part.label): \(file)\(part.optional ? "? = nil" : "")")
+        }
+        let isDefaulted = { (parameter: (label: String, declaration: String)) in parameter.declaration.hasSuffix(" = nil") }
+        let all = declarations + values.parameters
+        let parameters = all.filter { !isDefaulted($0) } + all.filter(isDefaulted)
+        var text = "    public struct \(name): Hashable, Sendable, HTTP.Body.Multipart.Upload {\n"
+        for parameter in parameters { text += "        public var \(parameter.declaration.replacing(" = nil", with: ""))\n" }
+        text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
+        for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
+        text += "        }\n\n"
+        text += "        public init?(values: Values, files: [String: \(file)]) {\n"
+        for part in parts where !part.optional {
+            text += "            guard let \(part.label) = files[\(Name.literal(part.key))] else { return nil }\n"
+        }
+        let filed = [String: (key: String, optional: Bool)](
+            parts.map { ($0.label, ($0.key, $0.optional)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let arguments = parameters.map { parameter in
+            guard let part = filed[parameter.label] else {
+                return "\(parameter.label): values.\(parameter.label)"
+            }
+            return "\(parameter.label): \(part.optional ? "files[\(Name.literal(part.key))]" : parameter.label)"
+        }
+        text += "            self.init(\(arguments.joined(separator: ", ")))\n        }\n\n"
+        let held = values.parameters.map { "\($0.label): \($0.label)" }.joined(separator: ", ")
+        text += "        public var values: Values { .init(\(held)) }\n\n"
+        text += "        public var files: [String: \(file)] {\n            var parts: [String: \(file)] = [:]\n"
+        for part in parts { text += "            parts[\(Name.literal(part.key))] = \(part.label)\n" }
+        text += "            return parts\n        }\n\n"
+        text += values.text + "    }\n"
+        return Record(text: text, parameters: parameters)
+    }
+
     static func enumeration(_ name: String, _ cases: OpenAPI.Map<String>, _ encoding: Encoding) -> String {
         guard !encoding.isForm else {
             let lines = cases.map { name, value in

@@ -70,7 +70,7 @@ extension `OpenAPI.Generator.Coverage Tests` {
         let output = try Shop.output(
             paths: """
                 {"/files": {"post": {"requestBody": {"content": {"image/png": {}}},
-                                     "responses": {"200": {"description": "", "content": {"text/html": {}}}}}}}
+                                     "responses": {"200": {"description": "", "content": {"application/xml": {}}}}}}}
                 """
         )
         let coverage = OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element))
@@ -78,7 +78,7 @@ extension `OpenAPI.Generator.Coverage Tests` {
         #expect(
             coverage.description == """
                 body without a model: POST /files (image/png)
-                reply without a model: POST /files (text/html)
+                reply without a model: POST /files (application/xml)
                 """
         )
     }

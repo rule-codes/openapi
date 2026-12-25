@@ -18,6 +18,8 @@ extension OpenAPI.Generator {
 
         var additional: JSON_Schema?
 
+        var format: String?
+
         var nullable = false
 
         var expands = false
@@ -37,6 +39,7 @@ extension OpenAPI.Generator.Shape {
             case .required(let names): required = names
             case .enum(let values): self.values = values
             case .const(let value): values = [value]
+            case .format(let text): format = text
             case .anyOf(let schemas): any = schemas
             case .oneOf(let schemas): one = schemas
             case .items(let schema): items = schema

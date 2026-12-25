@@ -194,6 +194,17 @@ extension OpenAPI.Generator.Contracts {
             inputs.append(.init(label: "request", type: type, fields: record.parameters))
             parts.append("HTTP.Body.\(encoding.isForm ? "form" : "json")(\(type).self)")
 
+        case .upload(let shape, let files, let encoding):
+            let record = try types.upload(symbol, shape, files: files, in: "\(full).Request", encoding)
+            written.requests.append(record.text)
+            let type = "\(full).Request.\(symbol)"
+            inputs.append(.init(label: "request", type: type, fields: record.parameters))
+            parts.append("HTTP.Body.multipart(\(type).self)")
+
+        case .raw(let raw):
+            inputs.append(.init(label: "request", type: raw.type, fields: nil))
+            parts.append(raw.body)
+
         case .value(let schema):
             var used: Set<String> = []
             let type = try types.type(schema, named: "\(symbol) body", in: "\(full).Request", .json, &written.requests, &used)
@@ -220,6 +231,9 @@ extension OpenAPI.Generator.Contracts {
         switch route.reply {
         case .none:
             return ""
+
+        case .raw(let raw):
+            return " -> \(raw.type)"
 
         case .other(let media):
             gaps.append(.init(operation: route.key, kind: .reply(media)))
@@ -249,12 +263,23 @@ extension OpenAPI.Generator.Contracts {
             )
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
+        var reply = ""
+        if case .raw(let raw) = call.route.reply {
+            let failure = "\(profile.namespace).Failure"
+            reply = """
+
+                    public static var reply: HTTP.Reply.Answer<\(raw.reply), \(failure).Refusal> {
+                        .init(\(raw.reply)(), or: \(failure).refusal)
+                    }
+
+                """
+        }
         return """
             extension \(operation): \(call.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation") {
                 @HTTP.Route<Input>.Builder
                 public static var route: HTTP.Route<Input> {
             \((lines + parts).map { "        \($0)\n" }.joined())    }
-            }
+            \(reply)}
 
             """
     }

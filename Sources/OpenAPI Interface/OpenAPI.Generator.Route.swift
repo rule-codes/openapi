@@ -155,7 +155,13 @@ extension OpenAPI.Generator.Route {
             for (type, media) in content where type.contains("json") {
                 return .value(media.schema ?? .object(JSON_Schema.Object()))
             }
-            if let type = content.names.first { return .other(type) }
+            for (type, media) in content {
+                let format = try media.schema.flatMap { schema throws(OpenAPI.Error) in
+                    var schemas = OpenAPI.Generator.Schemas(document)
+                    return try schemas.shape(schema).format
+                }
+                return OpenAPI.Generator.Raw(reply: type, format: format).map(Reply.raw) ?? .other(type)
+            }
         }
         return .none
     }

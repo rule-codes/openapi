@@ -6,6 +6,8 @@ extension OpenAPI.Generator.Route {
 
         case value(JSON_Schema)
 
+        case raw(OpenAPI.Generator.Raw)
+
         case other(String)
     }
 }

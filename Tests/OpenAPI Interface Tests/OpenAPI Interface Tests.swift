@@ -125,11 +125,67 @@ extension `OpenAPI Interface Tests` {
         let output = try Self.output(
             paths: """
                 {"/files": {"post": {"requestBody": {"content": {"image/png": {}}},
-                                     "responses": {"200": {"description": "", "content": {"text/html": {}}}}}}}
+                                     "responses": {"200": {"description": "", "content": {"application/xml": {}}}}}}}
                 """
         )
         #expect(output.gaps.map(\.operation) == ["POST /files", "POST /files"])
-        #expect(output.gaps.map(\.kind) == [.body("image/png"), .reply("text/html")])
+        #expect(output.gaps.map(\.kind) == [.body("image/png"), .reply("application/xml")])
+    }
+
+    @Test(arguments: [
+        (media: "text/html", type: "String", coder: "HTTP.Reply.Text"),
+        (media: "application/pdf", type: "[Byte]", coder: "HTTP.Reply.Octets"),
+        (media: "application/octocat-stream", type: "[Byte]", coder: "HTTP.Reply.Octets"),
+    ])
+    func `a reply that is text or a file is read as it is`(media: String, type: String, coder: String) throws {
+        let operation = #"{"responses": {"200": {"description": "", "content": {"\#(media)": {}}}}}"#
+        let output = try Self.output(paths: #"{"/orders": {"get": \#(operation)}}"#)
+        let text = try #require(output.files["API.Orders"])
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("func get() async throws(Shop.Failure) -> \(type)\n"))
+        #expect(text.contains("public static var reply: HTTP.Reply.Answer<\(coder), Shop.Failure.Refusal> {"))
+        #expect(text.contains("public import HTTP_Router_Reply\n"))
+    }
+
+    @Test(arguments: [
+        (media: "text/plain", type: "String", coder: "HTTP.Body.Coded(HTTP.Body.Text())"),
+        (media: "application/octet-stream", type: "[Byte]", coder: "HTTP.Body.Coded(HTTP.Body.Octets())"),
+    ])
+    func `a body that is text or a file is sent as it is`(media: String, type: String, coder: String) throws {
+        let operation = #"{"requestBody": {"content": {"\#(media)": {"schema": {"type": "string"}}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/orders": {"post": \#(operation)}}"#)
+        let text = try #require(output.files["API.Orders"])
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("func create(_ request: \(type)) async throws(Shop.Failure)\n"))
+        #expect(text.contains("        \(coder)\n"))
+    }
+
+    @Test
+    func `a multipart body is one value of its fields and files`() throws {
+        let schema = """
+            {"type": "object", "required": ["file", "purpose"], "properties": {
+             "file": {"type": "string", "format": "binary"}, "purpose": {"type": "string"},
+             "expand": {"type": "array", "items": {"type": "string"}}}}
+            """
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
+        let text = try #require(output.files["API.Files"])
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("public struct Create: Hashable, Sendable, HTTP.Body.Multipart.Upload {"))
+        #expect(text.contains("public init(file: HTTP.Body.Multipart.File, purpose: String, expand: [String]? = nil) {"))
+        #expect(text.contains("guard let file = files[\"file\"] else { return nil }"))
+        #expect(text.contains("self.init(file: file, purpose: values.purpose, expand: values.expand)"))
+        #expect(text.contains("public struct Values: Hashable, Sendable, Form.Coded {"))
+        #expect(text.contains("HTTP.Body.multipart(Shop.API.Files.Request.Create.self)"))
+        #expect(text.contains("public import HTTP_Router_Multipart\n"))
+    }
+
+    @Test
+    func `a multipart body with a list of files is named as a gap`() throws {
+        let schema = #"{"type": "object", "properties": {"files": {"type": "array", "items": {"type": "string", "format": "binary"}}}}"#
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
+        #expect(output.gaps.map(\.kind) == [.body("multipart/form-data")])
     }
 
     @Test

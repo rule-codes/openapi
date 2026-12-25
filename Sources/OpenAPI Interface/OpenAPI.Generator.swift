@@ -34,9 +34,9 @@ extension OpenAPI.Generator {
         chain.write(contracts.calls)
         var files = OpenAPI.Map<String>()
         files["Support"] = Support(profile).text
-        for (name, text) in contracts.files { files[name] = Support.imports + "\n" + text }
-        for (name, text) in chain.files { files[name] = Support.imports + "\n" + text }
-        for (name, text) in try types.named() { files[name] = Support.imports + "\n" + text }
+        for (name, text) in contracts.files { files[name] = Support.imports(for: text) + "\n" + text }
+        for (name, text) in chain.files { files[name] = Support.imports(for: text) + "\n" + text }
+        for (name, text) in try types.named() { files[name] = Support.imports(for: text) + "\n" + text }
         var record = Record(calls: chain.names, types: types.written, nested: types.nestedNames)
         for call in contracts.calls { record.operations[call.route.key] = call.record }
         let unknown = profile.operations.names.filter { record.operations[$0] == nil }
