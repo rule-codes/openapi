@@ -341,7 +341,11 @@ extension OpenAPI.Generator.Types {
             guard isAmbiguous, let items = shape.items else { return "list" }
             return try label(items, isAmbiguous: true) + "List"
 
-        case .null, nil: return "any"
+        case .null, nil:
+            guard isAmbiguous, let target = OpenAPI.Generator.Schemas.reference(schema),
+                let name = OpenAPI.Components.name(of: target, in: \.schemas)
+            else { return "any" }
+            return Name(name).property
         }
     }
 

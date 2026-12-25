@@ -36,6 +36,20 @@ extension `OpenAPI.Generator.Union Tests` {
     }
 
     @Test
+    func `a list whose items are a union is named by the union's own name`() throws {
+        let content = ##"""
+            {"application/json": {"schema": {"type": "object", "properties": {"input": {"anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/Item"}},
+              {"type": "array", "items": {"type": "string"}}]}}}}}
+            """##
+        let item = #"{"Item": {"anyOf": [{"type": "string"}, {"type": "integer"}]}}"#
+        let paths = #"{"/media": {"post": {"requestBody": {"content": \#(content)}, "responses": {}}}}"#
+        let text = Shop.all(try Shop.output(paths: paths, schemas: item)).joined()
+
+        #expect(text.contains("case itemList([Shop.Item])"))
+    }
+
+    @Test
     func `two lists in a union are named by what their items are`() throws {
         let schema = """
             {"type": "object", "properties": {"embeddings": {"anyOf": [
