@@ -42,9 +42,11 @@ extension OpenAPI.Generator {
         for (name, text) in try types.named() { shared[name] = Support.file(text) }
         var record = Record(calls: chain.names, types: types.written, nested: types.nestedNames)
         var bases = OpenAPI.Map<String>()
+        var fixed = OpenAPI.Map<String>()
         for call in contracts.calls {
             record.operations[call.route.key] = call.record
             if !call.route.base.segments.isEmpty { bases[call.route.key] = call.route.base.description }
+            if !call.route.fixed.isEmpty { fixed[call.route.key] = Address.suffix(call.route.fixed) }
         }
         let unknown = profile.operations.names.filter { record.operations[$0] == nil }
         let described = try described()
@@ -70,6 +72,7 @@ extension OpenAPI.Generator {
             record: record,
             gaps: contracts.gaps,
             bases: bases,
+            fixed: fixed,
             described: described.map(\.key),
             headers: headers,
             isOneModule: profile.isOneModule

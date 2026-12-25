@@ -41,6 +41,9 @@ extension OpenAPI.Generator.Coverage {
             if let base = output.bases[operation], let space = operation.firstIndex(of: " ") {
                 routed = "\(operation[..<space]) \(base)\(operation[operation.index(after: space)...])"
             }
+            if let fixed = output.fixed[operation] {
+                routed += routed.contains("?") ? "&" + fixed.dropFirst() : fixed
+            }
             described[Route.pattern(of: routed)] = operation
         }
         missing = described.compactMap { pattern, operation in written[pattern] == nil ? operation : nil }

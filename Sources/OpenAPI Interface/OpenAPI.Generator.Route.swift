@@ -8,6 +8,8 @@ extension OpenAPI.Generator {
 
         let query: [(name: String, value: String)]
 
+        let fixed: [(name: String, value: String)]
+
         let base: OpenAPI.Path
 
         let origin: String?
@@ -96,23 +98,32 @@ extension OpenAPI.Generator.Route {
         let told = profile.operations[Self.key(method, path.description + OpenAPI.Generator.Address.suffix(query))] == nil
         let word = told && name != "callAsFunction" ? OpenAPI.Generator.Address.word(query) : ""
         let origin = (operation.servers ?? item.servers)?.first?.origin
+        let parameters = try Self.parameters(operation, item, schemas.document)
         self.init(
             method: method,
             path: path,
             query: query,
+            fixed: parameters.compactMap(Self.fixed),
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             words: words,
             place: (isAction && !holds ? literals.dropLast() : literals).map(Self.member),
             name: name + word,
             isAction: isAction && !holds,
-            parameters: try Self.parameters(operation, item, schemas.document),
+            parameters: parameters.filter { Self.fixed($0) == nil },
             body: try operation.body.map { body throws(OpenAPI.Error) in
                 try schemas.document.resolve(body, in: \.bodies).content
             } ?? [:],
             reply: reply,
             lists: lists
         )
+    }
+
+    static func fixed(_ parameter: OpenAPI.Parameter) -> (name: String, value: String)? {
+        guard parameter.place == .query, parameter.required == true,
+            let value = parameter.schema?.value["const"]?.string
+        else { return nil }
+        return (parameter.name, value)
     }
 
     private static func member(_ word: String) -> String {

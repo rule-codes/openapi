@@ -710,6 +710,22 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a required query parameter fixed with const is sent by the route, not asked of the caller`() throws {
+        let parameters = #"""
+            [{"name": "uploadType", "in": "query", "required": true, "schema": {"type": "string", "const": "media"}},
+             {"name": "part", "in": "query", "schema": {"type": "string"}}]
+            """#
+        let operation = Self.operation(#""parameters": \#(parameters), "#)
+        let output = try Self.output(paths: #"{"/orders": {"post": \#(operation)}}"#)
+        #expect(output.gaps.isEmpty)
+        #expect(output.record.operations["POST /orders"] == "orders.create(_:)")
+        let text = Self.all(output).joined()
+        #expect(text.contains("HTTP.Query.Pair(\"uploadType\", \"media\")\n"))
+        #expect(!text.contains("var uploadType"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: Self.all(output)).isComplete)
+    }
+
+    @Test
     func `a form body keeps the keys its description allows beside the named ones`() throws {
         let body = #"{"type": "object", "properties": {"name": {"type": "string"}}, "additionalProperties": {"type": "string"}}"#
         let output = try Self.output(
