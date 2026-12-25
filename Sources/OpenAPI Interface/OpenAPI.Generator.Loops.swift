@@ -34,7 +34,7 @@ extension OpenAPI.Generator.Loops {
                     stack.removeLast()
                     continue
                 }
-                stack[stack.count - 1].targets.removeLast()
+                stack[stack.endIndex - 1].targets.removeLast()
                 if stack.contains(where: { $0.name == target }) {
                     closing.insert(Edge(owner: top.name, target: target))
                 } else if !done.contains(target) {

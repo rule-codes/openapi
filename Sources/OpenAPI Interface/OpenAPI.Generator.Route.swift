@@ -89,7 +89,7 @@ extension OpenAPI.Generator.Route {
     }
 
     private static func isAction(_ words: [Word], _ item: OpenAPI.Item, hasParameter: Bool) -> Bool {
-        guard words.count > 1, words[words.count - 1].literal != nil, words[words.count - 2].literal == nil else { return false }
+        guard words.count > 1, words[words.endIndex - 1].literal != nil, words[words.endIndex - 2].literal == nil else { return false }
         return !hasParameter && methods(item) == [.post]
     }
 

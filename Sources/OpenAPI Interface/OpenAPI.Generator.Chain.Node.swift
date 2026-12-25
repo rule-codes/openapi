@@ -35,7 +35,7 @@ extension OpenAPI.Generator.Chain.Node {
                     let place = call.steps[..<words.startIndex] + words.prefix(names.count)
                     let entry = (profile.root.segments.map(\.description) + place.map(\.description)).map { "/" + $0 }.joined()
                     steps.append(Step(names: names, entry: entry, given: profile.steps[entry], node: Self()))
-                    return steps.count - 1
+                    return steps.endIndex - 1
                 }()
             steps[index].node.insert(call, words.dropFirst(names.count), profile)
         }
