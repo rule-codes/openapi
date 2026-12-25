@@ -106,6 +106,20 @@
         }
 
         @Test
+        func `a generated call says which value does not fit, and what was expected`() throws {
+            let tooLarge = "18446744073709551616"
+            var request = try Shop.API.router.request(for: .counters(.update(counterId: 1, .init(), .init(), .init(value: 1))))
+            request.target = try HTTP.Target("/v1/counters/\(tooLarge)")
+            #expect(throws: HTTP.Router.Error.refused(.init(.path(3), expected: "UInt64"))) {
+                try Shop.API.router.call(for: request)
+            }
+            request.target = try HTTP.Target("/v1/counters/1?since=\(tooLarge)")
+            #expect(throws: HTTP.Router.Error.refused(.init(.query("since"), expected: "UInt64", reason: "invalid value"))) {
+                try Shop.API.router.call(for: request)
+            }
+        }
+
+        @Test
         func `an upload holds one file and a text field`() throws {
             let file = HTTP.Body.Multipart.File(name: "a.txt", type: nil, content: "hi".utf8.map(Byte.init(bitPattern:)))
             let sent = try Shop.API.router.request(for: .files(.create(.init(file: file, purpose: "batch"))))
