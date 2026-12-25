@@ -39,7 +39,7 @@ extension OpenAPI.Generator.Support {
         let namesJSON = declares("JSON", text)
         let namesXML = ["XML.Coder", "HTTP.Body.XML(", "HTTP.Reply.XML<", "XML.Member("].contains(where: has) || declares("XML", text)
         let offersXML = has("XML.Coded") || declares("XML", text.replacing("XML.", with: ""))
-        let namesForm = has("Form.") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has(".Joined<\($0)>") } || has(".Joined<Coder::Coder.Text<")
+        let namesForm = names(text, "Form") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has(".Joined<\($0)>") } || has(".Joined<Coder::Coder.Text<")
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),
@@ -79,6 +79,14 @@ extension OpenAPI.Generator.Support {
         let all = imports.filter(\.isUsed).map { (module: $0.module, isPublic: $0.isPublic) } + stated.sorted { $0.key < $1.key }.map { (module: $0.key, isPublic: $0.value) }
         return all.reduce(into: "") { lines, line in
             lines += "\(line.isPublic ? "public " : "")import \(line.module)\n"
+        }
+    }
+
+    private static func names(_ text: String, _ module: String) -> Bool {
+        text.ranges(of: "\(module).").contains { range in
+            guard range.lowerBound > text.startIndex else { return true }
+            let before = text[text.index(before: range.lowerBound)]
+            return !(before.isLetter || before.isNumber || before == "_")
         }
     }
 

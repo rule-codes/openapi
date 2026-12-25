@@ -24,6 +24,19 @@ extension OpenAPI.Generator.Encoding {
 
     var isWritten: Bool { self == .xml || self == .query }
 
+    var suffix: String {
+        switch self {
+        case .json: "JSON"
+        case .xml: "XML"
+        case .form(.repeated): "Form"
+        case .form(.indexed): "IndexedForm"
+        case .reply: "ReplyForm"
+        case .query: "DottedForm"
+        }
+    }
+
+    var box: String { self == .json ? "Indirect" : self == .xml ? "Nested" : "Looped" }
+
     var keepsOther: Bool { !isForm || self == .reply }
 
     var conformances: String { "Hashable, Sendable, " + (self == .xml ? "XML.Coded" : isForm ? "Form.Coded" : "JSON.Coded") }

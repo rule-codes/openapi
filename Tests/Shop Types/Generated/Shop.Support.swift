@@ -184,6 +184,42 @@
     }
 
     extension Shop {
+        public struct Looped<Value: Hashable & Sendable & Form.Coded>: Hashable, Sendable, Form.Coded {
+            private var storage: [Value]
+
+            public init(_ value: Value) { storage = [value] }
+        }
+    }
+
+    extension Shop.Looped {
+        public var value: Value {
+            get { storage[0] }
+            set { storage[0] = newValue }
+        }
+    }
+
+    extension Shop.Looped {
+        public struct Fields: Form.Coding, Hashable, Sendable {
+            public init() {}
+        }
+
+        public static var fields: Fields { Fields() }
+    }
+
+    extension Shop.Looped.Fields {
+        public typealias Input = Form.Node
+        public typealias Output = Shop.Looped<Value>
+        public typealias Buffer = Form.Node
+        public typealias Failure = Form.Error
+
+        public func parse(_ input: inout Form.Node) throws(Form.Error) -> Shop.Looped<Value> { .init(try Value.fields.parse(&input)) }
+
+        public func serialize(_ output: borrowing Shop.Looped<Value>, into buffer: inout Form.Node) throws(Form.Error) {
+            try Value.fields.serialize(output.value, into: &buffer)
+        }
+    }
+
+    extension Shop {
         public struct Nested<Value: Hashable & Sendable & XML.Coded>: Hashable, Sendable, XML.Coded {
             private var storage: [Value]
 

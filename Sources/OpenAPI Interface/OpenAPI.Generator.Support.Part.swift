@@ -8,6 +8,8 @@ extension OpenAPI.Generator.Support {
 
         case nested
 
+        case looped
+
         case change
 
         case joined
@@ -31,6 +33,7 @@ extension OpenAPI.Generator.Support.Part {
         case .expandable: ["Expandable<"]
         case .indirect: ["Indirect<"]
         case .nested: ["Nested<"]
+        case .looped: ["Looped<"]
         case .change: ["Change<"]
         case .joined: ["Joined<"]
         case .alternatives: ["Alternatives<"]
@@ -46,6 +49,7 @@ extension OpenAPI.Generator.Support.Part {
         case .expandable: Self.expandable(space)
         case .indirect: Self.indirect(space)
         case .nested: Self.nested(space)
+        case .looped: Self.looped(space)
         case .change: Self.change(space)
         case .joined: Self.joined(space)
         case .alternatives: Self.alternatives(space)
@@ -147,6 +151,47 @@ extension OpenAPI.Generator.Support.Part {
                     read: { (xml: XML) throws(XML.Error) in Self(try Value.markup.read(xml)) },
                     write: { (value: Self, xml: inout XML) throws(XML.Error) in try Value.markup.write(value.value, &xml) }
                 )
+            }
+        }
+
+        """
+    }
+
+    private static func looped(_ space: String) -> String {
+        """
+        extension \(space) {
+            public struct Looped<Value: Hashable & Sendable & Form.Coded>: Hashable, Sendable, Form.Coded {
+                private var storage: [Value]
+
+                public init(_ value: Value) { storage = [value] }
+            }
+        }
+
+        extension \(space).Looped {
+            public var value: Value {
+                get { storage[0] }
+                set { storage[0] = newValue }
+            }
+        }
+
+        extension \(space).Looped {
+            public struct Fields: Form.Coding, Hashable, Sendable {
+                public init() {}
+            }
+
+            public static var fields: Fields { Fields() }
+        }
+
+        extension \(space).Looped.Fields {
+            public typealias Input = Form.Node
+            public typealias Output = \(space).Looped<Value>
+            public typealias Buffer = Form.Node
+            public typealias Failure = Form.Error
+
+            public func parse(_ input: inout Form.Node) throws(Form.Error) -> \(space).Looped<Value> { .init(try Value.fields.parse(&input)) }
+
+            public func serialize(_ output: borrowing \(space).Looped<Value>, into buffer: inout Form.Node) throws(Form.Error) {
+                try Value.fields.serialize(output.value, into: &buffer)
             }
         }
 

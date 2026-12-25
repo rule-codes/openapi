@@ -79,8 +79,8 @@ extension OpenAPI.Generator.Types {
                 continue
             }
             var type = try type(schema, named: key, in: full, encoding, &body, &used)
-            if !encoding.isForm, let owner, try loops.closes(schema, in: owner, &schemas) {
-                type = "\(space).\(encoding == .xml ? "Nested" : "Indirect")<\(type)>"
+            if let owner, try loops.closes(schema, in: owner, &schemas) {
+                type = "\(space).\(encoding.box)<\(type)>"
             }
             if joined.contains(key), type.hasPrefix("["), !type.hasPrefix("[String: ") {
                 type = "\(space).Joined<\(type.dropFirst().dropLast())>"

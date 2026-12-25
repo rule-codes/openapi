@@ -20,11 +20,11 @@ extension OpenAPI.Generator {
 
         private(set) var written: OpenAPI.Map<String> = [:]
 
+        private var reached: Set<String> = []
+
         private var waiting: [(schema: String, type: String, encoding: Encoding)] = []
 
         private var encodings: [String: Encoding] = [:]
-
-        private var open: [String] = []
 
         private var nested: [String] = []
 
@@ -116,7 +116,7 @@ extension OpenAPI.Generator.Types {
             }
             files["Types.\(name)"] = "extension \(space) {\n\(text)}\n" + drain()
         }
-        for schema in profile.types.names where written[schema] == nil {
+        for schema in profile.types.names where !reached.contains(schema) {
             refusals.append(.init(kind: .type, entry: schema, reason: .unknown))
         }
         for schema in profile.values.names where !told.contains(schema) {
@@ -155,26 +155,32 @@ extension OpenAPI.Generator.Types {
         else {
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
-        switch encoding {
-        case .json, .xml:
-            guard let type = names[name] else { throw .unresolved(target) }
-            return "\(space).\(waited(name, type, encoding))"
-
-        case .form, .reply, .query:
-            guard !open.contains(name) else { return "Form.Text" }
-            open.append(name)
-            defer { open.removeLast() }
+        if encoding.isForm, shape.properties.isEmpty, try isText(try schemas.alternatives(shape).members) {
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
+        guard let type = names[name] else { throw .unresolved(target) }
+        let reference = "\(space).\(waited(name, type, encoding))"
+        guard encoding.isForm, shape.properties.isEmpty, try schemas.alternatives(shape).clears else { return reference }
+        return "\(space).Change<\(reference)>"
+    }
+
+    private mutating func isText(_ members: [JSON_Schema]) throws(OpenAPI.Error) -> Bool {
+        for member in members {
+            let shape = try schemas.shape(member)
+            if shape.kind != .string || shape.stated != nil { return false }
+        }
+        return true
     }
 
     private mutating func waited(_ schema: String, _ type: String, _ encoding: Encoding) -> String {
-        let isSecond = encodings[schema].map { $0 != encoding } ?? false
-        let key = isSecond ? "\(schema) (\(encoding))" : schema
-        if !isSecond { encodings[schema] = encoding }
+        reached.insert(schema)
+        let isSecond = !encoding.isForm && encodings[schema].map { $0 != encoding } ?? false
+        let suffix = encoding.isForm ? encoding.suffix : isSecond ? (encoding == .xml ? "XML" : "JSON") : ""
+        let key = encoding.isForm ? "\(schema) (\(suffix))" : isSecond ? "\(schema) (\(encoding))" : schema
+        if !encoding.isForm, !isSecond { encodings[schema] = encoding }
         if let type = written[key] { return type }
-        var type = isSecond ? type + (encoding == .xml ? "XML" : "JSON") : type
-        while isSecond && names.values.contains(type) { type += "Value" }
+        var type = type + suffix
+        while !suffix.isEmpty, names.values.contains(type) || written.map(\.element).contains(type) { type += "Value" }
         written[key] = type
         waiting.append((schema, type, encoding))
         return type
@@ -240,14 +246,7 @@ extension OpenAPI.Generator.Types {
         if shape.expands, members.count == 2, try schemas.kind(members[0]) == .string {
             return "\(space).Expandable<\(try type(members[1], named: property, in: holder, encoding, &body, &used))>"
         }
-        if encoding.isForm {
-            var texts = true
-            for member in members {
-                let shape = try schemas.shape(member)
-                if shape.kind != .string || shape.stated != nil { texts = false }
-            }
-            if texts { return "String" }
-        }
+        if encoding.isForm, try isText(members) { return "String" }
         let name = Self.fresh(Name(property).type, in: holder, &used)
         body.append(try union(name, members, in: holder, encoding, told: shape.discriminator))
         return "\(holder).\(name)"

@@ -75,14 +75,16 @@
     }
 
     extension ShopContracts.API.Orders.Request {
-        @Form(keys: .snake, arrays: .repeated)
+        @Form(keys: .snake)
         public struct ListQuery: Hashable, Sendable, Form.Coded {
             public var state: ShopContracts.API.Orders.Request.ListQuery.State?
             public var tags: Shop.Joined<String>?
+            public var filter: Shop.FilterIndexedForm?
 
-            public init(state: ShopContracts.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil) {
+            public init(state: ShopContracts.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil, filter: Shop.FilterIndexedForm? = nil) {
                 self.state = state
                 self.tags = tags
+                self.filter = filter
             }
         }
     }
@@ -146,10 +148,12 @@
         @Form(keys: .snake, arrays: .repeated)
         public struct Update: Hashable, Sendable, Form.Coded {
             public var note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>?
+            public var filter: Shop.FilterForm?
             public var created: ShopContracts.API.Orders.Request.Update.Created?
 
-            public init(note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>? = nil, created: ShopContracts.API.Orders.Request.Update.Created? = nil) {
+            public init(note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>? = nil, filter: Shop.FilterForm? = nil, created: ShopContracts.API.Orders.Request.Update.Created? = nil) {
                 self.note = note
+                self.filter = filter
                 self.created = created
             }
         }

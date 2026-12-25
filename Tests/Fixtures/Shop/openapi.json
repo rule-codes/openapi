@@ -21,7 +21,8 @@
       "get": {
         "parameters": [
           {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["open", "in_transit"]}},
-          {"name": "tags", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}}
+          {"name": "tags", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}},
+          {"name": "filter", "in": "query", "style": "deepObject", "schema": {"$ref": "#/components/schemas/filter"}}
         ],
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/order"}}}}}}
       },
@@ -43,6 +44,7 @@
         "parameters": [{"name": "order_id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "requestBody": {"content": {"application/x-www-form-urlencoded": {"schema": {"type": "object", "properties": {
           "note": {"anyOf": [{"type": "string", "enum": ["gift", "plain"]}, {"type": "string", "enum": [""]}]},
+          "filter": {"$ref": "#/components/schemas/filter"},
           "created": {"anyOf": [{"type": "object", "properties": {"after": {"type": "integer"}}}, {"type": "integer"}]}
         }}}}},
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/event"}}}}}
@@ -164,6 +166,7 @@
   },
   "components": {
     "schemas": {
+      "filter": {"type": "object", "properties": {"label": {"type": "string"}, "except": {"$ref": "#/components/schemas/filter"}}},
       "counter": {
         "type": "object",
         "required": ["value"],

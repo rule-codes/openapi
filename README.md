@@ -97,6 +97,10 @@ A stream whose parts have no type is a gap, which `coverage` lists, and so is a 
 
 Where GitHub's secret scanner refuses an example key that a vendor prints in its own description, the profile names the place as a JSON pointer in `"placeholders"`, never the value, and `generate` writes `placeholder` there, in the description file itself, before it is committed. It replaces only texts of examples and defaults, refuses a place the generated code depends on, and lists the places in the record; the note of origin beside the file names that they were replaced.
 
+### Named schemas
+
+A named schema of an object or of a choice has one type for each coding, in `<Namespace> Types`, and every request and reply that refers to it uses that type. JSON keeps the plain name; `Form`, `IndexedForm` (a query with `deepObject`) and `DottedForm` follow the name of a form's type, and `XML` or `JSON` that of a second markup type. A type that contains itself refers to itself through `Indirect`, `Nested` or, in a form, `Looped`. A module of types that holds a form type takes `Form Macros` of `form`.
+
 ### XML
 
 A body or a reply in XML has a type as one in JSON has, coded by `XML.Coded` of the package `xml`. JSON is taken where the description offers both. A schema that is read in both gives two types; the second has `XML` or `JSON` after its name.

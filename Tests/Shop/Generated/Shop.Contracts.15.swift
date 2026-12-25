@@ -15,8 +15,12 @@
     }
 
     extension Shop.Path.Orders {
-        public func list(state: ShopContracts.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil) async throws(Shop.Failure) -> [Shop.Order] {
-            try await self.contract.orders.list(ShopContracts.API.Orders.Request.ListQuery(state: state, tags: tags))
+        public func list(
+            state: ShopContracts.API.Orders.Request.ListQuery.State? = nil,
+            tags: Shop.Joined<String>? = nil,
+            filter: Shop.FilterIndexedForm? = nil
+        ) async throws(Shop.Failure) -> [Shop.Order] {
+            try await self.contract.orders.list(ShopContracts.API.Orders.Request.ListQuery(state: state, tags: tags, filter: filter))
         }
 
         public func create(

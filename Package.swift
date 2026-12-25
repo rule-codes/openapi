@@ -139,6 +139,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form Macros", package: "form", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),

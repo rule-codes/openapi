@@ -67,6 +67,13 @@
         }
 
         @Test
+        func `a form writes a named object that contains itself, as deep as it is given`() throws {
+            let filter = Shop.FilterForm(label: "a", except: .init(.init(label: "b")))
+            let sent = try Shop.API.router.request(for: .orders(.update(orderId: "2", .init(filter: filter))))
+            #expect(Self.text(sent) == "filter%5Blabel%5D=a&filter%5Bexcept%5D%5Blabel%5D=b")
+        }
+
+        @Test
         func `a form removes a value, and an enumeration gives the vendor's word`() throws {
             let sent = try Shop.API.router.request(for: .orders(.update(orderId: "2", .init(note: .removed, created: .integer(4)))))
             #expect(Self.text(sent) == "note=&created=4")
