@@ -4,7 +4,7 @@ extension OpenAPI.Generator.Output {
         modules.compactMap { module in
             let calls = module.files.flatMap { routes(in: $0.element) }
             guard !calls.isEmpty else { return nil }
-            return Module(name: module.name, files: ["Routes": text(calls, of: module.name)])
+            return Module(name: module.name, files: ["Routes Tests": text(calls, of: module.name)])
         }
     }
 

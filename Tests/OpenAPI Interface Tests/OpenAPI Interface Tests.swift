@@ -795,7 +795,7 @@ extension `OpenAPI Interface Tests` {
         let get = Self.operation(reply: #"{"type": "string"}"#)
         let output = try Self.output(paths: #"{"/orders/all": {"get": \#(get)}, "/orders/{order_id}/items": {"get": \#(get)}}"#)
         let counted = OpenAPI.Generator.Output.counted(output.modules())
-        let text = try #require(counted.first?.files["Routes"])
+        let text = try #require(counted.first?.files["Routes Tests"])
 
         #expect(counted.map(\.name) == ["Shop"])
         #expect(text.hasPrefix("#if (os(macOS) || os(Linux)) && !DEBUG\n    import Benchmark\n    import Shop\n    import Testing\n"))
