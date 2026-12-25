@@ -111,7 +111,7 @@ extension OpenAPI.Generator.Types {
             let text: String
             if shape.properties.isEmpty {
                 let members = try schemas.alternatives(shape).members
-                text = try union(name, members, in: space, .json)
+                text = try union(name, members, in: space, .json, told: shape.discriminator)
             } else {
                 text = try record(name, shape, in: space, .json).text
             }
@@ -133,7 +133,7 @@ extension OpenAPI.Generator.Types {
 
 extension OpenAPI.Generator.Types {
 
-    private static func fresh(_ name: String, in holder: String, _ used: inout Set<String>) -> String {
+    static func fresh(_ name: String, in holder: String, _ used: inout Set<String>) -> String {
         var name = name
         let own = holder.split(separator: ".").last.map(String.init)
         while Name.taken.contains(name) || name == own || used.contains(name) { name += "Value" }
@@ -242,7 +242,7 @@ extension OpenAPI.Generator.Types {
             if texts { return "String" }
         }
         let name = Self.fresh(Name(property).type, in: holder, &used)
-        body.append(try union(name, members, in: holder, encoding))
+        body.append(try union(name, members, in: holder, encoding, told: shape.discriminator))
         return "\(holder).\(name)"
     }
 
@@ -276,7 +276,8 @@ extension OpenAPI.Generator.Types {
         _ name: String,
         _ schemas: [JSON_Schema],
         in holder: String,
-        _ encoding: Encoding
+        _ encoding: Encoding,
+        told discriminator: IETF.RFC.`8259`.Value? = nil
     ) throws(OpenAPI.Error) -> String {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
@@ -295,7 +296,7 @@ extension OpenAPI.Generator.Types {
             var name = try label(schema)
             while members.contains(where: { $0.name == name }) { name += "Value" }
             let type = try type(schema, named: name, in: full, encoding, &body, &used)
-            let (test, weight) = try test(schema)
+            let (test, weight) = try test(schema, told: discriminator)
             members.append(Member(name: name, type: type, test: test, weight: weight))
         }
         var text = "    public enum \(name): \(encoding.conformances) {\n"
@@ -328,7 +329,10 @@ extension OpenAPI.Generator.Types {
         }
     }
 
-    private mutating func test(_ schema: JSON_Schema) throws(OpenAPI.Error) -> (text: String, weight: Int) {
+    private mutating func test(
+        _ schema: JSON_Schema,
+        told discriminator: IETF.RFC.`8259`.Value?
+    ) throws(OpenAPI.Error) -> (text: String, weight: Int) {
         let shape = try schemas.shape(schema)
         switch shape.kind {
         case .object:
@@ -337,9 +341,11 @@ extension OpenAPI.Generator.Types {
                 if let property = shape.properties[name], try schemas.nullable(property) { continue }
                 required.append(name)
             }
-            let constants = try schemas.constants(schema).filter { shape.required.contains($0.name) }
+            var constants: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
+            for (name, _) in shape.properties { constants[name] = try schemas.fixed(name, of: shape) }
             var text = "json.isObject"
-            let told = try told(schema, shape)
+            var told = try told(schema, shape)
+            if let (name, values) = Self.mapped(schema, by: discriminator), told[name] == nil { told[name] = values }
             for (name, values) in told {
                 let tests = values.map { "json[\(Name.literal(name))] == .string(\(Name.literal($0)))" }
                 text += tests.count == 1 ? " && \(tests[0])" : " && (\(tests.joined(separator: " || ")))"
@@ -363,6 +369,22 @@ extension OpenAPI.Generator.Types {
         case .array: return ("json.isArray", 0)
         case .null, nil: return ("true", 0)
         }
+    }
+
+    private static func mapped(
+        _ schema: JSON_Schema,
+        by discriminator: IETF.RFC.`8259`.Value?
+    ) -> (String, [String])? {
+        guard let discriminator = discriminator?.object, let property = discriminator["propertyName"]?.string,
+            let mapping = discriminator["mapping"]?.object,
+            let target = OpenAPI.Generator.Schemas.reference(schema),
+            let name = OpenAPI.Components.name(of: target, in: \.schemas)
+        else { return nil }
+        let values = mapping.compactMap { member -> String? in
+            let held = member.value.string
+            return held == name || held?.hasSuffix("/schemas/\(name)") == true ? member.key : nil
+        }
+        return values.isEmpty ? nil : (property, values)
     }
 
     private mutating func told(_ schema: JSON_Schema, _ shape: Shape) throws(OpenAPI.Error) -> OpenAPI.Map<[String]> {

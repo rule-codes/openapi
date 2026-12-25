@@ -31,16 +31,25 @@ extension OpenAPI.Generator.Types {
             } else if Name.snake(field.name) != field.key {
                 text += "        @Named(\(Name.literal(field.key)))\n"
             }
-            text += "        public var \(Name.escaped(field.name)): \(field.type)\(field.optional ? "?" : "")\n"
+            if let constant = field.constant, !shape.required.contains(field.key) {
+                text += "        @Absent(\(field.type).\(constant))\n"
+            }
+            let binding = field.constant == nil ? "var" : "let"
+            text += "        public \(binding) \(Name.escaped(field.name)): \(field.type)\(field.optional ? "?" : "")\n"
         }
-        let parameters = fields.map { field in
+        let parameters = fields.filter { $0.constant == nil }.map { field in
             let label = Name.escaped(field.name)
             let value = defaulted(field) ? " = [:]" : field.optional ? "? = nil" : ""
             return (label: label, declaration: "\(Name.argument(label)): \(field.type)\(value)")
         }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
         for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
-        text += "        }\n    }\n"
+        for field in fields {
+            if let constant = field.constant { text += "            self.\(Name.escaped(field.name)) = .\(constant)\n" }
+        }
+        text += "        }\n"
+        if fields.contains(where: { $0.constant != nil }) { text += Self.reading(fields) }
+        text += "    }\n"
         hoist(body, into: full)
         return Record(text: text, parameters: parameters)
     }
@@ -64,6 +73,10 @@ extension OpenAPI.Generator.Types {
                 fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix))
                 continue
             }
+            if let constant = try constant(key, of: shape, in: full, encoding, &body, &used) {
+                fields.append(Field(key: key, name: name, type: constant.type, optional: false, constant: constant.name))
+                continue
+            }
             var type = try type(schema, named: key, in: full, encoding, &body, &used)
             if encoding == .json, let owner, try loops.closes(schema, in: owner, &schemas) { type = "\(space).Indirect<\(type)>" }
             if joined.contains(key), type.hasPrefix("["), !type.hasPrefix("[String: ") {
@@ -83,6 +96,43 @@ extension OpenAPI.Generator.Types {
             fields.append(Field(key: name, name: name, type: "[String: \(element)]", optional: false, isRest: true))
         }
         return fields
+    }
+
+    private static func reading(_ fields: [OpenAPI.Generator.Types.Field]) -> String {
+        let declarations = fields.map { "\(Name.argument(Name.escaped($0.name))): \($0.type)\($0.optional ? "?" : "")" }
+        var text = "\n        private init(\(declarations.joined(separator: ", "))) {\n"
+        for field in fields { text += "            self.\(Name.escaped(field.name)) = \(Name.escaped(field.name))\n" }
+        return text + "        }\n"
+    }
+
+    private mutating func constant(
+        _ key: String,
+        of shape: Shape,
+        in full: String,
+        _ encoding: Encoding,
+        _ body: inout [String],
+        _ used: inout Set<String>
+    ) throws(OpenAPI.Error) -> (type: String, name: String)? {
+        guard let value = try schemas.fixed(key, of: shape), !encoding.isForm || value.string != nil else { return nil }
+        let text = value.string ?? "\(value.bool == true)"
+        let name = Self.fresh(Name(key).type, in: full, &used)
+        declare(name, in: full)
+        let type = "\(full).\(name)"
+        let label = Name.escaped(Name(text).property)
+        if value.string != nil {
+            let raw = Name(text).property == text ? "" : " = \(Name.literal(text))"
+            body.append("    public enum \(name): String, \(encoding.conformances) {\n        case \(label)\(raw)\n    }\n")
+        } else {
+            var written = "    public enum \(name): \(encoding.conformances) {\n        case \(label)\n"
+            written += "        public static var coder: \(space).Alternatives<Self> {\n            .init(\n"
+            written += "                read: { (json: JSON) throws(JSON.Error) in\n"
+            written += "                    guard json == .bool(\(text)) else { throw .typeMismatch(expected: \"\(text)\", got: \"another value\") }\n"
+            written += "                    return .\(label)\n                },\n"
+            written += "                write: { (_: Self) throws(JSON.Error) in .bool(\(text)) }\n"
+            written += "            )\n        }\n    }\n"
+            body.append(written)
+        }
+        return (type, label)
     }
 
     mutating func upload(

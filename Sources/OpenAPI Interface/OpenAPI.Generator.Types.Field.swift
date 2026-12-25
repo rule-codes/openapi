@@ -7,5 +7,6 @@ extension OpenAPI.Generator.Types {
         let optional: Bool
         var isRest = false
         var prefix: String?
+        var constant: String?
     }
 }

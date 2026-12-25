@@ -32,7 +32,7 @@ extension OpenAPI.Generator.Support {
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),
-            ("Coder_Macros", false, has("@Named(")),
+            ("Coder_Macros", false, has("@Named(") || has("@Absent(")),
             ("Form", true, has("Form.") || ["String", "Int64", "Double", "Bool"].contains { has(".Joined<\($0)>") }),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),

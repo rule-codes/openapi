@@ -87,6 +87,8 @@ extension OpenAPI.Generator.Schemas {
                 shape.properties[name] = property
                 if !nullable.contains(name), objects.allSatisfy({ $0.required.contains(name) }) {
                     shape.required.append(name)
+                } else {
+                    shape.varying.insert(name)
                 }
             }
         }
@@ -157,6 +159,28 @@ extension OpenAPI.Generator.Schemas {
             if values[0].string != nil || values[0].bool != nil { constants[name] = values[0] }
         }
         return constants
+    }
+
+    mutating func fixed(
+        _ name: String,
+        of shape: OpenAPI.Generator.Shape
+    ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value? {
+        guard !shape.varying.contains(name), let property = shape.properties[name], !(try nullable(property)) else { return nil }
+        let held = try self.shape(property)
+        guard let values = held.values, values.count == 1, held.stated == nil else { return nil }
+        let value = values[0]
+        guard value.string?.isEmpty == false || value.bool != nil else { return nil }
+        if shape.required.contains(name) { return value }
+        guard try standard(property) == value else { return nil }
+        return value
+    }
+
+    private func standard(_ schema: JSON_Schema) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value? {
+        for schema in [schema, try resolved(schema)] {
+            guard case .object(let object) = schema else { continue }
+            for case .default(let value) in object.keywords { return value }
+        }
+        return nil
     }
 
     mutating func tags(_ members: [JSON_Schema]) throws(OpenAPI.Error) -> OpenAPI.Map<JSON_Schema>? {

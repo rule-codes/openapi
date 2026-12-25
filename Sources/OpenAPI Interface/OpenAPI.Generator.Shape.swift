@@ -18,6 +18,10 @@ extension OpenAPI.Generator {
 
         var others: [[JSON_Schema]] = []
 
+        var varying: Set<String> = []
+
+        var discriminator: IETF.RFC.`8259`.Value?
+
         var items: JSON_Schema?
 
         var additional: JSON_Schema?
@@ -61,6 +65,7 @@ extension OpenAPI.Generator.Shape {
             case .additionalProperties(let schema): additional = schema
             case .other("x-expansionResources", _): expands = true
             case .other("x-prefix", let value): prefix = value.string
+            case .other("discriminator", let value): discriminator = value
             default: break
             }
         }
@@ -90,6 +95,7 @@ extension OpenAPI.Generator.Shape {
     mutating func add(_ part: Self) {
         for (name, schema) in part.properties { properties[name] = schema }
         required += part.required
+        varying.formUnion(part.varying)
         for (name, schemas) in part.origins { origins[name, default: []] += schemas }
         var groups = part.groups[...]
         if members.isEmpty, let first = groups.popFirst() { any = first }
