@@ -29,7 +29,7 @@ extension OpenAPI.Generator.Support {
         let isJSON = has("HTTP.Body.json(") || readsReply || writesReply
         let hasHeaders = has("HTTP.Header.Record")
         let hasMedia = has("HTTP.Body.Media")
-        let namesJSON = text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
+        let namesJSON = text.replacing("HTTP.Reply.JSON", with: "").split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),

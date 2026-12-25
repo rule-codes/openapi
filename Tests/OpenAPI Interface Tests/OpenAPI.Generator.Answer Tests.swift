@@ -135,6 +135,13 @@ extension `OpenAPI.Generator.Answer Tests` {
         #expect(text.contains("default: .other(rawValue)"))
     }
 
+    @Test(arguments: [(order, false), (note.replacing("object", with: "array"), true)])
+    func `JSON is imported publicly only where a public declaration needs it`(content: String, isPublic: Bool) throws {
+        let output = try Self.output(Self.status("200", content), Self.status("204"))
+        let lines = try #require(output.contracts["API.Order"]).split(separator: "\n")
+        #expect(lines.contains(isPublic ? "public import JSON" : "import JSON"))
+    }
+
     @Test
     func `a profile leaves a reply header out by its name`() throws {
         let status = Self.status("200", Self.order, headers: [Self.header("Link")])
