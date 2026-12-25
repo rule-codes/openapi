@@ -62,6 +62,16 @@ extension `OpenAPI.Generator.Address Tests` {
     }
 
     @Test
+    func `an operation whose description says that it does not list is named get, though its reply is an array`() throws {
+        let get = #"""
+            {"x-lists": false, "responses": {"200": {"description": "", "content": {"application/json": {"schema":
+             {"type": "array", "items": {"type": "string"}}}}}}}
+            """#
+        let output = try `OpenAPI Interface Tests`.output(paths: #"{"/layers": {"get": \#(get)}}"#)
+        #expect(output.record.operations["GET /layers"] == "layers.get()")
+    }
+
+    @Test
     func `members that each allow one key are cases named by their keys`() throws {
         let value = """
             {"oneOf": [

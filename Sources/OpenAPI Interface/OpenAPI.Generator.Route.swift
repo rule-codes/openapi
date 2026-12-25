@@ -92,8 +92,7 @@ extension OpenAPI.Generator.Route {
         let statuses = try Self.statuses(operation, method, schemas.document)
         let reply = Self.reply(statuses)
         let literals = words.compactMap(\.literal)
-        let isStated = operation.extensions["x-lists"]?.bool == true
-        let lists = isStated ? true : try Self.lists(reply, &schemas)
+        let lists = try Self.lists(operation, reply, &schemas)
         let name: String
         if let given = profile.operations[Self.key(method, path.description + address.suffix)] {
             name = given
@@ -187,7 +186,7 @@ extension OpenAPI.Generator.Route {
     ) throws(OpenAPI.Error) -> Bool {
         if case .parameter? = words.last { return true }
         guard !hasParameter, !hasChange, let get = item.operations[.get] else { return false }
-        return try !lists(reply(try statuses(get, .get, schemas.document)), &schemas)
+        return try !lists(get, reply(try statuses(get, .get, schemas.document)), &schemas)
     }
 
     private static func name(_ method: OpenAPI.Method, lists: Bool) -> String {
@@ -201,9 +200,11 @@ extension OpenAPI.Generator.Route {
     }
 
     private static func lists(
+        _ operation: OpenAPI.Operation,
         _ reply: Reply,
         _ schemas: inout OpenAPI.Generator.Schemas
     ) throws(OpenAPI.Error) -> Bool {
+        if let stated = operation.extensions["x-lists"]?.bool { return stated }
         guard let schema = reply.schema else { return false }
         return try schemas.lists(schema)
     }
