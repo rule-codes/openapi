@@ -268,3 +268,17 @@ extension `OpenAPI Interface Tests` {
         #expect(try imports("API.Orders") == contract + ["public import HTTP_Router_JSON"] + rest)
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a path item is placed where its x-place names it, and keeps its own address`() throws {
+        let get = Self.operation()
+        let output = try Self.output(
+            paths: #"{"/upload/v1/orders": {"x-place": "/v1/orders/upload", "post": \#(get)}}"#,
+            profile: .init(namespace: "Shop", root: try #require(OpenAPI.Path("/v1")))
+        )
+        #expect(output.record.operations["POST /upload/v1/orders"] == "orders.upload.create()")
+        #expect(try #require(output.files["API.Orders.Upload"]).contains(#""upload/v1/orders""#))
+    }
+}

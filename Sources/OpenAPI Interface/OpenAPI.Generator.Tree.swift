@@ -36,8 +36,10 @@ extension OpenAPI.Generator.Tree {
         var places: [(path: OpenAPI.Path, words: [Route.Word], item: OpenAPI.Item)] = []
         for (text, item) in paths.items {
             if let reference = item.reference { throw .unresolved(reference) }
-            guard let path = OpenAPI.Path(text), path.segments.starts(with: profile.root.segments) else { continue }
-            if let words = profile.spelling.words(path.segments.dropFirst(profile.root.segments.count)) {
+            guard let path = OpenAPI.Path(text) else { continue }
+            let segments = try Self.place(of: item, at: path).segments
+            guard segments.starts(with: profile.root.segments) else { continue }
+            if let words = profile.spelling.words(segments.dropFirst(profile.root.segments.count)) {
                 places.append((path, words, item))
             } else {
                 for method in Self.methods where item.operations[method] != nil {
@@ -56,4 +58,12 @@ extension OpenAPI.Generator.Tree {
     }
 
     static let methods: [OpenAPI.Method] = [.get, .post, .put, .patch, .delete]
+
+    private static func place(of item: OpenAPI.Item, at path: OpenAPI.Path) throws(OpenAPI.Error) -> OpenAPI.Path {
+        guard let value = item.extensions["x-place"] else { return path }
+        guard let place = value.string.flatMap({ OpenAPI.Path($0) }) else {
+            throw .unexpected(value, at: JSON_Schema.Location(["paths", path.description, "x-place"]))
+        }
+        return place
+    }
 }
