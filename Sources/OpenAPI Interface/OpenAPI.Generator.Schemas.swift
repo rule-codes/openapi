@@ -4,12 +4,15 @@ extension OpenAPI.Generator {
 
         let document: OpenAPI.Document
 
+        var formats: [OpenAPI.Generator.Format]
+
         private var shapes: [IETF.RFC.`3986`.URI: Shape] = [:]
 
         private var shaping: Set<IETF.RFC.`3986`.URI> = []
 
-        init(_ document: OpenAPI.Document) {
+        init(_ document: OpenAPI.Document, formats: [OpenAPI.Generator.Format] = OpenAPI.Generator.Format.standard) {
             self.document = document
+            self.formats = formats
         }
     }
 }
@@ -63,13 +66,18 @@ extension OpenAPI.Generator.Schemas {
     mutating func shape(_ schema: JSON_Schema) throws(OpenAPI.Error) -> OpenAPI.Generator.Shape {
         if let target = Self.reference(schema) {
             if let shape = shapes[target] { return shape }
-            guard shaping.insert(target).inserted else { return OpenAPI.Generator.Shape(try resolved(schema)) }
+            guard shaping.insert(target).inserted else {
+                var shape = OpenAPI.Generator.Shape(try resolved(schema))
+                shape.formats = formats
+                return shape
+            }
             defer { shaping.remove(target) }
             let shape = try shape(try resolved(schema))
             shapes[target] = shape
             return shape
         }
         var shape = OpenAPI.Generator.Shape(schema)
+        shape.formats = formats
         if let parts = Self.parts(schema) {
             if shape.kinds == nil { shape.kinds = [.object] }
             for part in parts { shape.add(try self.shape(part)) }

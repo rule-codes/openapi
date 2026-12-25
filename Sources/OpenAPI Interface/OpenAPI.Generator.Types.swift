@@ -58,7 +58,7 @@ extension OpenAPI.Generator.Types {
         }
         self.init(
             profile: profile,
-            schemas: OpenAPI.Generator.Schemas(document),
+            schemas: OpenAPI.Generator.Schemas(document, formats: profile.known),
             names: names,
             refusals: refusals,
             loops: OpenAPI.Generator.Loops()
@@ -335,7 +335,7 @@ extension OpenAPI.Generator.Types {
 
         case .string:
             if isAmbiguous, shape.values == nil {
-                if shape.stated == .byte || shape.stated == .base64url { return "bytes" }
+                if shape.stated?.isBytes == true { return "bytes" }
                 if let format = shape.format { return Name(format).property }
             }
             guard let values = shape.values else { return "text" }

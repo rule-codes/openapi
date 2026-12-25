@@ -36,9 +36,9 @@ extension OpenAPI.Generator {
         var shared: OpenAPI.Map<String> = [:]
         var own: OpenAPI.Map<String> = [:]
         let origins = Set(contracts.calls.compactMap(\.route.origin)).sorted()
-        for (name, text) in contracts.files { own[name] = Support.file(text, codes: contracts.coding.contains(name)) }
-        for (name, text) in chain.files { own[name] = Support.file(text) }
-        for (name, text) in try types.named() { shared[name] = Support.file(text) }
+        for (name, text) in contracts.files { own[name] = Support.file(text, codes: contracts.coding.contains(name), formats: profile.known) }
+        for (name, text) in chain.files { own[name] = Support.file(text, formats: profile.known) }
+        for (name, text) in try types.named() { shared[name] = Support.file(text, formats: profile.known) }
         let records = profile.records.compactMap { name in
             types.schemas.document.components?.schemas?[name].map { schema in
                 Types.Root(operation: name, place: "record", schema: schema)

@@ -464,6 +464,7 @@ extension OpenAPI.Generator.Contracts {
         let reserved = Set(marked).union(profile.reserved)
         let segments = call.route.path.segments
         let isSlashed = segments.last?.parts.isEmpty == true
+        let formatted = Set(profile.known.map(\.type))
         for (index, segment) in (isSlashed ? segments.dropLast() : segments[...]).enumerated() {
             guard case .parameter(let variable)? = segment.parts.first, let parameter = parameters.popFirst() else {
                 literals.append(segment.description)
@@ -480,7 +481,7 @@ extension OpenAPI.Generator.Contracts {
                 if following > 0 { arguments.append("following: \(following)") }
                 if !ending.isEmpty { arguments.append("ending: \(Name.literal(ending))") }
                 lines.append("HTTP.Segments.Reserved<\(parameter.type)>(\(arguments.joined(separator: ", ")))")
-            } else if OpenAPI.Generator.Format.allCases.contains(where: { $0.type == parameter.type }) {
+            } else if formatted.contains(parameter.type) {
                 lines.append("HTTP.Segment.form(\(parameter.type).self)")
             } else {
                 lines.append(

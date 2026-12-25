@@ -82,6 +82,8 @@ A string of any other format is a `String`. So is a path parameter that is only 
 
 Why the text is kept: a vendor sends values that break the format its own description states, and one of them must not make a whole reply unreadable. The examples in the descriptions of GitHub, Docker and Mailgun (25 December 2026) break it in 8 of 2,407 date-times and 5 of 13,266 URIs. No example of the other formats breaks it, but those are few (60 emails, 49 dates, 33 templates, 5 UUIDs) or none, which does not show that a vendor never sends one. The date-time type alone would also rewrite 83 valid texts, such as one that ends in `.000Z`. Base64 has no such count, and stays the plain type.
 
+A profile's `formatTypes` gives a format of its own a type, with the module that declares it and the modules that code it as JSON and as a form value; the value is `Coder.Text` of it: `{"formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}`. The type conforms to `JSON.Coded` and `Form.Coded`.
+
 A profile's `formats` states, by schema and property, the format of a property the description tells only in prose, or `text` where the format it states is wrong: `{"formats": {"Message": {"created_at": "date-time", "link": "text"}}}`.
 
 The vendor's package takes the package of each value it uses, and `json` and `form` (for `email`, the package `email`) with the trait of that name, which holds its coding.

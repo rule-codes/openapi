@@ -35,6 +35,8 @@ extension OpenAPI.Generator {
         var nullable = false
 
         var expands = false
+
+        var formats: [OpenAPI.Generator.Format] = OpenAPI.Generator.Format.standard
     }
 }
 
@@ -79,8 +81,13 @@ extension OpenAPI.Generator.Shape {
 
     var stated: OpenAPI.Generator.Format? {
         guard kind == nil || kind == .string else { return nil }
-        if let encoding { return ["base64", "base64url"].contains(encoding) ? OpenAPI.Generator.Format(name: encoding) : nil }
-        return format.flatMap(OpenAPI.Generator.Format.init(name:))
+        if let encoding { return ["base64", "base64url"].contains(encoding) ? stated(encoding) : nil }
+        return format.flatMap(stated)
+    }
+
+    private func stated(_ name: String) -> OpenAPI.Generator.Format? {
+        let name = OpenAPI.Generator.Format.canonical(name)
+        return formats.first { $0.name == name }
     }
 
     var members: [JSON_Schema] {

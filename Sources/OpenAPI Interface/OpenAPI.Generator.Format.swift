@@ -1,36 +1,12 @@
 extension OpenAPI.Generator {
 
-    enum Format: String, CaseIterable {
+    struct Format: Hashable {
 
-        case byte
+        let name: String
 
-        case base64url
+        let value: String
 
-        case dateTime = "date-time"
-
-        case date
-
-        case time
-
-        case uuid
-
-        case uri
-
-        case template = "uri-template"
-
-        case email
-
-        case hostname
-
-        case ipv4
-
-        case ipv6
-
-        case decimal
-
-        case int64
-
-        case currency
+        let modules: Modules?
     }
 }
 
@@ -38,59 +14,41 @@ extension OpenAPI.Generator.Format {
 
     static let plain = "text"
 
-    init?(name: String) {
+    static let byte = Self(name: "byte", value: "IETF.RFC.`4648`.Base64.Bytes", modules: .named("IETF_RFC_4648"))
+
+    static let base64url = Self(name: "base64url", value: "IETF.RFC.`4648`.Base64.URL.Bytes", modules: .named("IETF_RFC_4648"))
+
+    static let standard: [Self] = [
+        .byte,
+        .base64url,
+        Self(name: "date-time", value: "IETF.RFC.`3339`.DateTime", modules: .named("IETF_RFC_3339")),
+        Self(name: "date", value: "IETF.RFC.`3339`.FullDate", modules: .named("IETF_RFC_3339")),
+        Self(name: "time", value: "IETF.RFC.`3339`.FullTime", modules: .named("IETF_RFC_3339")),
+        Self(
+            name: "uuid",
+            value: "IETF.RFC.`9562`.UUID",
+            modules: Modules(type: "IETF_RFC_9562", json: "JSON_IETF_RFC_9562", form: "Form_IETF_RFC_4122")
+        ),
+        Self(name: "uri", value: "IETF.RFC.`3986`.URI", modules: .named("IETF_RFC_3986")),
+        Self(name: "uri-template", value: "IETF.RFC.`6570`.Template", modules: .named("IETF_RFC_6570")),
+        Self(name: "email", value: "Email::Email.Address", modules: Modules(type: "Email", json: "Email_JSON", form: "Email_Form")),
+        Self(name: "hostname", value: "Domain::Domain", modules: .named("Domain")),
+        Self(name: "ipv4", value: "IETF.RFC.`791`.IPv4.Address", modules: .named("IETF_RFC_791")),
+        Self(name: "ipv6", value: "IETF.RFC.`4291`.IPv6.Address", modules: .named("IETF_RFC_4291")),
+        Self(name: "decimal", value: "Decimal::Decimal.Format128", modules: .named("Decimal")),
+        Self(name: "int64", value: "Int64", modules: nil),
+        Self(name: "currency", value: "ISO.`4217`.Code", modules: .named("ISO_4217")),
+    ]
+
+    static func canonical(_ name: String) -> String {
         switch name {
-        case "base64": self = .byte
-        case "dateTime": self = .dateTime
-        default: self.init(rawValue: name)
+        case "base64": "byte"
+        case "dateTime": "date-time"
+        default: name
         }
     }
 
-    var type: String {
-        switch self {
-        case .byte, .base64url: value
-        default: "Coder::Coder.Text<\(value)>"
-        }
-    }
+    var isBytes: Bool { self == .byte || self == .base64url }
 
-    var value: String {
-        switch self {
-        case .byte: "IETF.RFC.`4648`.Base64.Bytes"
-        case .base64url: "IETF.RFC.`4648`.Base64.URL.Bytes"
-        case .dateTime: "IETF.RFC.`3339`.DateTime"
-        case .date: "IETF.RFC.`3339`.FullDate"
-        case .time: "IETF.RFC.`3339`.FullTime"
-        case .uuid: "IETF.RFC.`9562`.UUID"
-        case .uri: "IETF.RFC.`3986`.URI"
-        case .template: "IETF.RFC.`6570`.Template"
-        case .email: "Email::Email.Address"
-        case .hostname: "Domain::Domain"
-        case .ipv4: "IETF.RFC.`791`.IPv4.Address"
-        case .ipv6: "IETF.RFC.`4291`.IPv6.Address"
-        case .decimal: "Decimal::Decimal.Format128"
-        case .int64: "Int64"
-        case .currency: "ISO.`4217`.Code"
-        }
-    }
-
-    var modules: (type: String, json: String, form: String)? {
-        switch self {
-        case .byte, .base64url: Self.modules("IETF_RFC_4648")
-        case .dateTime, .date, .time: Self.modules("IETF_RFC_3339")
-        case .uuid: ("IETF_RFC_9562", "JSON_IETF_RFC_9562", "Form_IETF_RFC_4122")
-        case .uri: Self.modules("IETF_RFC_3986")
-        case .template: Self.modules("IETF_RFC_6570")
-        case .email: ("Email", "Email_JSON", "Email_Form")
-        case .hostname: Self.modules("Domain")
-        case .ipv4: Self.modules("IETF_RFC_791")
-        case .ipv6: Self.modules("IETF_RFC_4291")
-        case .decimal: Self.modules("Decimal")
-        case .int64: nil
-        case .currency: Self.modules("ISO_4217")
-        }
-    }
-
-    private static func modules(_ name: String) -> (type: String, json: String, form: String) {
-        (name, "JSON_\(name)", "Form_\(name)")
-    }
+    var type: String { isBytes ? value : "Coder::Coder.Text<\(value)>" }
 }

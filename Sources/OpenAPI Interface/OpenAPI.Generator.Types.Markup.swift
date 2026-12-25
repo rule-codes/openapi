@@ -9,7 +9,7 @@ extension OpenAPI.Generator.Types {
 
     mutating func coder(_ schema: JSON_Schema, _ type: String, _ encoding: Encoding) throws(OpenAPI.Error) -> String {
         guard type.hasPrefix("[") else {
-            guard encoding == .xml, OpenAPI.Generator.Format.allCases.contains(where: { $0.type == type }) else {
+            guard encoding == .xml, profile.known.contains(where: { $0.type == type }) else {
                 return encoding.coder(type)
             }
             return "\(space).markup(of: \(type).self)"

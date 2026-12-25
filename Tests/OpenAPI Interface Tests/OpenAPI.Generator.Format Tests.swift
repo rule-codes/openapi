@@ -1,3 +1,6 @@
+import Byte
+import IETF_RFC_8259
+import OpenAPI
 import OpenAPI_Interface
 import Testing
 
@@ -102,5 +105,40 @@ import Testing
             profile: .init(namespace: "Shop", spelling: .init(ending: ".json"))
         )
         #expect(output.contracts.map(\.element).joined().contains("HTTP.Segment.Value<String>(ending: \".json\")"))
+    }
+
+    private static let identifier = OpenAPI.Generator.Profile.FormatType(
+        type: "W3C.DID",
+        module: "W3C_DID",
+        json: "W3C_DID_JSON",
+        form: "W3C_DID_Form"
+    )
+
+    @Test
+    func `a format a profile gives a type is that type, with its modules imported`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", formatTypes: ["did": Self.identifier])
+        let text = try Self.text(#"{"type": "string", "format": "did"}"#, profile: profile)
+        let type = "Coder::Coder.Text<W3C.DID>"
+        #expect(text.contains("public var one: \(type)\n"))
+        #expect(text.contains("public var many: [\(type)]?\n"))
+        #expect(text.contains("public var after: \(type)?\n"))
+        #expect(text.contains("HTTP.Segment.form(\(type).self)"))
+        #expect(text.contains("public import W3C_DID\n"))
+        #expect(text.contains("import W3C_DID_JSON\n"))
+        #expect(text.contains("import W3C_DID_Form\n"))
+    }
+
+    @Test
+    func `a profile reads the type of a format from its JSON`() throws {
+        let text = #"{"namespace": "Shop", "formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}"#
+        let value = try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) })
+        #expect(try OpenAPI.Generator.Profile(value).formatTypes["did"] == Self.identifier)
+    }
+
+    @Test(arguments: [#"{"type": "W3C.DID"}"#, #"{"type": "A", "module": "B", "json": "C", "form": "D", "other": "E"}"#])
+    func `a type of a format states its type and its three modules and nothing else`(stated: String) throws {
+        let text = #"{"namespace": "Shop", "formatTypes": {"did": \#(stated)}}"#
+        let value = try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) })
+        #expect(throws: OpenAPI.Error.self) { try OpenAPI.Generator.Profile(value) }
     }
 }

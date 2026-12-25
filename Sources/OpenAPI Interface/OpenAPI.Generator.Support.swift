@@ -15,12 +15,12 @@ extension OpenAPI.Generator {
 
 extension OpenAPI.Generator.Support {
 
-    static func file(_ text: String, codes: Bool = false) -> String {
-        let imports = imports(for: text, codes: codes)
+    static func file(_ text: String, codes: Bool = false, formats: [OpenAPI.Generator.Format]) -> String {
+        let imports = imports(for: text, codes: codes, formats: formats)
         return imports.isEmpty ? text : imports + "\n" + text
     }
 
-    private static func imports(for text: String, codes: Bool) -> String {
+    private static func imports(for text: String, codes: Bool, formats: [OpenAPI.Generator.Format]) -> String {
         let has = { (part: String) in text.contains(part) }
         let isContract = has("@Interface(")
         let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.Multipart.")
@@ -65,7 +65,7 @@ extension OpenAPI.Generator.Support {
         let isRead = isJSON || has("@Coded(") || has(".coder")
         let isForm = has("@Form(") || has(".markup(of: ") || has("HTTP.Segment.form(") || has(".fields") || has(".Joined<")
         var stated: [String: Bool] = [:]
-        for format in OpenAPI.Generator.Format.allCases where has(format.type) {
+        for format in formats where has(format.type) {
             guard let modules = format.modules else { continue }
             stated[modules.type] = true
             if isRead { stated[modules.json] = false }

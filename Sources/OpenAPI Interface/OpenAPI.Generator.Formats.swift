@@ -15,6 +15,7 @@ extension OpenAPI.Generator.Formats {
     func applied(to document: OpenAPI.Document) -> (document: OpenAPI.Document, refusals: [OpenAPI.Generator.Refusal]) {
         var document = document
         var refusals: [OpenAPI.Generator.Refusal] = []
+        let known = Set(profile.known.map(\.name) + [OpenAPI.Generator.Format.plain])
         for (schema, properties) in profile.formats {
             for (property, format) in properties {
                 let entry = "\(schema).\(property)"
@@ -22,7 +23,7 @@ extension OpenAPI.Generator.Formats {
                     refusals.append(.init(kind: .format, entry: entry, reason: .absent))
                     continue
                 }
-                guard format == OpenAPI.Generator.Format.plain || OpenAPI.Generator.Format(name: format) != nil else {
+                guard known.contains(OpenAPI.Generator.Format.canonical(format)) else {
                     refusals.append(.init(kind: .format, entry: entry, reason: .unfit))
                     continue
                 }
