@@ -16,7 +16,7 @@ extension OpenAPI.Generator.Output {
 
     func modules(files limit: Int) -> [Module] {
         let types = "\(namespace) Types"
-        let imported = String(types.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+        let imported = Self.imported(types)
         var shared: OpenAPI.Map<String> = [:]
         if let support = self.types["Support"], !support.isEmpty { shared["Support"] = support }
         let named = self.types.filter { $0.name != "Support" }.map(\.element)

@@ -1,6 +1,7 @@
 #if Compiled
     import Byte
     import File_System
+    import Form
     import HTTP
     import HTTP_Router
     import HTTP_Router_Interface
@@ -9,6 +10,7 @@
     import IETF_RFC_4648
     import IETF_RFC_8259
     import IETF_RFC_9110
+    import JSON
     import OpenAPI_Interface
     import Shop
     import Testing
@@ -75,6 +77,23 @@
             let id: String = "2"
             let sent = try Shop.API.router.request(for: .orders(.update(orderId: id, .init(note: .set(.gift)))))
             #expect(sent.target.reference == "/v1/orders/2")
+        }
+
+        @Test
+        func `what the generated coders write, they read`() throws {
+            let first = Shop.Order(id: "1", buyer: .id("7"), replaces: .init(.init(id: "0")))
+            let order = Shop.Order(id: "2", buyer: .object(.init(.init(name: "Ada"))), replaces: .init(first))
+            #expect(try Shop.Order.deserialize(order.json) == order)
+            let changes: [Shop.API.Orders.Request.Update] = [.init(note: .removed), .init(note: .set(.gift), created: .object(.init(after: 1)))]
+            for change in changes {
+                var node = Form.Node.empty
+                try Shop.API.Orders.Request.Update.fields.serialize(change, into: &node)
+                #expect(try Shop.API.Orders.Request.Update.fields.parse(&node) == change)
+            }
+            var node = Form.Node.empty
+            let query = Shop.API.Orders.Request.ListQuery(tags: ["a", "b"])
+            try Shop.API.Orders.Request.ListQuery.fields.serialize(query, into: &node)
+            #expect(try Shop.API.Orders.Request.ListQuery.fields.parse(&node) == query)
         }
 
         @Test

@@ -16,6 +16,8 @@ extension OpenAPI.Generator {
 
         private(set) var coding: Set<String> = []
 
+        private(set) var counts: OpenAPI.Map<Int> = [:]
+
         private var kinds: [String: String] = [:]
 
         init(_ profile: Profile) {
@@ -456,7 +458,7 @@ extension OpenAPI.Generator.Contracts {
         }
     }
 
-    private func route(_ call: OpenAPI.Generator.Call, _ operation: String, _ parts: [String]) -> String {
+    private mutating func route(_ call: OpenAPI.Generator.Call, _ operation: String, _ parts: [String]) -> String {
         var lines = [".\(call.route.method.rawValue)"]
         var literals = call.route.base.segments.map(\.description)
         var parameters = call.parameters[...]
@@ -506,6 +508,7 @@ extension OpenAPI.Generator.Contracts {
 
                 """
         }
+        counts["\(operation).route"] = 1 + lines.count { $0.hasPrefix("\"") }
         let origin = call.route.origin.map { ["HTTP.Target.Origin(\(Name.literal($0)))"] } ?? []
         return """
             extension \(operation): \(call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation") {

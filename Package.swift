@@ -183,6 +183,8 @@ let package = Package(
                 .target(name: "Shop"),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),

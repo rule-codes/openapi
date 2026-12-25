@@ -53,7 +53,8 @@
             var arguments = [command, "--description", "\(root)/\(description)", "--profile", "\(root)/profile.json"]
             arguments +=
                 command == "coverage"
-                ? ["--sources", "\(root)/Sources"] : ["--record", "\(root)/record.json", "--output", "\(root)/Sources"]
+                ? ["--sources", "\(root)/Sources"]
+                : ["--record", "\(root)/record.json", "--output", "\(root)/Sources", "--counts", "\(root)/Counts"]
             var parsed = try Command.parse(OpenAPI.Generator.Command.self, from: arguments, initial: .coverage(.init()))
             try await parsed.run()
         }
@@ -105,6 +106,7 @@
                 try await vendor.run("generate")
                 #expect(try vendor.written().contains("func get() async throws(Shop.Failure)"))
                 #expect(try vendor.text("Sources/Shop/Generated/Shop.Exports.swift") != nil)
+                #expect(try vendor.text("Counts/Shop/Generated/Shop.Routes.swift")?.contains("Shop.API.Orders.Get.route") == true)
                 #expect(try vendor.text("Sources/Shop Types/Generated/Shop.Support.swift") != nil)
                 #expect(
                     try vendor.text("record.json") == """

@@ -13,14 +13,18 @@
 
             public var output: String
 
+            public var counts: String
+
             public init(
                 places: Places = Places(),
                 record: String = "Tests/Fixtures/record.json",
-                output: String = ""
+                output: String = "",
+                counts: String = "Tests/Allocations"
             ) {
                 self.places = places
                 self.record = record
                 self.output = output
+                self.counts = counts
             }
         }
     }
@@ -53,6 +57,14 @@
                         abstract: "The folder of the package's targets; each gets a Generated folder (default: Sources)."
                     )
                 )
+                Command::Command.Option(
+                    \.counts,
+                    name: .long(.literal("counts")),
+                    placeholder: "folder",
+                    help: .init(
+                        abstract: "The folder of the counted calls, which gets what each route allocates (default: Tests/Allocations)."
+                    )
+                )
             }
         }
 
@@ -79,6 +91,9 @@
                 }
             }
             try Self.write(modules, of: namespace, to: sources, over: old)
+            let counted = output.counted()
+            let earlier = try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(counted.name)/Generated")
+            try Self.write([counted], of: namespace, to: counts, over: earlier)
             try save(output.record)
             print("\(output.record.operations.count) operations and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")
             for gap in output.gaps { print(gap) }

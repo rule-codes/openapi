@@ -740,6 +740,21 @@ extension `OpenAPI Interface Tests` {
 extension `OpenAPI Interface Tests` {
 
     @Test
+    func `the count of a route is one for each run of its fixed words, and one`() throws {
+        let get = Self.operation(reply: #"{"type": "string"}"#)
+        let output = try Self.output(paths: #"{"/orders/all": {"get": \#(get)}, "/orders/{order_id}/items": {"get": \#(get)}}"#)
+        let text = try #require(output.counted().files["Routes"])
+
+        #expect(output.counted().name == "Shop")
+        #expect(text.hasPrefix("#if (os(macOS) || os(Linux)) && !DEBUG\n    import Benchmark\n    import Shop\n    import Shop_Types\n"))
+        #expect(text.contains("Self.record(\"Shop.API.Orders.All.Get.route\", expected: 2)"))
+        #expect(text.contains("Self.record(\"Shop.API.Orders.Items.Get.route\", expected: 3)"))
+    }
+}
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
     func `the support types hold their value without an indirect case, which crashes the compiler`() throws {
         let reply = ##"""
             {"type": "object", "properties": {"buyer": {"x-expansionResources": {"oneOf": []}, "anyOf": [{"type": "string"}, {"$ref": "#/components/schemas/buyer"}]}}}

@@ -91,7 +91,8 @@ extension OpenAPI.Generator {
             described: described.map(\.key),
             headers: headers,
             replied: replied,
-            isOneModule: profile.isOneModule
+            isOneModule: profile.isOneModule,
+            counts: contracts.counts
         )
         return (output, refusals)
     }

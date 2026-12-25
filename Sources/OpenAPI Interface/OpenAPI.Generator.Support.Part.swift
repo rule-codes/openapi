@@ -100,12 +100,26 @@ extension OpenAPI.Generator.Support.Part {
                 get { storage[0] }
                 set { storage[0] = newValue }
             }
+        }
 
-            public static var coder: \(space).Alternatives<Self> {
-                .init(
-                    read: { (json: JSON) throws(JSON.Error) in Self(try Value.coder.parse(json: json)) },
-                    write: { (value: Self) throws(JSON.Error) in try Value.coder.json(value.value) }
-                )
+        extension \(space).Indirect {
+            public struct Codec: JSON.Coding, Hashable, Sendable {
+                public init() {}
+            }
+
+            public static var coder: Codec { Codec() }
+        }
+
+        extension \(space).Indirect.Codec {
+            public typealias Input = JSON.Span.Stream
+            public typealias Output = \(space).Indirect<Value>
+            public typealias Buffer = [UInt8]
+            public typealias Failure = JSON.Error
+
+            public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> \(space).Indirect<Value> { .init(try Value.coder.parse(&input)) }
+
+            public func serialize(_ output: borrowing \(space).Indirect<Value>, into buffer: inout [UInt8]) throws(JSON.Error) {
+                try Value.coder.serialize(output.value, into: &buffer)
             }
         }
 
@@ -179,18 +193,29 @@ extension OpenAPI.Generator.Support.Part {
         }
 
         extension \(space).Expandable {
-            public static var coder: \(space).Alternatives<Self> {
-                .init(
-                    read: { (json: JSON) throws(JSON.Error) in
-                        json.isString ? .id(try String.coder.parse(json: json)) : .object(.init(try Value.coder.parse(json: json)))
-                    },
-                    write: { (value: Self) throws(JSON.Error) in
-                        switch value {
-                        case .id(let id): .string(id)
-                        case .object(let object): try Value.coder.json(object.value)
-                        }
-                    }
-                )
+            public struct Codec: JSON.Coding, Hashable, Sendable {
+                public init() {}
+            }
+
+            public static var coder: Codec { Codec() }
+        }
+
+        extension \(space).Expandable.Codec {
+            public typealias Input = JSON.Span.Stream
+            public typealias Output = \(space).Expandable<Value>
+            public typealias Buffer = [UInt8]
+            public typealias Failure = JSON.Error
+
+            public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> \(space).Expandable<Value> {
+                let json = try JSON.coder.parse(&input)
+                return json.isString ? .id(try String.coder.parse(json: json)) : .object(.init(try Value.coder.parse(json: json)))
+            }
+
+            public func serialize(_ output: borrowing \(space).Expandable<Value>, into buffer: inout [UInt8]) throws(JSON.Error) {
+                switch copy output {
+                case .id(let id): try String.coder.serialize(id, into: &buffer)
+                case .object(let object): try Value.coder.serialize(object.value, into: &buffer)
+                }
             }
         }
 
@@ -272,28 +297,38 @@ extension OpenAPI.Generator.Support.Part {
         }
 
         extension \(space).Joined: Form.Coded {
-            public static var fields: \(space).Choices<Self> {
-                .init(
-                    read: { (node: Form.Node) throws(Form.Error) in
-                        guard case .value(let text) = node else { throw .shape(path: [], expected: "a list joined by commas") }
-                        var elements: [Element] = []
-                        for part in text.split(separator: ",") {
-                            var node = Form.Node.value(String(part))
-                            elements.append(try Element.fields.parse(&node))
-                        }
-                        return Self(elements)
-                    },
-                    write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
-                        var texts: [String] = []
-                        for element in value.elements {
-                            var written = Form.Node.empty
-                            try Element.fields.serialize(element, into: &written)
-                            guard case .value(let text) = written else { throw .shape(path: [], expected: "a single value") }
-                            texts.append(text)
-                        }
-                        node = texts.isEmpty ? .empty : .value(texts.joined(separator: ","))
-                    }
-                )
+            public struct Fields: Form.Coding, Hashable, Sendable {
+                public init() {}
+            }
+
+            public static var fields: Fields { Fields() }
+        }
+
+        extension \(space).Joined.Fields {
+            public typealias Input = Form.Node
+            public typealias Output = \(space).Joined<Element>
+            public typealias Buffer = Form.Node
+            public typealias Failure = Form.Error
+
+            public func parse(_ input: inout Form.Node) throws(Form.Error) -> \(space).Joined<Element> {
+                guard case .value(let text) = input else { throw .shape(path: [], expected: "a list joined by commas") }
+                var elements: [Element] = []
+                for part in text.split(separator: ",") {
+                    var node = Form.Node.value(String(part))
+                    elements.append(try Element.fields.parse(&node))
+                }
+                return .init(elements)
+            }
+
+            public func serialize(_ output: borrowing \(space).Joined<Element>, into buffer: inout Form.Node) throws(Form.Error) {
+                var texts: [String] = []
+                for element in output.elements {
+                    var written = Form.Node.empty
+                    try Element.fields.serialize(element, into: &written)
+                    guard case .value(let text) = written else { throw .shape(path: [], expected: "a single value") }
+                    texts.append(text)
+                }
+                buffer = texts.isEmpty ? .empty : .value(texts.joined(separator: ","))
             }
         }
 
@@ -310,20 +345,28 @@ extension OpenAPI.Generator.Support.Part {
         }
 
         extension \(space).Change: Form.Coded where Value: Form.Coded {
-            public static var fields: \(space).Choices<Self> {
-                .init(
-                    read: { (node: Form.Node) throws(Form.Error) in
-                        if node == .value("") { return .removed }
-                        var node = node
-                        return .set(try Value.fields.parse(&node))
-                    },
-                    write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
-                        switch value {
-                        case .removed: node = .value("")
-                        case .set(let value): try Value.fields.serialize(value, into: &node)
-                        }
-                    }
-                )
+            public struct Fields: Form.Coding, Hashable, Sendable {
+                public init() {}
+            }
+
+            public static var fields: Fields { Fields() }
+        }
+
+        extension \(space).Change.Fields {
+            public typealias Input = Form.Node
+            public typealias Output = \(space).Change<Value>
+            public typealias Buffer = Form.Node
+            public typealias Failure = Form.Error
+
+            public func parse(_ input: inout Form.Node) throws(Form.Error) -> \(space).Change<Value> {
+                input == .value("") ? .removed : .set(try Value.fields.parse(&input))
+            }
+
+            public func serialize(_ output: borrowing \(space).Change<Value>, into buffer: inout Form.Node) throws(Form.Error) {
+                switch copy output {
+                case .removed: buffer = .value("")
+                case .set(let value): try Value.fields.serialize(value, into: &buffer)
+                }
             }
         }
 
