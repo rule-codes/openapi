@@ -15,12 +15,16 @@ extension OpenAPI.Generator.Coverage {
         private var fields: [String] = []
 
         private var records: [String] = []
+
+        private var replies: [String] = []
     }
 }
 
 extension OpenAPI.Generator.Coverage.Route {
 
     static let opening = "HTTP.Route<"
+
+    private static let answering = "HTTP.Header.reply("
 
     private static let pathless = [
         "HTTP.Query", "HTTP.Body", "HTTP.Header", "HTTP.Cookie", "HTTP.Content", "HTTP.Segment.End(", "HTTP.Bearer",
@@ -31,6 +35,9 @@ extension OpenAPI.Generator.Coverage.Route {
         var routes: [Self] = []
         var lines = source.split(separator: "\n").makeIterator()
         while let line = lines.next() {
+            if let start = line.firstRange(of: answering), let last = routes.indices.last {
+                routes[last].replies += line[start.upperBound...].split(separator: ".self").prefix(1).map(String.init)
+            }
             guard line.contains(opening), line.hasSuffix("{") else { continue }
             var route = Self()
             while let part = lines.next()?.drop(while: \.isWhitespace), part != "}" { route.read(part) }
@@ -53,6 +60,8 @@ extension OpenAPI.Generator.Coverage.Route {
     var pattern: String { Self.pattern(of: description) }
 
     func headers(declared records: [String: [String]]) -> [String] { fields + self.records.flatMap { records[$0] ?? [] } }
+
+    func replies(declared records: [String: [String]]) -> [String] { replies.flatMap { records[$0] ?? [] } }
 
     static func records(in source: String) -> [String: [String]] {
         var records: [String: [String]] = [:]

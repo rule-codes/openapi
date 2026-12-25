@@ -23,6 +23,18 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 Operations that share a method and an address are told apart in the description's path: `/#X-Amz-Target=Shop.GetItem` sends that header with the call, and takes its name from its `operationId`; `/layers?find=Version` sends that query. A GET whose operation has `x-lists: true` is named `list`, also where its reply does not show that it is a list.
 
+Where a success reply declares headers, or an operation has more than one success status, a call gives the body as any other does, and the same call with `Reply` after its name gives the whole reply:
+
+```swift
+let issues = try await github.repos("rule-codes", "openapi").issues.list()
+let reply = try await github.repos("rule-codes", "openapi").issues.listReply()
+reply.body             // the issues
+reply.headers.link     // the header Link, or nil where the reply has none
+reply.status           // the status the vendor answered with
+```
+
+The contract's own function always gives the whole reply, an `HTTP.Reply.Message` of http-router. A header the description requires is not optional, and a reply without it is unreadable. Where a status such as 204 has no body, the body is optional; where statuses have different bodies, it is an enumeration with a case per status. The media type of a reply is no header of it. A profile leaves headers out by name with `"omitted"`, of requests and of replies, and `coverage` lists each declared header that is neither written nor left out.
+
 ### Formats
 
 A string whose `format` the description states is a typed value. `byte` and `base64url` (also as `contentEncoding`) are the bytes themselves. Every other format is `Coder.Text<Value>`, which keeps the text as it was sent (`text`) and gives the value where the text holds one (`value`):

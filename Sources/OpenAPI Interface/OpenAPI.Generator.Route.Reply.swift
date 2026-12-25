@@ -1,6 +1,6 @@
 extension OpenAPI.Generator.Route {
 
-    enum Reply {
+    enum Reply: Equatable {
 
         case none
 

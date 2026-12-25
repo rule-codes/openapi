@@ -28,6 +28,10 @@ extension OpenAPI.Generator {
 
         let reply: Reply
 
+        let statuses: [Status]
+
+        let headers: [OpenAPI.Parameter]
+
         let lists: Bool
     }
 }
@@ -80,7 +84,8 @@ extension OpenAPI.Generator.Route {
                     || profile.spelling.splits(path.segments.last { !$0.parts.isEmpty }) && Self.acting(item).count == 1)
         let holds =
             isAction && (below.hasAny(words) || OpenAPI.Generator.Tree.describing.contains { item.operations[$0] != nil })
-        let reply: Reply = method == .head ? .none : try Self.reply(operation, schemas.document)
+        let statuses = try Self.statuses(operation, method, schemas.document)
+        let reply = Self.reply(statuses)
         let literals = words.compactMap(\.literal)
         let isStated = operation.extensions["x-lists"]?.bool == true
         let lists = isStated ? true : try Self.lists(reply, &schemas)
@@ -118,6 +123,11 @@ extension OpenAPI.Generator.Route {
                 try schemas.document.resolve(body, in: \.bodies).content
             } ?? [:],
             reply: reply,
+            statuses: statuses,
+            headers: OpenAPI.Generator.Route.headers(
+                try Self.replied(operation, schemas.document),
+                omitting: profile.omitted
+            ),
             lists: lists
         )
     }
@@ -151,7 +161,7 @@ extension OpenAPI.Generator.Route {
     ) throws(OpenAPI.Error) -> Bool {
         if case .parameter? = words.last { return true }
         guard !hasParameter, !hasChange, let get = item.operations[.get] else { return false }
-        return try !lists(try reply(get, schemas.document), &schemas)
+        return try !lists(reply(try statuses(get, .get, schemas.document)), &schemas)
     }
 
     private static func name(_ method: OpenAPI.Method, lists: Bool) -> String {
@@ -194,24 +204,68 @@ extension OpenAPI.Generator.Route {
         return parameters
     }
 
-    private static func reply(
+    private static let ordinary: Set<String> = ["200", "201", "202", "203", Status.any]
+
+    private static func reply(_ statuses: [Status]) -> Reply {
+        (statuses.first { ordinary.contains($0.code) } ?? statuses.first)?.reply ?? .none
+    }
+
+    private static func successes(
         _ operation: OpenAPI.Operation,
         _ document: OpenAPI.Document
+    ) throws(OpenAPI.Error) -> [(code: String, response: OpenAPI.Response)] {
+        guard let statuses = operation.responses?.statuses else { return [] }
+        var successes: [(code: String, response: OpenAPI.Response)] = []
+        for code in statuses.names.sorted() where code.count == 3 && code.hasPrefix("2") {
+            guard let component = statuses[code] else { continue }
+            successes.append((code, try document.resolve(component, in: \.responses)))
+        }
+        return successes
+    }
+
+    private static func statuses(
+        _ operation: OpenAPI.Operation,
+        _ method: OpenAPI.Method,
+        _ document: OpenAPI.Document
+    ) throws(OpenAPI.Error) -> [Status] {
+        try successes(operation, document).map { success throws(OpenAPI.Error) in
+            let reply = method == .head ? Reply.none : try reply(success.response.content ?? [:], document)
+            return Status(code: success.code, reply: reply)
+        }
+    }
+
+    static func replied(
+        _ operation: OpenAPI.Operation,
+        _ document: OpenAPI.Document
+    ) throws(OpenAPI.Error) -> [OpenAPI.Parameter] {
+        let successes = try successes(operation, document)
+        var headers: [OpenAPI.Parameter] = []
+        for (_, response) in successes {
+            for (name, component) in response.headers ?? [:]
+            where !headers.contains(where: { $0.name.lowercased() == name.lowercased() }) {
+                let header = try document.resolve(component, in: \.headers)
+                let isAlways = successes.allSatisfy { $0.response.headers?[name] != nil }
+                headers.append(
+                    OpenAPI.Parameter(name: name, place: .header, required: isAlways && header.required == true, schema: header.schema)
+                )
+            }
+        }
+        return headers
+    }
+
+    private static func reply(
+        _ content: OpenAPI.Map<OpenAPI.Media>,
+        _ document: OpenAPI.Document
     ) throws(OpenAPI.Error) -> Reply {
-        guard let statuses = operation.responses?.statuses else { return .none }
-        for status in ["200", "201", "202", "203", "2XX"] {
-            guard let component = statuses[status] else { continue }
-            let content = try document.resolve(component, in: \.responses).content ?? [:]
-            for (type, media) in content where type.contains("json") {
-                return .value(media.schema ?? .object(JSON_Schema.Object()))
+        for (type, media) in content where type.contains("json") {
+            return .value(media.schema ?? .object(JSON_Schema.Object()))
+        }
+        for (type, media) in content {
+            let format = try media.schema.flatMap { schema throws(OpenAPI.Error) in
+                var schemas = OpenAPI.Generator.Schemas(document)
+                return try schemas.shape(schema).format
             }
-            for (type, media) in content {
-                let format = try media.schema.flatMap { schema throws(OpenAPI.Error) in
-                    var schemas = OpenAPI.Generator.Schemas(document)
-                    return try schemas.shape(schema).format
-                }
-                return OpenAPI.Generator.Raw(reply: type, format: format).map(Reply.raw) ?? .other(type)
-            }
+            return OpenAPI.Generator.Raw(reply: type, format: format).map(Reply.raw) ?? .other(type)
         }
         return .none
     }

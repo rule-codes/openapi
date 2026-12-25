@@ -22,6 +22,8 @@ extension OpenAPI.Generator {
 
         public var headers: OpenAPI.Map<[String]>
 
+        public var replied: OpenAPI.Map<[String]>
+
         public var isOneModule: Bool
     }
 }

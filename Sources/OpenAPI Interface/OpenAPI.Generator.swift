@@ -56,7 +56,7 @@ extension OpenAPI.Generator {
         }
         let unknown = profile.operations.names.filter { record.operations[$0] == nil }
         let described = try described()
-        let headerNames = Set(described.flatMap { $0.headers.map { $0.name.lowercased() } })
+        let headerNames = Set(described.flatMap { ($0.headers + $0.replied).map { $0.name.lowercased() } })
         let unheard = profile.omitted.filter { !headerNames.contains($0.lowercased()) }
         let variables = Set(contracts.calls.flatMap(\.route.variables))
         let unmatched = profile.reserved.filter { !variables.contains($0) }
@@ -67,9 +67,12 @@ extension OpenAPI.Generator {
             + unmatched.map { Refusal(kind: .parameter, entry: $0, reason: .unknown) }
             + unaddressed.map { Refusal(kind: .address, entry: $0, reason: .unknown) }
         var headers = OpenAPI.Map<[String]>()
+        var replied = OpenAPI.Map<[String]>()
         for operation in described {
             let names = Route.headers(operation.headers, omitting: profile.omitted).map(\.name)
             if !names.isEmpty { headers[operation.key] = names }
+            let answered = Route.headers(operation.replied, omitting: profile.omitted).map(\.name)
+            if !answered.isEmpty { replied[operation.key] = answered }
         }
         let output = Output(
             namespace: profile.namespace,
@@ -82,12 +85,16 @@ extension OpenAPI.Generator {
             fixed: fixed,
             described: described.map(\.key),
             headers: headers,
+            replied: replied,
             isOneModule: profile.isOneModule
         )
         return (output, refusals)
     }
-    private func described() throws(OpenAPI.Error) -> [(key: String, headers: [OpenAPI.Parameter])] {
-        var described: [(key: String, headers: [OpenAPI.Parameter])] = []
+
+    private typealias Described = (key: String, headers: [OpenAPI.Parameter], replied: [OpenAPI.Parameter])
+
+    private func described() throws(OpenAPI.Error) -> [Described] {
+        var described: [Described] = []
         for (text, item) in document.paths?.items ?? [:] {
             let address = Address(text)
             let path = OpenAPI.Path(address.path)
@@ -95,7 +102,13 @@ extension OpenAPI.Generator {
             for method in OpenAPI.Method.allCases {
                 guard let operation = item.operations[method] else { continue }
                 let parameters = try Route.parameters(operation, item, document)
-                described.append((Route.key(method, (path?.description ?? address.path) + address.suffix), parameters.filter { $0.place == .header && !address.fixes($0) }))
+                described.append(
+                    (
+                        key: Route.key(method, (path?.description ?? address.path) + address.suffix),
+                        headers: parameters.filter { $0.place == .header && !address.fixes($0) },
+                        replied: try Route.replied(operation, document)
+                    )
+                )
             }
         }
         return described

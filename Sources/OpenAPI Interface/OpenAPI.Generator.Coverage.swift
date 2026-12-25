@@ -11,6 +11,8 @@ extension OpenAPI.Generator {
         public var gaps: [Gap]
 
         public var headers: [String]
+
+        public var replies: [String]
     }
 }
 
@@ -20,6 +22,7 @@ extension OpenAPI.Generator.Coverage {
         var written: OpenAPI.Map<String> = [:]
         var unread: [String] = []
         var held: OpenAPI.Map<[String]> = [:]
+        var answered: OpenAPI.Map<[String]> = [:]
         var records: [String: [String]] = [:]
         let sources = Swift.Array(sources)
         for source in sources {
@@ -30,6 +33,7 @@ extension OpenAPI.Generator.Coverage {
                 if route.isRead {
                     written[route.pattern] = route.description
                     held[route.pattern] = route.headers(declared: records)
+                    answered[route.pattern] = route.replies(declared: records)
                 } else {
                     unread.append(route.description)
                 }
@@ -50,14 +54,18 @@ extension OpenAPI.Generator.Coverage {
         foreign = written.compactMap { pattern, route in described[pattern] == nil ? route : nil }
         self.unread = unread
         gaps = output.gaps
-        headers = described.flatMap { pattern, operation -> [String] in
-            guard written[pattern] != nil else { return [] }
-            let names = Set((held[pattern] ?? []).map { $0.lowercased() })
-            return (output.headers[operation] ?? []).filter { !names.contains($0.lowercased()) }.map { "\(operation) \($0)" }
+        let absent = { (declared: OpenAPI.Map<[String]>, held: OpenAPI.Map<[String]>) in
+            described.flatMap { pattern, operation -> [String] in
+                guard written[pattern] != nil else { return [] }
+                let names = Set((held[pattern] ?? []).map { $0.lowercased() })
+                return (declared[operation] ?? []).filter { !names.contains($0.lowercased()) }.map { "\(operation) \($0)" }
+            }
         }
+        headers = absent(output.headers, held)
+        replies = absent(output.replied, answered)
     }
 
-    public var isComplete: Bool { missing.isEmpty && gaps.isEmpty && headers.isEmpty }
+    public var isComplete: Bool { missing.isEmpty && gaps.isEmpty && headers.isEmpty && replies.isEmpty }
 }
 
 extension OpenAPI.Generator.Coverage: CustomStringConvertible {
@@ -66,6 +74,7 @@ extension OpenAPI.Generator.Coverage: CustomStringConvertible {
         var lines = missing.map { "missing: \($0)" }
         lines += gaps.map(\.description)
         lines += headers.map { "header missing: \($0)" }
+        lines += replies.map { "reply header missing: \($0)" }
         lines += foreign.map { "not in the description: \($0)" }
         lines += unread.map { "path not read: \($0)" }
         return lines.joined(separator: "\n")

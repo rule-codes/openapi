@@ -25,7 +25,7 @@
         public static var configuration: Command::Command.Configuration {
             .init(
                 name: "coverage",
-                abstract: "List each operation and header parameter of the description the package does not have, and each body or reply without a model."
+                abstract: "List each operation, header parameter and reply header of the description the package does not have, and each body or reply without a model."
             )
         }
 

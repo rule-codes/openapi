@@ -113,7 +113,7 @@ extension OpenAPI.Generator.Types {
         _ body: inout [String],
         _ used: inout Set<String>
     ) throws(OpenAPI.Error) -> (type: String, name: String)? {
-        guard let value = try schemas.fixed(key, of: shape), !encoding.isForm || value.string != nil else { return nil }
+        guard encoding != .reply, let value = try schemas.fixed(key, of: shape), !encoding.isForm || value.string != nil else { return nil }
         let text = value.string ?? "\(value.bool == true)"
         let name = Self.fresh(Name(key).type, in: full, &used)
         declare(name, in: full)
@@ -217,7 +217,8 @@ extension OpenAPI.Generator.Types {
     mutating func headers(
         _ name: String,
         _ parameters: [OpenAPI.Parameter],
-        in holder: String
+        in holder: String,
+        _ encoding: Encoding = .form(.repeated)
     ) throws(OpenAPI.Error) -> Record {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
@@ -234,7 +235,7 @@ extension OpenAPI.Generator.Types {
             if parameter.required == true { exact.required.append(parameter.name) }
             if isList { lists.append(parameter.name) }
         }
-        let values = try record("Values", exact, in: full, .form(.repeated))
+        let values = try record("Values", exact, in: full, encoding)
         var labels = Set(values.parameters.map(\.label)).union(["values", "prefixed", "names", "lists", "prefixes"])
         let fields = prefixes.map { prefix in
             var name = Name(prefix).property
@@ -288,7 +289,7 @@ extension OpenAPI.Generator.Types {
     }
 
     static func enumeration(_ name: String, _ cases: OpenAPI.Map<String>, _ encoding: Encoding) -> String {
-        guard !encoding.isForm else {
+        guard !encoding.isForm || encoding == .reply else {
             let lines = cases.map { name, value in
                 "        case \(Name.escaped(name))\(name == value ? "" : " = \(Name.literal(value))")\n"
             }

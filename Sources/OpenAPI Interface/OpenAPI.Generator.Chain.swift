@@ -99,11 +99,20 @@ extension OpenAPI.Generator.Chain {
             links.append(Link(name: type, node: step.node, held: held + parameters, own: [], trail: place))
         }
         var names: Set<String> = []
+        var written: [String] = []
         for call in node.calls {
             let name = names.contains(call.route.name) ? call.name : call.route.name
             names.insert(name)
+            written.append(name)
             self.names[call.route.key] = (trail + [name]).joined(separator: ".")
             lines.append(method(call, name, held))
+        }
+        let steps = node.steps.compactMap(\.name) + node.words.map { Name($0).property }
+        var replies = names.union(steps)
+        for (call, name) in zip(node.calls, written) where call.answer.body != nil {
+            var reply = name == "callAsFunction" ? "reply" : name + "Reply"
+            while !replies.insert(reply).inserted { reply += "Value" }
+            lines.append(method(call, reply, held, isWhole: true))
         }
         return (lines.map { "\(space)\($0)\n" }.joined(), links)
     }
@@ -122,7 +131,7 @@ extension OpenAPI.Generator.Chain {
         ".init(" + (["contract"] + held.map(\.label)).map { "\(Name.argument($0)): \($0)" }.joined(separator: ", ") + ")"
     }
 
-    private func method(_ call: Call, _ name: String, _ held: [Call.Parameter]) -> String {
+    private func method(_ call: Call, _ name: String, _ held: [Call.Parameter], isWhole: Bool = false) -> String {
         let rest = call.parameters.dropFirst(held.count)
         var parameters = rest.map { "\(Name.argument($0.label)): \($0.type)" }
         var arguments =
@@ -139,7 +148,14 @@ extension OpenAPI.Generator.Chain {
         if call.name != "callAsFunction" { target += ".\(Name.escaped(call.name))" }
         let list = parameters.joined(separator: ", ")
         let failure = "\(profile.namespace).Failure"
-        return "public func \(Name.escaped(name))(\(list)) async throws(\(failure))\(call.result)"
-            + " { try await \(target)(\(arguments.joined(separator: ", "))) }"
+        let body = isWhole ? nil : call.answer.body
+        let sent = "try await \(target)(\(arguments.joined(separator: ", ")))"
+        let statement =
+            switch body {
+            case nil: sent
+            case ""?: "_ = \(sent)"
+            default: "\(sent).body"
+            }
+        return "public func \(Name.escaped(name))(\(list)) async throws(\(failure))\(body ?? call.answer.result) { \(statement) }"
     }
 }

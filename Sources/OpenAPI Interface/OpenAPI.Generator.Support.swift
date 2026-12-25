@@ -25,7 +25,8 @@ extension OpenAPI.Generator.Support {
         let isContract = has("@Interface(")
         let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.Multipart.")
         let readsReply = text.ranges(of: "HTTP.Operation {").count > text.ranges(of: "public static var reply:").count
-        let isJSON = has("HTTP.Body.json(") || readsReply
+        let writesReply = has("HTTP.Reply.JSON")
+        let isJSON = has("HTTP.Body.json(") || readsReply || writesReply
         let hasHeaders = has("HTTP.Header.Record")
         let hasMedia = has("HTTP.Body.Media")
         let namesJSON = text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
@@ -41,14 +42,14 @@ extension OpenAPI.Generator.Support {
                 hasMultipart || hasHeaders || hasMedia || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<")
                     || has("HTTP.Segments.Reserved<") || has("HTTP.Segments.Address<")
                     || has("HTTP.Target.Origin(") || has("HTTP.Query.Pair(")
-                    || has("HTTP.Header.Exact<")
+                    || has("HTTP.Header.Exact<") || has("HTTP.Reply.Cases<")
             ),
             ("HTTP_Router_Form", hasHeaders, hasHeaders || has("HTTP.Body.form(") || has("HTTP.Query.form(") || has("HTTP.Segment.form(")),
             ("HTTP_Router_Interface", true, isContract),
-            ("HTTP_Router_JSON", readsReply, isJSON),
+            ("HTTP_Router_JSON", readsReply || writesReply, isJSON),
             ("HTTP_Router_Multipart", true, hasMultipart),
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
-            ("IETF_RFC_9110", false, has("@HTTP.Route<") || has("HTTP.Header.Exact<")),
+            ("IETF_RFC_9110", has("HTTP.Header.Form<"), has("@HTTP.Route<") || has("HTTP.Header.Exact<")),
             ("Interface", true, isContract),
             ("JSON", codes || namesJSON, isJSON || namesJSON),
             ("JSON_Macros", true, has("@Coded(")),

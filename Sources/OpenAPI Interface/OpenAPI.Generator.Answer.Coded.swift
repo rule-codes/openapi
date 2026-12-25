@@ -1,0 +1,69 @@
+extension OpenAPI.Generator.Answer {
+
+    struct Coded {
+
+        let output: String
+
+        let type: String
+
+        let value: String
+    }
+}
+
+extension OpenAPI.Generator.Answer.Coded {
+
+    static let nothing = Self(output: "HTTP.Reply.Nothing", type: "HTTP.Reply.Nothing", value: "HTTP.Reply.Nothing()")
+
+    static func json(_ type: String) -> Self {
+        Self(output: type, type: "HTTP.Reply.JSON<\(type).Codec>", value: "HTTP.Reply.JSON(\(type).coder)")
+    }
+
+    static func raw(_ raw: OpenAPI.Generator.Raw) -> Self { Self(output: raw.type, type: raw.reply, value: raw.answer) }
+
+    static func headers(_ type: String) -> Self {
+        Self(output: type, type: "HTTP.Header.Form<HTTP.Router.Response, \(type)>", value: "HTTP.Header.reply(\(type).self)")
+    }
+
+    var optional: Self { Self(output: "\(output)?", type: "HTTP.Reply.Optional<\(type)>", value: "HTTP.Reply.Optional(\(value))") }
+
+    static func parts(_ headers: Self, _ body: Self) -> Self {
+        Self(
+            output: "HTTP.Reply.Message<\(headers.output), \(body.output)>",
+            type: "HTTP.Reply.Parts<\(headers.type), \(body.type)>",
+            value: "HTTP.Reply.Parts(\(headers.value), \(body.value))"
+        )
+    }
+
+    static func cases(_ type: String, _ cases: [(status: OpenAPI.Generator.Route.Status, body: Self?)]) -> Self {
+        let known = cases.map(\.status.code).filter { $0 != OpenAPI.Generator.Route.Status.any }
+        var read = ""
+        var write = ""
+        for (status, body) in cases {
+            let isAny = status.code == OpenAPI.Generator.Route.Status.any
+            let given = body.map { ".\(status.name)(try \($0.value).parse(&reply))" } ?? ".\(status.name)"
+            read += "                    \(isAny ? "default" : "case \(status.code)"): \(given)\n"
+            let code = isAny ? "let code) where ![\(known.joined(separator: ", "))].contains(code)" : "\(status.code))"
+            write += "                    case (.\(status.name)\(body == nil ? "" : "(let value)"), \(code): "
+            write += (body.map { "try \($0.value).serialize(value, into: &reply)" } ?? "break") + "\n"
+        }
+        if known.count == cases.count { read += "                    default: throw .malformed\n" }
+        let reply = "reply: inout HTTP.Router.Response) throws(HTTP.Router.Error) in"
+        return Self(
+            output: type,
+            type: "HTTP.Reply.Cases<\(type)>",
+            value: """
+                HTTP.Reply.Cases(
+                                reading: { (status: HTTP.Status, \(reply)
+                                    switch status.code {
+                \(read)                    }
+                                },
+                                writing: { (value: \(type), status: HTTP.Status, \(reply)
+                                    switch (value, status.code) {
+                \(write)                    default: throw .unprintable
+                                    }
+                                }
+                            )
+                """
+        )
+    }
+}

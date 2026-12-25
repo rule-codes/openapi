@@ -165,7 +165,7 @@ extension OpenAPI.Generator.Types {
             }
             return "\(space).\(type)"
 
-        case .form:
+        case .form, .reply:
             guard !open.contains(name) else { return "Form.Text" }
             open.append(name)
             defer { open.removeLast() }

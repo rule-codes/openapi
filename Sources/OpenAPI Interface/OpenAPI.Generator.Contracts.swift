@@ -257,12 +257,12 @@ extension OpenAPI.Generator.Contracts {
                 refusals.append(.init(kind: .address, entry: name, reason: .followed))
             }
         }
-        let result = try result(route, symbol, in: full, &types, &written)
+        let answer = try answer(route, symbol, in: full, &types, &written)
         root(draft)
-        let call = OpenAPI.Generator.Call(route: route, name: draft.name, parameters: parameters, inputs: inputs, result: result)
+        let call = OpenAPI.Generator.Call(route: route, name: draft.name, parameters: parameters, inputs: inputs, answer: answer)
         calls.append(call)
         written.requirements.append(
-            "func \(Name.escaped(call.name))(\(call.signature.joined(separator: ", "))) async throws(\(profile.namespace).Failure)\(result)"
+            "func \(Name.escaped(call.name))(\(call.signature.joined(separator: ", "))) async throws(\(profile.namespace).Failure)\(answer.result)"
         )
         let operation = call.name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol)"
         written.routes.append(self.route(call, operation, parts))
@@ -284,6 +284,9 @@ extension OpenAPI.Generator.Contracts {
         case .none, .raw, .media, .other: break
         }
         if case .value(let schema) = route.reply { written.append(("reply", schema)) }
+        for status in route.statuses where status.reply != route.reply {
+            if case .value(let schema) = status.reply { written.append(("reply \(status.code)", schema)) }
+        }
         for (place, schema) in written {
             guard let schema else { continue }
             roots.append(.init(operation: route.key, place: place, schema: schema))
@@ -298,29 +301,88 @@ extension OpenAPI.Generator.Contracts {
         return "HTTP.Body.json(\(type).self, type: \(Name.literal(name[0])), subtype: \(Name.literal(name[1])))"
     }
 
-    private mutating func result(
+    private mutating func answer(
         _ route: Route,
         _ symbol: String,
         in full: String,
         _ types: inout Types,
         _ written: inout Written
-    ) throws(OpenAPI.Error) -> String {
-        switch route.reply {
+    ) throws(OpenAPI.Error) -> OpenAPI.Generator.Answer {
+        guard route.statuses.count > 1 || !route.headers.isEmpty else {
+            return try answer(route.reply, of: route, symbol, in: full, &types, &written)
+        }
+        let holder = "\(full).\(written.reply)"
+        var headers = OpenAPI.Generator.Answer.Coded.nothing
+        if !route.headers.isEmpty {
+            written.replies.append(try types.headers("\(symbol)Headers", route.headers, in: holder, .reply).text)
+            headers = .headers("\(holder).\(symbol)Headers")
+        }
+        var used: Set<String> = ["\(symbol)Headers", "\(symbol)Reply"]
+        var bodies: [(reply: Route.Reply, body: OpenAPI.Generator.Answer.Coded?)] = []
+        let first = route.statuses.filter { $0.reply == route.reply }
+        for status in first + route.statuses.filter({ $0.reply != route.reply }) {
+            guard !bodies.contains(where: { $0.reply == status.reply }) else { continue }
+            let name = status.reply == route.reply ? symbol : symbol + Name.capitalized(status.name)
+            bodies.append((status.reply, try body(status.reply, of: route, name, in: holder, &types, &written, &used)))
+        }
+        let told = route.statuses.map { status in (status, bodies.first { $0.reply == status.reply }?.body) }
+        let modelled = bodies.compactMap(\.body)
+        let body: OpenAPI.Generator.Answer.Coded
+        if modelled.isEmpty {
+            body = .nothing
+        } else if modelled.count == 1, told.allSatisfy({ $0.1 != nil || $0.0.isEmptied }) {
+            body = told.contains { $0.1 == nil } ? modelled[0].optional : modelled[0]
+        } else {
+            types.declare("\(symbol)Reply", in: holder)
+            written.replies.append(
+                "    public enum \(symbol)Reply: Hashable, Sendable {\n"
+                    + told.map { status, body in "        case \(status.name)\(body.map { "(\($0.output))" } ?? "")\n" }.joined() + "    }\n"
+            )
+            body = .cases("\(holder).\(symbol)Reply", told)
+        }
+        let whole = OpenAPI.Generator.Answer.Coded.parts(headers, body)
+        return .init(result: " -> \(whole.output)", body: modelled.isEmpty ? "" : " -> \(body.output)", coder: whole)
+    }
+
+    private mutating func answer(
+        _ reply: Route.Reply,
+        of route: Route,
+        _ symbol: String,
+        in full: String,
+        _ types: inout Types,
+        _ written: inout Written
+    ) throws(OpenAPI.Error) -> OpenAPI.Generator.Answer {
+        var used: Set<String> = []
+        let body = try body(reply, of: route, symbol, in: "\(full).\(written.reply)", &types, &written, &used)
+        let result = body.map { " -> \($0.output)" } ?? ""
+        guard case .raw = reply else { return .init(result: result, body: nil, coder: nil) }
+        return .init(result: result, body: nil, coder: body)
+    }
+
+    private mutating func body(
+        _ reply: Route.Reply,
+        of route: Route,
+        _ name: String,
+        in holder: String,
+        _ types: inout Types,
+        _ written: inout Written,
+        _ used: inout Set<String>
+    ) throws(OpenAPI.Error) -> OpenAPI.Generator.Answer.Coded? {
+        switch reply {
         case .none:
-            return ""
+            return nil
 
         case .raw(let raw):
-            return " -> \(raw.type)"
+            return .raw(raw)
 
         case .other(let media):
             gaps.append(.init(operation: route.key, kind: .reply(media)))
-            return ""
+            return nil
 
         case .value(let schema):
-            var used: Set<String> = []
-            let type = try types.type(schema, named: symbol, in: "\(full).\(written.reply)", .json, &written.replies, &used)
+            let type = try types.type(schema, named: name, in: holder, .json, &written.replies, &used)
             if !type.hasPrefix("\(profile.namespace).") { written.codes = true }
-            return " -> \(type)"
+            return .json(type)
         }
     }
 
@@ -363,19 +425,19 @@ extension OpenAPI.Generator.Contracts {
         lines += call.route.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
         if case .raw(let raw) = call.route.reply, let accept = raw.accept { lines.append(accept) }
         var reply = ""
-        if case .raw(let raw) = call.route.reply {
+        if let coder = call.answer.coder {
             let failure = "\(profile.namespace).Failure"
             reply = """
 
-                    public static var reply: HTTP.Reply.Answer<\(raw.reply), \(failure).Refusal> {
-                        .init(\(raw.answer), or: \(failure).refusal)
+                    public static var reply: HTTP.Reply.Answer<\(coder.type), \(failure).Refusal> {
+                        .init(\(coder.value), or: \(failure).refusal)
                     }
 
                 """
         }
         let origin = call.route.origin.map { ["HTTP.Target.Origin(\(Name.literal($0)))"] } ?? []
         return """
-            extension \(operation): \(call.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation") {
+            extension \(operation): \(call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation") {
                 @HTTP.Route<Input>.Builder
                 public static var route: HTTP.Route<Input> {
             \((lines + parts + origin).map { "        \($0)\n" }.joined())    }

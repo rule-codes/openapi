@@ -10,7 +10,7 @@ extension OpenAPI.Generator {
 
         let inputs: [Input]
 
-        let result: String
+        let answer: Answer
     }
 }
 

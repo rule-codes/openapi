@@ -1,6 +1,6 @@
 extension OpenAPI.Generator {
 
-    enum Raw {
+    enum Raw: Equatable {
 
         case text
 

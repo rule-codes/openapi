@@ -1,0 +1,158 @@
+import OpenAPI_Interface
+import Testing
+
+@Suite struct `OpenAPI.Generator.Answer Tests` {}
+
+extension `OpenAPI.Generator.Answer Tests` {
+
+    static let order = ##""content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}"##
+
+    static let note =
+        #""content": {"application/json": {"schema": {"type": "object", "properties": {"note": {"type": "string"}}}}}"#
+
+    static func status(_ code: String, _ content: String = "", headers: [String] = []) -> String {
+        let headers = headers.isEmpty ? "" : #""headers": {\#(headers.joined(separator: ", "))}"#
+        let parts = [#""description": """#, content, headers].filter { !$0.isEmpty }
+        return #""\#(code)": {\#(parts.joined(separator: ", "))}"#
+    }
+
+    static func header(_ name: String, required: Bool = false, _ schema: String = #"{"type": "string"}"#) -> String {
+        #""\#(name)": {"required": \#(required), "schema": \#(schema)}"#
+    }
+
+    static func output(_ statuses: String..., omitted: [String] = []) throws -> OpenAPI.Generator.Output {
+        try `OpenAPI Interface Tests`.output(
+            paths: #"{"/order": {"get": {"responses": {\#(statuses.joined(separator: ", "))}}}}"#,
+            schemas: #"{"Order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#,
+            profile: .init(namespace: "Shop", omitted: omitted)
+        )
+    }
+
+    static func text(_ output: OpenAPI.Generator.Output) -> String {
+        (output.types.map(\.element) + output.contracts.map(\.element)).joined()
+    }
+}
+
+extension `OpenAPI.Generator.Answer Tests` {
+
+    @Test
+    func `a reply without headers and with one status is its body`() throws {
+        let output = try Self.output(Self.status("200", Self.order))
+        let text = Self.text(output)
+        #expect(text.contains("func get() async throws(Shop.Failure) -> Shop.Order\n"))
+        #expect(!text.contains("HTTP.Reply."))
+        #expect(!text.contains("getReply"))
+    }
+
+    @Test
+    func `the call gives the body, and its reply also the headers`() throws {
+        let headers = [
+            Self.header("Link"), Self.header("X-Remaining", required: true, #"{"type": "integer"}"#),
+            Self.header("Content-Type"),
+        ]
+        let output = try Self.output(Self.status("200", Self.order, headers: headers))
+        let text = Self.text(output)
+        let message = "HTTP.Reply.Message<Shop.API.Order.Reply.GetHeaders, Shop.Order>"
+
+        #expect(output.record.operations["GET /order"] == "order.get()")
+        #expect(output.record.calls["GET /order"] == "order.get")
+        #expect(text.contains("func get() async throws(Shop.Failure) -> \(message)\n"))
+        #expect(
+            text.contains(
+                "public func get() async throws(Shop.Failure) -> Shop.Order { try await self.contract.order.get().body }"
+            )
+        )
+        #expect(
+            text.contains("public func getReply() async throws(Shop.Failure) -> \(message) { try await self.contract.order.get() }")
+        )
+        #expect(text.contains("public var link: String?\n"))
+        #expect(text.contains("public var xRemaining: Int64\n"))
+        #expect(output.replied["GET /order"] == ["Link", "X-Remaining"])
+    }
+
+    @Test
+    func `a header that only one of the statuses has is optional`() throws {
+        let output = try Self.output(
+            Self.status("200", Self.order),
+            Self.status("201", Self.order, headers: [Self.header("Location", required: true)])
+        )
+        #expect(Self.text(output).contains("public var location: String?\n"))
+    }
+
+    @Test
+    func `two statuses with one body are told apart by the reply's status`() throws {
+        let text = Self.text(try Self.output(Self.status("200", Self.order), Self.status("201", Self.order)))
+        #expect(text.contains("-> HTTP.Reply.Message<HTTP.Reply.Nothing, Shop.Order>"))
+        #expect(text.contains("public func get() async throws(Shop.Failure) -> Shop.Order {"))
+    }
+
+    @Test
+    func `a status without content makes the body optional`() throws {
+        let text = Self.text(try Self.output(Self.status("201", Self.order), Self.status("204")))
+        #expect(text.contains("public func get() async throws(Shop.Failure) -> Shop.Order? {"))
+        #expect(text.contains("HTTP.Reply.Optional(HTTP.Reply.JSON(Shop.Order.coder))"))
+    }
+
+    @Test
+    func `statuses with bodies of their own are the cases of one body`() throws {
+        let output = try Self.output(
+            Self.status("200", Self.order),
+            Self.status("202", Self.note),
+            Self.status("204"),
+            Self.status("2XX", Self.note)
+        )
+        let text = Self.text(output)
+        #expect(
+            text.contains(
+                """
+                    public enum GetReply: Hashable, Sendable {
+                        case ok(Shop.Order)
+                        case accepted(Shop.API.Order.Reply.GetAccepted)
+                        case noContent
+                        case success(Shop.API.Order.Reply.GetAccepted)
+                    }
+
+                """
+            )
+        )
+        #expect(text.contains("public func get() async throws(Shop.Failure) -> Shop.API.Order.Reply.GetReply {"))
+        #expect(text.contains("case 204: .noContent\n"))
+        #expect(text.contains("let code) where ![200, 202, 204].contains(code):"))
+    }
+
+    @Test
+    func `a reply without a body gives nothing to the call and its headers to the reply`() throws {
+        let text = Self.text(try Self.output(Self.status("202", headers: [Self.header("Location")])))
+        #expect(text.contains("public func get() async throws(Shop.Failure) { _ = try await self.contract.order.get() }"))
+        #expect(text.contains("-> HTTP.Reply.Message<Shop.API.Order.Reply.GetHeaders, HTTP.Reply.Nothing>"))
+    }
+
+    @Test
+    func `a list of values in a reply header keeps a value it does not have`() throws {
+        let tier = Self.header("X-Tier", #"{"type": "string", "enum": ["flex", "priority"]}"#)
+        let text = Self.text(try Self.output(Self.status("200", Self.order, headers: [tier])))
+        #expect(text.contains("public enum XTier: Hashable, Sendable, Form.Coded, RawRepresentable {"))
+        #expect(text.contains("default: .other(rawValue)"))
+    }
+
+    @Test
+    func `a profile leaves a reply header out by its name`() throws {
+        let status = Self.status("200", Self.order, headers: [Self.header("Link")])
+        let output = try Self.output(status, omitted: ["link"])
+        #expect(!Self.text(output).contains("HTTP.Reply."))
+        #expect(output.replied.isEmpty)
+    }
+
+    @Test
+    func `coverage lists a reply header that the sources do not hold`() throws {
+        let output = try Self.output(Self.status("200", Self.order, headers: [Self.header("Link"), Self.header("X-Meta-*")]))
+        let written = OpenAPI.Generator.Coverage(output, sources: output.modules().flatMap { $0.files.map(\.element) })
+        #expect(written.isComplete)
+
+        let older = try Self.output(Self.status("200", Self.order))
+        let coverage = OpenAPI.Generator.Coverage(output, sources: older.contracts.map(\.element))
+        #expect(coverage.replies == ["GET /order Link", "GET /order X-Meta-*"])
+        #expect(!coverage.isComplete)
+        #expect(coverage.description.hasPrefix("reply header missing: GET /order Link"))
+    }
+}
