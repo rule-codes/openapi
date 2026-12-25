@@ -2,7 +2,7 @@ extension OpenAPI {
 
     public struct Document: Sendable, Hashable {
 
-        public var version: String
+        public var version: Version.Semantic
 
         public var info: OpenAPI.Info
 
@@ -25,7 +25,7 @@ extension OpenAPI {
         public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
 
         public init(
-            version: String,
+            version: Version.Semantic,
             info: OpenAPI.Info,
             dialect: IETF.RFC.`3986`.URI? = nil,
             servers: [OpenAPI.Server]? = nil,

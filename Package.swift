@@ -24,7 +24,9 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-5321", branch: "main"),
         .package(url: "https://github.com/rule-codes/json-schema", branch: "main"),
+        .package(url: "https://github.com/rule-codes/version", branch: "main", traits: ["Parser"]),
         .package(url: "https://github.com/rule-codes/command", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
     ],
@@ -34,7 +36,9 @@ let package = Package(
             dependencies: [
                 .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
                 .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "IETF RFC 5321", package: "ietf-rfc-5321"),
                 .product(name: "JSON Schema", package: "json-schema"),
+                .product(name: "Version", package: "version"),
             ]
         ),
         .target(

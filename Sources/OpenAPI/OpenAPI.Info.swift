@@ -14,13 +14,13 @@ extension OpenAPI {
 
         public var license: OpenAPI.License?
 
-        public var version: String
+        public var version: Version.Opaque
 
         public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
 
         public init(
             title: String,
-            version: String,
+            version: Version.Opaque,
             summary: String? = nil,
             description: String? = nil,
             terms: IETF.RFC.`3986`.URI? = nil,

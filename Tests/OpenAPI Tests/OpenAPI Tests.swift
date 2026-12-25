@@ -131,6 +131,22 @@ extension `OpenAPI Tests` {
     }
 
     @Test
+    func `a version of the specification that is none and an address that is none are refused, and any version of the API is kept`() throws {
+        let unversioned: IETF.RFC.`8259`.Value = ["openapi": "three", "info": ["title": "t", "version": "1"]]
+        let unaddressed: IETF.RFC.`8259`.Value = [
+            "openapi": "3.1.0", "info": ["title": "t", "version": "1", "contact": ["email": "nobody"]],
+        ]
+        let free: IETF.RFC.`8259`.Value = ["openapi": "3.0.3", "info": ["title": "t", "version": "2025-03-31.basil"]]
+
+        #expect(throws: OpenAPI.Error.unexpected("three", at: .init(["openapi"]))) { try OpenAPI.Document(unversioned) }
+        #expect(throws: OpenAPI.Error.unexpected("nobody", at: .init(["info", "contact", "email"]))) {
+            try OpenAPI.Document(unaddressed)
+        }
+        #expect(try OpenAPI.Document(free).version == Version.Semantic(major: 3, minor: 0, patch: 3))
+        #expect(try OpenAPI.Document(free).info.version == Version.Opaque("2025-03-31.basil"))
+    }
+
+    @Test
     func `a reference that leads nowhere or to itself is refused`() throws {
         let document = try OpenAPI.Document(Fixture.complete.value())
         for name in ["loop", "none"] {

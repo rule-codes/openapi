@@ -6,14 +6,14 @@ extension OpenAPI {
 
         public var url: IETF.RFC.`3986`.URI?
 
-        public var email: String?
+        public var email: IETF.RFC.`5321`.EmailAddress?
 
         public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
 
         public init(
             name: String? = nil,
             url: IETF.RFC.`3986`.URI? = nil,
-            email: String? = nil,
+            email: IETF.RFC.`5321`.EmailAddress? = nil,
             extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
         ) {
             self.name = name
