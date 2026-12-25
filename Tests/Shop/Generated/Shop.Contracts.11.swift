@@ -1,127 +1,62 @@
 #if Compiled
-    public import Byte
-    import Coder_Macros
-    public import Form
-    public import Form_Macros
     public import HTTP
-    public import HTTP_Router
-    public import HTTP_Router_Form
+    import HTTP_Router
     public import HTTP_Router_Interface
+    public import HTTP_Router_JSON
     public import HTTP_Router_Reply
-    public import IETF_RFC_9110
+    public import HTTP_Router_Stream
+    import IETF_RFC_9110
     public import Interface
+    public import JSON
+    public import JSON_Macros
     public import Shop_Types
 
     extension ShopContracts.API {
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct Raw: Raw.Interface, Sendable {
+        public struct Chat: Chat.Interface, Sendable {
             public protocol Interface {
-                func get(fileId: String) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Raw.Reply.GetHeaders, [Byte]>
-                func head(fileId: String) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Raw.Reply.HeadHeaders, HTTP.Reply.Nothing>
+                func createStream(_ request: ShopContracts.API.Chat.Request.Create) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure>
+                func create(_ request: ShopContracts.API.Chat.Request.Create) async throws(Shop.Failure) -> Shop.Buyer
             }
         }
     }
 
-    extension ShopContracts.API.Raw: HTTP.Interface {}
+    extension ShopContracts.API.Chat: HTTP.Interface {}
 
-    extension ShopContracts.API.Raw.Get: HTTP.Operation {
+    extension ShopContracts.API.Chat.Create: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
-            .get
-            "v1/raw"
-            \.fileId
-        }
-
-        public static var reply: HTTP.Reply.Answer<HTTP.Reply.Parts<HTTP.Header.Form<HTTP.Router.Response, ShopContracts.API.Raw.Reply.GetHeaders>, HTTP.Reply.Octets>, Shop.Failure.Refusal> {
-            .init(HTTP.Reply.Parts(HTTP.Header.reply(ShopContracts.API.Raw.Reply.GetHeaders.self), HTTP.Reply.Octets()), or: Shop.Failure.refusal)
+            .post
+            "v1/chat"
+            HTTP.Body.json(ShopContracts.API.Chat.Request.Create.self, marking: "stream", as: false)
         }
     }
 
-    extension ShopContracts.API.Raw.Head: HTTP.Operation {
+    extension ShopContracts.API.Chat.CreateStream: HTTP.Streaming {
+        public typealias Part = Shop.Answer
+
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
-            .head
-            "v1/raw"
-            \.fileId
+            .post
+            "v1/chat"
+            HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: "text/event-stream"))
+            HTTP.Body.json(ShopContracts.API.Chat.Request.Create.self, marking: "stream", as: true)
         }
 
-        public static var reply: HTTP.Reply.Answer<HTTP.Reply.Parts<HTTP.Header.Form<HTTP.Router.Response, ShopContracts.API.Raw.Reply.HeadHeaders>, HTTP.Reply.Nothing>, Shop.Failure.Refusal> {
-            .init(HTTP.Reply.Parts(HTTP.Header.reply(ShopContracts.API.Raw.Reply.HeadHeaders.self), HTTP.Reply.Nothing()), or: Shop.Failure.refusal)
-        }
+        public static var stream: HTTP.Reply.Stream { .init(.events) }
     }
 
-    extension ShopContracts.API.Raw {
-        public enum Reply {}
+    extension ShopContracts.API.Chat {
+        public enum Request {}
     }
 
-    extension ShopContracts.API.Raw.Reply {
-        public struct GetHeaders: Hashable, Sendable, HTTP.Header.Record {
-            public var contentType: String?
+    extension ShopContracts.API.Chat.Request {
+        @Coded(keys: .snake, nulls: .omitted)
+        public struct Create: Hashable, Sendable, JSON.Coded {
+            public var question: String
 
-            public init(contentType: String? = nil) {
-                self.contentType = contentType
-            }
-        }
-    }
-
-    extension ShopContracts.API.Raw.Reply {
-        public struct HeadHeaders: Hashable, Sendable, HTTP.Header.Record {
-            public var contentType: String?
-
-            public init(contentType: String? = nil) {
-                self.contentType = contentType
-            }
-        }
-    }
-
-    extension ShopContracts.API.Raw.Reply.GetHeaders {
-        public static var names: [String] { ["Content-Type"] }
-        public static var lists: [String] { [] }
-        public static var prefixes: [String] { [] }
-
-        public init(values: Values, prefixed: [String: [String: String]]) {
-            self.init(contentType: values.contentType)
-        }
-
-        public var values: Values { .init(contentType: contentType) }
-
-        public var prefixed: [String: [String: String]] { [:] }
-    }
-
-    extension ShopContracts.API.Raw.Reply.GetHeaders {
-        @Form(keys: .snake, arrays: .repeated)
-        public struct Values: Hashable, Sendable, Form.Coded {
-            @Named("Content-Type")
-            public var contentType: String?
-
-            public init(contentType: String? = nil) {
-                self.contentType = contentType
-            }
-        }
-    }
-
-    extension ShopContracts.API.Raw.Reply.HeadHeaders {
-        public static var names: [String] { ["Content-Type"] }
-        public static var lists: [String] { [] }
-        public static var prefixes: [String] { [] }
-
-        public init(values: Values, prefixed: [String: [String: String]]) {
-            self.init(contentType: values.contentType)
-        }
-
-        public var values: Values { .init(contentType: contentType) }
-
-        public var prefixed: [String: [String: String]] { [:] }
-    }
-
-    extension ShopContracts.API.Raw.Reply.HeadHeaders {
-        @Form(keys: .snake, arrays: .repeated)
-        public struct Values: Hashable, Sendable, Form.Coded {
-            @Named("Content-Type")
-            public var contentType: String?
-
-            public init(contentType: String? = nil) {
-                self.contentType = contentType
+            public init(question: String) {
+                self.question = question
             }
         }
     }

@@ -140,6 +140,18 @@ A string whose `format` the description states is a typed value. `byte` and `bas
 | `int64` in text | `Int64` |
 | `currency` | ``ISO.`4217`.Code`` |
 
+`import <Namespace>` is enough to make, read and compare each of these values:
+
+```swift
+import Mem0
+
+let memory = try await mem0.v1.memory(.init(text: "2c4d1f44-4f7b-4b2f-9f6e-7b5b4f5a1234")).get()
+memory.createdAt?.text      // the date-time as it was sent
+memory.createdAt?.value     // the same as an IETF.RFC.`3339`.DateTime
+```
+
+For that the generated modules export the modules of the values their calls take and give, and no others: the type and its coding for a format, `JSON` for a value the description leaves open, and http-router's modules for a file, a whole reply and a stream.
+
 A string of any other format is a `String`. So is a path parameter that is only part of its segment, or that keeps its slashes.
 
 Why the text is kept: a vendor sends values that break the format its own description states, and one of them must not make a whole reply unreadable. The examples in the descriptions of GitHub, Docker and Mailgun (25 December 2026) break it in 8 of 2,407 date-times and 5 of 13,266 URIs. No example of the other formats breaks it, but those are few (60 emails, 49 dates, 33 templates, 5 UUIDs) or none, which does not show that a vendor never sends one. The date-time type alone would also rewrite 83 valid texts, such as one that ends in `.000Z`. Base64 has no such count, and stays the plain type.

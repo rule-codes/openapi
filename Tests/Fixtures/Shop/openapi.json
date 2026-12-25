@@ -100,6 +100,27 @@
         }}}}}
       }
     },
+    "/samples/{sample_id}": {
+      "post": {
+        "parameters": [
+          {"name": "sample_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "since", "in": "query", "schema": {"type": "string", "format": "date-time"}},
+          {"name": "X-Trace", "in": "header", "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/sample"}}}},
+        "responses": {"200": {
+          "description": "",
+          "headers": {"X-Next": {"required": true, "schema": {"type": "string", "format": "date-time"}}},
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/sample"}}}
+        }}
+      }
+    },
+    "/samples/{sample_id}/changes": {
+      "get": {
+        "parameters": [{"name": "sample_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {"200": {"description": "", "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/sample"}}}}}
+      }
+    },
     "/chat": {
       "post": {
         "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["question"], "properties": {
@@ -206,6 +227,26 @@
           {"type": "object", "required": ["Size"], "additionalProperties": false, "properties": {"Size": {"type": "integer"}}}
         ]},
         "Parent": {"$ref": "#/components/schemas/grant"}
+      }},
+      "sample": {"type": "object", "properties": {
+        "at": {"type": "string", "format": "date-time"},
+        "day": {"type": "string", "format": "date"},
+        "hour": {"type": "string", "format": "time"},
+        "key": {"type": "string", "format": "uuid"},
+        "link": {"type": "string", "format": "uri"},
+        "pattern": {"type": "string", "format": "uri-template"},
+        "mail": {"type": "string", "format": "email"},
+        "host": {"type": "string", "format": "hostname"},
+        "near": {"type": "string", "format": "ipv4"},
+        "far": {"type": "string", "format": "ipv6"},
+        "price": {"type": "string", "format": "decimal"},
+        "total": {"type": "string", "format": "int64"},
+        "currency": {"type": "string", "format": "currency"},
+        "language": {"type": "string", "format": "language"},
+        "seal": {"type": "string", "format": "byte"},
+        "token": {"type": "string", "format": "base64url"},
+        "owner": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "integer"}]},
+        "extra": {}
       }},
       "answer": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, "done": {"type": "boolean"}}},
       "event": {"anyOf": [{"$ref": "#/components/schemas/order"}, {"$ref": "#/components/schemas/buyer"}, {"$ref": "#/components/schemas/attachment"}]}

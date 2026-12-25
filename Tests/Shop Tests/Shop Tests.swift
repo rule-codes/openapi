@@ -34,11 +34,19 @@
 
     extension `Shop Tests` {
 
+        static let language = OpenAPI.Generator.Profile.FormatType(
+            type: "IETF.RFC.`5646`.Tag",
+            module: "IETF_RFC_5646",
+            json: "JSON_IETF_RFC_5646",
+            form: "Form_IETF_RFC_5646"
+        )
+
         @Test
         func `the code compiled here is what the generator writes, indented under the condition`() throws {
             let description = try #require(try Self.text("Fixtures/Shop/openapi.json"))
             let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(description.utf8.map { Byte($0) }))
-            for module in try OpenAPI.Generator(document, profile: .init(namespace: "Shop")).output().modules() {
+            let profile = OpenAPI.Generator.Profile(namespace: "Shop", formatTypes: ["language": Self.language])
+            for module in try OpenAPI.Generator(document, profile: profile).output().modules() {
                 for (name, text) in module.files {
                     let lines = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()
                     let written = "#if Compiled\n" + lines.map { $0.isEmpty ? "\n" : "    \($0)\n" }.joined() + "#endif\n"

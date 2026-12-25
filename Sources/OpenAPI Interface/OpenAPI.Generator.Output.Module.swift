@@ -18,6 +18,7 @@ extension OpenAPI.Generator.Output {
         let layers = Layers(self.types, of: namespace, within: types)
         let lower = layers.names.map(Self.imported)
         var modules: [Module] = []
+        var below: Set<String> = []
         for (number, name) in layers.names.enumerated() {
             let isTop = number == layers.names.count - 1
             let declarations = self.types.filter { $0.name.hasPrefix("Types.") && layers.layer(String($0.name.dropFirst("Types.".count))) == number }
@@ -27,7 +28,9 @@ extension OpenAPI.Generator.Output {
                     return declaration
                 }
             var files: OpenAPI.Map<String> = [:]
-            if isTop, number > 0 { files["Exports"] = Self.exports(lower.dropLast()) }
+            let passed = passed(declarations).subtracting(below)
+            below.formUnion(passed)
+            if isTop && number > 0 || !passed.isEmpty { files["Exports"] = Self.exports((isTop ? lower.dropLast() : []) + passed) }
             if number == 0, let support = self.types["Support"], !support.isEmpty { files["Support"] = support }
             for (name, text) in Self.packed(declarations, into: limit, named: "Types") { files[name] = text }
             if files.isEmpty { files["Support"] = "extension \(namespace) {}\n" }
@@ -51,12 +54,19 @@ extension OpenAPI.Generator.Output {
             let isLast = number + 1 == names.count
             let areas = number < root ? [] : names[..<(isLast ? number : root)].map(Self.imported)
             var files: OpenAPI.Map<String> = [:]
-            if number <= root || isLast { files["Exports"] = Self.exports(lower.suffix(1) + areas) }
+            let passed = passed(placed[number]).subtracting(below)
+            let own = number <= root || isLast ? lower.suffix(1) + areas : []
+            if !own.isEmpty || !passed.isEmpty { files["Exports"] = Self.exports(own + passed) }
             if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: lower[0]) }
             for (name, text) in Self.packed(placed[number], into: limit, named: "Contracts") { files[name] = text }
             modules.append(Module(name: name, files: files))
         }
         return modules
+    }
+
+    private func passed(_ declarations: [Declaration]) -> Set<String> {
+        let imported = declarations.reduce(into: Set<String>()) { $0.formUnion($1.imports.keys) }
+        return Surface(declarations.map(\.text)).modules(importing: imported, formats: formats)
     }
 
     private static func exports(_ modules: some Swift::Sequence<String>) -> String {

@@ -168,3 +168,38 @@ import Testing
         #expect(throws: OpenAPI.Error.self) { try OpenAPI.Generator.Profile(value) }
     }
 }
+
+extension `OpenAPI.Generator.Format Tests` {
+
+    private static func exports(_ parameters: String, reply: String = #"{"type": "string"}"#) throws -> [String] {
+        let output = try Shop.output(
+            paths: #"""
+                {"/items": {"get": {
+                    "parameters": [\#(parameters)],
+                    "responses": {"200": {"description": "", "content": {"application/json": {"schema": \#(reply)}}}}}}}
+                """#
+        )
+        return output.modules().flatMap { module in
+            (module.files["Exports"] ?? "").split(separator: "\n").compactMap { $0.split(separator: " ").last.map(String.init) }
+        }
+    }
+
+    @Test
+    func `the modules of a value a call takes are exported, with the coding that reads it from text`() throws {
+        let query = #"{"name": "after", "in": "query", "schema": {"type": "string", "format": "uuid"}}"#
+        let exports = try Self.exports(query)
+        #expect(exports.contains("Coder") && exports.contains("IETF_RFC_9562"))
+        #expect(exports.contains("JSON_IETF_RFC_9562") || exports.contains("Form_IETF_RFC_4122"))
+    }
+
+    @Test
+    func `the module of an open value in a reply is exported`() throws {
+        #expect(try Self.exports("", reply: #"{"type": "object", "properties": {"extra": {}}}"#) == ["JSON", "Shop_Types"])
+    }
+
+    @Test
+    func `a call of plain text exports no module of another package`() throws {
+        let query = #"{"name": "after", "in": "query", "schema": {"type": "string"}}"#
+        #expect(try Self.exports(query) == ["Shop_Types"])
+    }
+}

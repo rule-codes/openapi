@@ -2,12 +2,12 @@
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Raw: Sendable {
+        public struct Samples: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
     extension Shop.Path {
-        public var raw: Shop.Path.Raw { .init(contract: contract) }
+        public var samples: Shop.Path.Samples { .init(contract: contract) }
     }
 #endif
