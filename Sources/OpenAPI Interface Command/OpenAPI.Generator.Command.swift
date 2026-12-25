@@ -31,8 +31,8 @@
                     values that tell a member of a union where the description does not say them; formats: by schema and property, \
                     the format of a property the description states only in prose, or text where the format it states is wrong; further descriptions whose \
                     paths and components are joined to the first (also); corrections merged into the description, where \
-                    null takes a member out; placeholders, the JSON pointers of examples and defaults whose text generate replaces by \
-                    "placeholder" in the description file itself; and oneModule, which writes types and contracts into one target. Header parameters \
+                    null takes a member out; and placeholders, the JSON pointers of examples and defaults whose text generate replaces by \
+                    "placeholder" in the description file itself. Header parameters \
                     and reply headers the package leaves out are listed by name (omitted), and path parameters that keep their slashes, where the \
                     description does not mark them, too (reserved), and those that hold a whole address with its query (addresses). In \
                     spelling, verb is the character before an action at the end of a path, as in Google's {name}:publish.

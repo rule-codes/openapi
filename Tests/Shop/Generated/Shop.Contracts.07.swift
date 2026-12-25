@@ -10,55 +10,55 @@
     public import Shop_Types
     public import XML
 
-    extension Shop {
-        @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+    extension ShopContracts {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct API: API.Interface, Sendable {
             public protocol Interface {
-                var counters: Shop.API.Counters { get }
-                var orders: Shop.API.Orders { get }
-                var files: Shop.API.Files { get }
-                var grants: Shop.API.Grants { get }
-                func assumeRole(_ request: Shop.API.Request.AssumeRole) async throws(Shop.Failure) -> Shop.API.Reply.AssumeRole
+                var counters: ShopContracts.API.Counters { get }
+                var orders: ShopContracts.API.Orders { get }
+                var files: ShopContracts.API.Files { get }
+                var grants: ShopContracts.API.Grants { get }
+                func assumeRole(_ request: ShopContracts.API.Request.AssumeRole) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole
             }
         }
     }
 
-    extension Shop.API: HTTP.Interface {}
+    extension ShopContracts.API: HTTP.Interface {}
 
-    extension Shop.API.AssumeRole: HTTP.Operation {
+    extension ShopContracts.API.AssumeRole: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .post
             "v1"
-            HTTP.Body.form(Shop.API.Request.AssumeRole.self, in: .dotted, marks: ["Action": "AssumeRole", "Version": "1"])
+            HTTP.Body.form(ShopContracts.API.Request.AssumeRole.self, in: .dotted, marks: ["Action": "AssumeRole", "Version": "1"])
         }
 
-        public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<Shop.API.Reply.AssumeRole>, Shop.Failure.Refusal> {
-            .init(HTTP.Reply.XML(Shop.API.Reply.AssumeRole.markup, as: "AssumeRoleResult", within: "AssumeRoleResponse"), or: Shop.Failure.refusal)
+        public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<ShopContracts.API.Reply.AssumeRole>, Shop.Failure.Refusal> {
+            .init(HTTP.Reply.XML(ShopContracts.API.Reply.AssumeRole.markup, as: "AssumeRoleResult", within: "AssumeRoleResponse"), or: Shop.Failure.refusal)
         }
     }
 
-    extension Shop.API {
+    extension ShopContracts.API {
         public enum Request {}
     }
 
-    extension Shop.API.Request {
+    extension ShopContracts.API.Request {
         public struct AssumeRole: Hashable, Sendable, Form.Coded {
             public var role: String
-            public var tags: [Shop.API.Request.AssumeRole.Tags]?
+            public var tags: [ShopContracts.API.Request.AssumeRole.Tags]?
 
-            public init(role: String, tags: [Shop.API.Request.AssumeRole.Tags]? = nil) {
+            public init(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) {
                 self.role = role
                 self.tags = tags
             }
         }
     }
 
-    extension Shop.API {
+    extension ShopContracts.API {
         public enum Reply {}
     }
 
-    extension Shop.API.Reply {
+    extension ShopContracts.API.Reply {
         public struct AssumeRole: Hashable, Sendable, XML.Coded {
             public var arn: String
 
@@ -68,7 +68,7 @@
         }
     }
 
-    extension Shop.API.Request.AssumeRole.Tags {
+    extension ShopContracts.API.Request.AssumeRole.Tags {
         public static var fields: Shop.Choices<Self> {
             .init(
                 read: { (node: Form.Node) throws(Form.Error) in
@@ -85,26 +85,26 @@
         }
     }
 
-    extension Shop.API.Request.AssumeRole {
+    extension ShopContracts.API.Request.AssumeRole {
         public static var fields: Shop.Choices<Self> {
             .init(
                 read: { (node: Form.Node) throws(Form.Error) in
                     Self(
                         role: try Form.Member("Role", String.fields).read(from: node),
-                        tags: try Form.Member("Tags", Form.Optional(Form.Numbered(Shop.API.Request.AssumeRole.Tags.fields, under: "member"))).read(from: node)
+                        tags: try Form.Member("Tags", Form.Optional(Form.Numbered(ShopContracts.API.Request.AssumeRole.Tags.fields, under: "member"))).read(from: node)
                     )
                 },
                 write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
                     var members: [Form.Node.Member] = []
                     try Form.Member("Role", String.fields).write(value.role, into: &members)
-                    try Form.Member("Tags", Form.Optional(Form.Numbered(Shop.API.Request.AssumeRole.Tags.fields, under: "member"))).write(value.tags, into: &members)
+                    try Form.Member("Tags", Form.Optional(Form.Numbered(ShopContracts.API.Request.AssumeRole.Tags.fields, under: "member"))).write(value.tags, into: &members)
                     node = Form.Node(record: members)
                 }
             )
         }
     }
 
-    extension Shop.API.Request.AssumeRole {
+    extension ShopContracts.API.Request.AssumeRole {
         public struct Tags: Hashable, Sendable, Form.Coded {
             public var key: String
 
@@ -114,7 +114,7 @@
         }
     }
 
-    extension Shop.API.Reply.AssumeRole {
+    extension ShopContracts.API.Reply.AssumeRole {
         public static var markup: XML.Coder<Self> {
             .init(
                 read: { (xml: XML) throws(XML.Error) in

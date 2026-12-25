@@ -11,32 +11,32 @@
     import JSON
     public import Shop_Types
 
-    extension Shop.API {
-        @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+    extension ShopContracts.API {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Files: Files.Interface, Sendable {
             public protocol Interface {
-                var content: Shop.API.Files.Content { get }
-                func create(_ request: Shop.API.Files.Request.Create) async throws(Shop.Failure) -> Shop.Attachment
+                var content: ShopContracts.API.Files.Content { get }
+                func create(_ request: ShopContracts.API.Files.Request.Create) async throws(Shop.Failure) -> Shop.Attachment
             }
         }
     }
 
-    extension Shop.API.Files: HTTP.Interface {}
+    extension ShopContracts.API.Files: HTTP.Interface {}
 
-    extension Shop.API.Files.Create: HTTP.Operation {
+    extension ShopContracts.API.Files.Create: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .post
             "v1/files"
-            HTTP.Body.multipart(Shop.API.Files.Request.Create.self)
+            HTTP.Body.multipart(ShopContracts.API.Files.Request.Create.self)
         }
     }
 
-    extension Shop.API.Files {
+    extension ShopContracts.API.Files {
         public enum Request {}
     }
 
-    extension Shop.API.Files.Request {
+    extension ShopContracts.API.Files.Request {
         public struct Create: Hashable, Sendable, HTTP.Body.Multipart.Upload {
             public var file: HTTP.Body.Multipart.File
             public var purpose: String
@@ -48,7 +48,7 @@
         }
     }
 
-    extension Shop.API.Files.Request.Create {
+    extension ShopContracts.API.Files.Request.Create {
         public init?(values: Values, files: [String: [HTTP.Body.Multipart.File]]) {
             guard let file = files["file"]?.first else { return nil }
             self.init(file: file, purpose: values.purpose)
@@ -63,7 +63,7 @@
         }
     }
 
-    extension Shop.API.Files.Request.Create {
+    extension ShopContracts.API.Files.Request.Create {
         @Form(keys: .snake, arrays: .repeated)
         public struct Values: Hashable, Sendable, Form.Coded {
             public var purpose: String

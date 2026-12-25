@@ -13,39 +13,39 @@
     public import JSON_Macros
     public import Shop_Types
 
-    extension Shop.API {
-        @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+    extension ShopContracts.API {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Counters: Counters.Interface, Sendable {
             public protocol Interface {
                 func update(
                     counterId: UInt64,
-                    _ query: Shop.API.Counters.Request.UpdateQuery,
-                    _ headers: Shop.API.Counters.Request.UpdateHeaders,
-                    _ request: Shop.API.Counters.Request.Update
+                    _ query: ShopContracts.API.Counters.Request.UpdateQuery,
+                    _ headers: ShopContracts.API.Counters.Request.UpdateHeaders,
+                    _ request: ShopContracts.API.Counters.Request.Update
                 ) async throws(Shop.Failure) -> Shop.Counter
             }
         }
     }
 
-    extension Shop.API.Counters: HTTP.Interface {}
+    extension ShopContracts.API.Counters: HTTP.Interface {}
 
-    extension Shop.API.Counters.Update: HTTP.Operation {
+    extension ShopContracts.API.Counters.Update: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .post
             "v1/counters"
             \.counterId
-            HTTP.Query.form(Shop.API.Counters.Request.UpdateQuery.self)
-            HTTP.Header.record(Shop.API.Counters.Request.UpdateHeaders.self)
-            HTTP.Body.json(Shop.API.Counters.Request.Update.self)
+            HTTP.Query.form(ShopContracts.API.Counters.Request.UpdateQuery.self)
+            HTTP.Header.record(ShopContracts.API.Counters.Request.UpdateHeaders.self)
+            HTTP.Body.json(ShopContracts.API.Counters.Request.Update.self)
         }
     }
 
-    extension Shop.API.Counters {
+    extension ShopContracts.API.Counters {
         public enum Request {}
     }
 
-    extension Shop.API.Counters.Request {
+    extension ShopContracts.API.Counters.Request {
         @Form(keys: .snake, arrays: .repeated)
         public struct UpdateQuery: Hashable, Sendable, Form.Coded {
             public var since: UInt64?
@@ -56,7 +56,7 @@
         }
     }
 
-    extension Shop.API.Counters.Request {
+    extension ShopContracts.API.Counters.Request {
         public struct UpdateHeaders: Hashable, Sendable, HTTP.Header.Record {
             public var xShard: UInt32?
 
@@ -66,7 +66,7 @@
         }
     }
 
-    extension Shop.API.Counters.Request {
+    extension ShopContracts.API.Counters.Request {
         @Coded(keys: .snake, nulls: .omitted)
         public struct Update: Hashable, Sendable, JSON.Coded {
             public var value: UInt64
@@ -74,9 +74,9 @@
             public var many: UInt32?
             public var size: UInt?
             public var steps: [UInt64]?
-            public var status: Shop.API.Counters.Request.Update.Status?
+            public var status: ShopContracts.API.Counters.Request.Update.Status?
 
-            public init(value: UInt64, small: Int32? = nil, many: UInt32? = nil, size: UInt? = nil, steps: [UInt64]? = nil, status: Shop.API.Counters.Request.Update.Status? = nil) {
+            public init(value: UInt64, small: Int32? = nil, many: UInt32? = nil, size: UInt? = nil, steps: [UInt64]? = nil, status: ShopContracts.API.Counters.Request.Update.Status? = nil) {
                 self.value = value
                 self.small = small
                 self.many = many
@@ -87,7 +87,7 @@
         }
     }
 
-    extension Shop.API.Counters.Request.UpdateHeaders {
+    extension ShopContracts.API.Counters.Request.UpdateHeaders {
         public static var names: [String] { ["x-shard"] }
         public static var lists: [String] { [] }
         public static var prefixes: [String] { [] }
@@ -101,7 +101,7 @@
         public var prefixed: [String: [String: String]] { [:] }
     }
 
-    extension Shop.API.Counters.Request.UpdateHeaders {
+    extension ShopContracts.API.Counters.Request.UpdateHeaders {
         @Form(keys: .snake, arrays: .repeated)
         public struct Values: Hashable, Sendable, Form.Coded {
             @Named("x-shard")
@@ -113,7 +113,7 @@
         }
     }
 
-    extension Shop.API.Counters.Request.Update.Status {
+    extension ShopContracts.API.Counters.Request.Update.Status {
         public init(rawValue: String) {
             self =
                 switch rawValue {
@@ -136,7 +136,7 @@
         }
     }
 
-    extension Shop.API.Counters.Request.Update {
+    extension ShopContracts.API.Counters.Request.Update {
         public enum Status: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
             case pendingValue
             case pending

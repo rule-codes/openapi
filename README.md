@@ -19,7 +19,17 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `OpenAPI Interface` (library), which writes the Swift source of an `@Interface` client of the API a description gives: its contracts with their routes, its types, and a chain of calls over them
 - `OpenAPI Interface Command` (library), the command `OpenAPI.Generator.Command.main()` with which a vendor's package writes its interface from the description it keeps (`generate`), and lists what it lacks (`coverage`)
 
-`generate` writes two modules, each into the `Generated` folder of its target under `Sources`: `<Namespace> Types` with the named types, and `<Namespace>` with the contracts, their routes and the chain, which exports the first. The vendor's package declares both targets, declares `enum <Namespace>` in the first and its failure type in the second, and offers one product of the second. A profile with `"oneModule": true` writes both into the `<Namespace>` target instead: across two modules, the compiler reads the call types of the contracts as not copyable. Each module is spread over at most 600 files of about equal size. A profile's `"module"` names the second module and its folder where that is not the namespace, as for a namespace another package declares. A schema no operation refers to is written only when `"records"` names it.
+`generate` writes at least two modules, each into the `Generated` folder of its target under `Sources`:
+
+- `<Namespace> Types`, the named types. Where they are large, the types that others are made of stand in `<Namespace> Types 1`, `2` and so on below it, and it exports those.
+- `<Namespace> Contracts 1`, `2` and so on, only where the API is large: the contracts and routes of whole areas, in modules of about equal size. An area too large for one module gives its own areas modules in the same way, and a contract that is large by itself its request types.
+- `<Namespace>`, the root contract `<Namespace>.API`, the areas that have no module of their own, and the chain of calls. It exports the others, so a user imports this one alone.
+
+The vendor's package declares a target for each folder and offers one product of `<Namespace>`. It declares `enum <Namespace>` in the lowest module of types (`<Namespace> Types 1`, or `<Namespace> Types` where there is one) and its failure type in `<Namespace> Types`.
+
+Each module of contracts declares a type of its own that holds them. `Shop.API.Orders` is another name of `ShopContracts1.Orders`, and an extension of either is one of both. A user of one area alone imports `Shop Contracts 1` and writes the second name; which number an area has can change when the package is generated again.
+
+Each module is spread over at most 600 files of about equal size. A profile's `"module"` names the last module and its folder, and opens the names of the contracts' modules, where that is not the namespace, as for a namespace another package declares. A schema no operation refers to is written only when `"records"` names it.
 
 Operations that share a method and an address are told apart in the description's path: `/#X-Amz-Target=Shop.GetItem` sends that header with the call, and takes its name from its `operationId`; `/layers?find=Version` sends that query. A query value that is the operation's `operationId` gives the call its name. A GET whose operation has `x-lists: true` is named `list`, also where its reply does not show that it is a list, and one with `x-lists: false` is named `get`, also where its reply looks like a list. Without `x-lists` the reply decides.
 

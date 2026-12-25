@@ -3,9 +3,9 @@
 
     extension Shop {
         public struct Path: Sendable {
-            let contract: Shop.API
+            let contract: ShopContracts.API
 
-            public init(_ api: Shop.API) { contract = api }
+            public init(_ api: ShopContracts.API) { contract = api }
         }
     }
 
@@ -24,8 +24,8 @@
 
         public func file(_ fileId: String) -> Shop.Path.File { .init(contract: contract, fileId: fileId) }
 
-        public func assumeRole(role: String, tags: [Shop.API.Request.AssumeRole.Tags]? = nil) async throws(Shop.Failure) -> Shop.API.Reply.AssumeRole {
-            try await self.contract.assumeRole(Shop.API.Request.AssumeRole(role: role, tags: tags))
+        public func assumeRole(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole {
+            try await self.contract.assumeRole(ShopContracts.API.Request.AssumeRole(role: role, tags: tags))
         }
     }
 #endif

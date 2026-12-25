@@ -147,7 +147,7 @@ extension `OpenAPI Interface Tests` {
             text.hasSuffix(
                 """
                 extension Shop.API {
-                    @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+                    @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
                     public struct Orders: Orders.Interface, Sendable {
                         public protocol Interface {
                             func get(id: String) async throws(Shop.Failure) -> String
@@ -179,7 +179,7 @@ extension `OpenAPI Interface Tests` {
         #expect(path.contains("public func order(_ orderId: String) -> Shop.Path.Order {"))
         let items = try #require(output.contracts["Path.Items"])
         #expect(items.contains("public func callAsFunction(_ id: String) -> Shop.Path.Items.Item {"))
-        #expect(items.contains("{ try await self.contract.items.get(id: self.id) }"))
+        #expect(output.contracts["Path.Items.Item"]?.contains("{ try await self.contract.items.get(id: self.id) }") == true)
     }
 }
 
@@ -366,7 +366,7 @@ extension `OpenAPI Interface Tests` {
     func `a file's declarations are packed together, so that no packed file imports a macro it does not use`() throws {
         let order = #"{"type": "object", "properties": {"state": {"type": "string", "enum": ["open", "paid"]}}}"#
         let output = try Self.output(paths: "{}", schemas: #"{"order": \#(order)}"#)
-        let types = try #require(output.modules(files: 600).first)
+        let types = try #require(output.modules(files: 600, types: 1_000_000, contracts: 1_000_000).first)
 
         for (_, text) in types.files {
             #expect(!text.contains("import JSON_Macros") || text.contains("@Coded("))
@@ -582,24 +582,73 @@ extension `OpenAPI Interface Tests` {
         #expect(modules.first?.files["Support"] == nil)
         #expect(modules.last?.files["Exports"] == "@_exported public import Shop_Types\n")
         #expect(modules.first?.files.map(\.element).joined().contains("public struct Order: ") == true)
-        let contracts = try #require(modules.last?.files.filter { $0.name != "Exports" })
-        #expect(contracts.allSatisfy { $0.element.contains("public import Shop_Types\n") })
+        let contracts = try #require(modules.last?.files.filter { $0.name.hasPrefix("Contracts.") })
+        #expect(contracts.map(\.element).allSatisfy { $0.contains("Shop.") == $0.contains("public import Shop_Types\n") })
+    }
+
+    static let areas = """
+        {"/orders": {"get": \(operation())}, "/orders/{id}/notes": {"get": \(operation())}, "/items": {"get": \(operation())}, "/shops": {"get": \(operation())}}
+        """
+
+    @Test
+    func `the contracts of a small interface stand in one module, under a type of that module`() throws {
+        let modules = try Self.output(paths: Self.areas).modules()
+        #expect(modules.map(\.name) == ["Shop Types", "Shop"])
+        let holder = try #require(modules.last?.files["Contracts"])
+        #expect(holder.contains("public enum ShopContracts {}"))
+        #expect(holder.contains("extension Shop {\n    public typealias API = ShopContracts.API\n}"))
+        let written = modules.flatMap { $0.files.map(\.element) }.joined()
+        #expect(written.contains("extension ShopContracts.API.Orders: HTTP.Interface {}"))
+        #expect(!written.contains("extension Shop.API"))
     }
 
     @Test
-    func `a profile that asks for one module gets the types and the contracts in the namespace's module`() throws {
-        let reply = ##"{"$ref": "#/components/schemas/order"}"##
-        let output = try Self.output(
-            paths: #"{"/orders": {"get": \#(Self.operation(reply: reply))}}"#,
-            schemas: #"{"order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#,
-            profile: .init(namespace: "Shop", isOneModule: true)
-        )
-        let modules = output.modules()
-        #expect(modules.map(\.name) == ["Shop"])
-        let written = try #require(modules.first).files.map(\.element).joined()
-        #expect(written.contains("public struct Order: "))
-        #expect(written.contains("extension Shop.API"))
-        #expect(!written.contains("import Shop_Types"))
+    func `the contracts of a large interface stand in modules by area, below the root and the chain`() throws {
+        let modules = try Self.output(paths: Self.areas).modules(files: 60, types: 1_000_000, contracts: 14_000)
+        #expect(modules.map(\.name) == ["Shop Types", "Shop Contracts 1", "Shop Contracts 2", "Shop"])
+        let first = modules[1].files.map(\.element).joined()
+        #expect(first.contains("extension ShopContracts1.Orders.Notes: HTTP.Interface {}"))
+        #expect(!first.contains("import Shop_Contracts_"))
+        let own = try #require(modules.last).files
+        #expect(own["Exports"]?.contains("@_exported public import Shop_Contracts_2\n") == true)
+        let whole = own.map(\.element).joined()
+        #expect(whole.contains("extension ShopContracts.API {\n    public typealias Orders = ShopContracts1.Orders\n}"))
+        #expect(whole.contains("extension Shop {\n    public struct Path: Sendable {"))
+        #expect(!whole.contains("ShopContracts1.Orders: HTTP.Interface"))
+    }
+
+    @Test
+    func `an area over the limit gives its own areas modules, under names that stand for it`() throws {
+        let modules = try Self.output(paths: Self.areas).modules(files: 60, types: 1_000_000, contracts: 7_000)
+        let notes = try #require(modules.first { $0.files.contains { $0.element.contains("struct Notes: ") } })
+        let orders = try #require(modules.first { $0.files.contains { $0.element.contains("struct Orders: ") } })
+        #expect(notes.name == "Shop Contracts 1")
+        #expect(notes.files["Contracts"] == "public enum ShopContracts1 {}\n\nextension ShopContracts1 {\n    public enum Orders {}\n}\n")
+        #expect(orders.name != notes.name)
+        #expect(orders.files.contains { $0.element.contains("public typealias Notes = ShopContracts1.Orders.Notes") })
+        #expect(orders.files.contains { $0.element.contains("public import Shop_Contracts_1\n") })
+    }
+
+    static let circle = """
+        {"cart": {"type": "object", "properties": {"order": {"$ref": "#/components/schemas/order"}}},
+         "order": {"type": "object", "properties": {"buyer": {"$ref": "#/components/schemas/buyer"}, "note": {"$ref": "#/components/schemas/note"}}},
+         "buyer": {"type": "object", "properties": {"last": {"$ref": "#/components/schemas/order"}}},
+         "note": {"type": "object", "properties": {"text": {"type": "string"}}}}
+        """
+
+    @Test
+    func `the types of a large interface stand in modules that import only those below, and a circle stays whole`() throws {
+        let reply = ##"{"$ref": "#/components/schemas/cart"}"##
+        let output = try Self.output(paths: #"{"/carts": {"get": \#(Self.operation(reply: reply))}}"#, schemas: Self.circle)
+        let modules = output.modules(files: 60, types: 100, contracts: 1_000_000)
+        #expect(modules.map(\.name) == ["Shop Types 1", "Shop Types 2", "Shop Types", "Shop"])
+        let texts = modules.map { $0.files.filter { $0.name != "Exports" }.map(\.element).joined() }
+        #expect(texts[0].contains("public struct Note: "))
+        #expect(texts[1].contains("public struct Order: ") && texts[1].contains("public struct Buyer: "))
+        #expect(texts[1].contains("public import Shop_Types_1\n") && !texts[1].contains("import Shop_Types\n"))
+        #expect(texts[2].contains("public struct Cart: ") && texts[2].contains("public import Shop_Types_2\n"))
+        #expect(modules[2].files["Exports"] == "@_exported public import Shop_Types_1\n@_exported public import Shop_Types_2\n")
+        #expect(texts[3].contains("public import Shop_Types\n"))
     }
 
     @Test
@@ -615,12 +664,14 @@ extension `OpenAPI Interface Tests` {
     func `a module's declarations are spread over at most the files asked for, and none is lost`(limit: Int) throws {
         let one = Self.operation(reply: #"{"type": "object", "properties": {"id": {"type": "string"}}}"#)
         let output = try Self.output(paths: #"{"/orders": {"get": \#(one), "post": \#(one)}, "/items": {"get": \#(one)}}"#)
-        let contracts = try #require(output.modules(files: limit).last?.files.filter { $0.name != "Exports" })
+        let contracts = try #require(output.modules(files: limit, types: 1_000_000, contracts: 1_000_000).last?.files.filter { $0.name.hasPrefix("Contracts.") })
         #expect(contracts.count <= limit)
         let written = contracts.map(\.element).joined()
         for file in output.contracts.map(\.element) {
             for line in file.split(separator: "\n") where line.hasPrefix("extension ") {
-                #expect(written.contains("\(line)\n"))
+                let isRoot = line == "extension Shop {" && file.contains("struct API: ")
+                let placed = isRoot ? "extension ShopContracts {" : line.replacing("Shop.API", with: "ShopContracts.API")
+                #expect(written.contains("\(placed)\n"))
             }
         }
     }
@@ -932,7 +983,7 @@ extension `OpenAPI Interface Tests` {
     @Test
     func `the profile names the module where it is not the namespace`() throws {
         let paths = "{\"/items\": {\"get\": \(Self.operation())}}"
-        let profile = OpenAPI.Generator.Profile(namespace: "Shop", module: "Shop API", isOneModule: true)
-        #expect(try Self.output(paths: paths, profile: profile).modules().map(\.name) == ["Shop API"])
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", module: "Shop API")
+        #expect(try Self.output(paths: paths, profile: profile).modules().map(\.name) == ["Shop Types", "Shop API"])
     }
 }

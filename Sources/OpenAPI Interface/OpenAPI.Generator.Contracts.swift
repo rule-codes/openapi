@@ -20,6 +20,8 @@ extension OpenAPI.Generator {
 
         private var kinds: [String: String] = [:]
 
+        private(set) var requests: OpenAPI.Map<String> = [:]
+
         init(_ profile: Profile) {
             self.profile = profile
         }
@@ -115,7 +117,7 @@ extension OpenAPI.Generator.Contracts {
         let name = place.last.map { Name($0).type } ?? "API"
         var text = """
             extension \(holder) {
-                @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+                @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
                 public struct \(name): \(name).Interface, Sendable {
                     public protocol Interface {
             \(written.requirements.map { "            \($0)\n" }.joined())        }
@@ -129,6 +131,7 @@ extension OpenAPI.Generator.Contracts {
         text += Self.space(written.request, in: full, written.requests)
         text += Self.space(written.reply, in: full, written.replies)
         files[names.joined(separator: ".")] = text + types.drain()
+        if !written.requests.isEmpty { requests[names.joined(separator: ".")] = written.request }
         if written.codes { coding.insert(names.joined(separator: ".")) }
     }
 

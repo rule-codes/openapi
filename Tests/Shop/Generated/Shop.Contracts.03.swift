@@ -18,70 +18,73 @@
     public import JSON_Macros
     public import Shop_Types
 
-    extension Shop.API {
-        @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+    extension ShopContracts.API {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Orders: Orders.Interface, Sendable {
             public protocol Interface {
-                var notes: Shop.API.Orders.Notes { get }
-                func list(_ query: Shop.API.Orders.Request.ListQuery) async throws(Shop.Failure) -> [Shop.Order]
+                var notes: ShopContracts.API.Orders.Notes { get }
+                func list(_ query: ShopContracts.API.Orders.Request.ListQuery) async throws(Shop.Failure) -> [Shop.Order]
                 func create(
-                    _ headers: Shop.API.Orders.Request.CreateHeaders,
-                    _ request: Shop.API.Orders.Request.Create
-                ) async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Orders.Reply.CreateHeaders, Shop.API.Orders.Reply.CreateReply>
-                func update(orderId: String, _ request: Shop.API.Orders.Request.Update) async throws(Shop.Failure) -> Shop.Event
+                    _ headers: ShopContracts.API.Orders.Request.CreateHeaders,
+                    _ request: ShopContracts.API.Orders.Request.Create
+                ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Orders.Reply.CreateHeaders, ShopContracts.API.Orders.Reply.CreateReply>
+                func update(orderId: String, _ request: ShopContracts.API.Orders.Request.Update) async throws(Shop.Failure) -> Shop.Event
             }
         }
     }
 
-    extension Shop.API.Orders: HTTP.Interface {}
+    extension ShopContracts.API.Orders: HTTP.Interface {}
 
-    extension Shop.API.Orders.List: HTTP.Operation {
+    extension ShopContracts.API.Orders.List: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .get
             "v1/orders"
-            HTTP.Query.form(Shop.API.Orders.Request.ListQuery.self)
+            HTTP.Query.form(ShopContracts.API.Orders.Request.ListQuery.self)
         }
     }
 
-    extension Shop.API.Orders.Create: HTTP.Operation {
+    extension ShopContracts.API.Orders.Create: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .post
             "v1/orders"
-            HTTP.Header.record(Shop.API.Orders.Request.CreateHeaders.self)
-            HTTP.Body.json(Shop.API.Orders.Request.Create.self)
+            HTTP.Header.record(ShopContracts.API.Orders.Request.CreateHeaders.self)
+            HTTP.Body.json(ShopContracts.API.Orders.Request.Create.self)
         }
 
         public static var reply:
-            HTTP.Reply.Answer<HTTP.Reply.Parts<HTTP.Header.Form<HTTP.Router.Response, Shop.API.Orders.Reply.CreateHeaders>, HTTP.Reply.Cases<Shop.API.Orders.Reply.CreateReply>>, Shop.Failure.Refusal>
+            HTTP.Reply.Answer<
+                HTTP.Reply.Parts<HTTP.Header.Form<HTTP.Router.Response, ShopContracts.API.Orders.Reply.CreateHeaders>, HTTP.Reply.Cases<ShopContracts.API.Orders.Reply.CreateReply>>,
+                Shop.Failure.Refusal
+            >
         {
-            .init(HTTP.Reply.Parts(HTTP.Header.reply(Shop.API.Orders.Reply.CreateHeaders.self), Shop.API.Orders.Reply.CreateReply.coder), or: Shop.Failure.refusal)
+            .init(HTTP.Reply.Parts(HTTP.Header.reply(ShopContracts.API.Orders.Reply.CreateHeaders.self), ShopContracts.API.Orders.Reply.CreateReply.coder), or: Shop.Failure.refusal)
         }
     }
 
-    extension Shop.API.Orders.Update: HTTP.Operation {
+    extension ShopContracts.API.Orders.Update: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .post
             "v1/orders"
             \.orderId
-            HTTP.Body.form(Shop.API.Orders.Request.Update.self)
+            HTTP.Body.form(ShopContracts.API.Orders.Request.Update.self)
         }
     }
 
-    extension Shop.API.Orders {
+    extension ShopContracts.API.Orders {
         public enum Request {}
     }
 
-    extension Shop.API.Orders.Request {
+    extension ShopContracts.API.Orders.Request {
         @Form(keys: .snake, arrays: .repeated)
         public struct ListQuery: Hashable, Sendable, Form.Coded {
-            public var state: Shop.API.Orders.Request.ListQuery.State?
+            public var state: ShopContracts.API.Orders.Request.ListQuery.State?
             public var tags: Shop.Joined<String>?
             public var ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>?
 
-            public init(state: Shop.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil, ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) {
+            public init(state: ShopContracts.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil, ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) {
                 self.state = state
                 self.tags = tags
                 self.ids = ids
@@ -89,7 +92,7 @@
         }
     }
 
-    extension Shop.API.Orders.Request {
+    extension ShopContracts.API.Orders.Request {
         public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
             public var idempotencyKey: String
             public var xLabel: [String: String]
@@ -101,17 +104,23 @@
         }
     }
 
-    extension Shop.API.Orders.Request {
+    extension ShopContracts.API.Orders.Request {
         @Coded(keys: .snake, nulls: .omitted)
         public struct Create: Hashable, Sendable, JSON.Coded {
-            public let object: Shop.API.Orders.Request.Create.Object
+            public let object: ShopContracts.API.Orders.Request.Create.Object
             public var id: String
-            public var state: Shop.API.Orders.Request.Create.State?
+            public var state: ShopContracts.API.Orders.Request.Create.State?
             public var buyer: Shop.Expandable<Shop.Buyer>?
             public var replaces: Shop.Order?
             public var attachments: [Shop.Attachment]?
 
-            public init(id: String, state: Shop.API.Orders.Request.Create.State? = nil, buyer: Shop.Expandable<Shop.Buyer>? = nil, replaces: Shop.Order? = nil, attachments: [Shop.Attachment]? = nil) {
+            public init(
+                id: String,
+                state: ShopContracts.API.Orders.Request.Create.State? = nil,
+                buyer: Shop.Expandable<Shop.Buyer>? = nil,
+                replaces: Shop.Order? = nil,
+                attachments: [Shop.Attachment]? = nil
+            ) {
                 self.id = id
                 self.state = state
                 self.buyer = buyer
@@ -121,9 +130,9 @@
             }
 
             private init(
-                object: Shop.API.Orders.Request.Create.Object,
+                object: ShopContracts.API.Orders.Request.Create.Object,
                 id: String,
-                state: Shop.API.Orders.Request.Create.State?,
+                state: ShopContracts.API.Orders.Request.Create.State?,
                 buyer: Shop.Expandable<Shop.Buyer>?,
                 replaces: Shop.Order?,
                 attachments: [Shop.Attachment]?
@@ -138,24 +147,24 @@
         }
     }
 
-    extension Shop.API.Orders.Request {
+    extension ShopContracts.API.Orders.Request {
         @Form(keys: .snake, arrays: .repeated)
         public struct Update: Hashable, Sendable, Form.Coded {
-            public var note: Shop.Change<Shop.API.Orders.Request.Update.Note>?
-            public var created: Shop.API.Orders.Request.Update.Created?
+            public var note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>?
+            public var created: ShopContracts.API.Orders.Request.Update.Created?
 
-            public init(note: Shop.Change<Shop.API.Orders.Request.Update.Note>? = nil, created: Shop.API.Orders.Request.Update.Created? = nil) {
+            public init(note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>? = nil, created: ShopContracts.API.Orders.Request.Update.Created? = nil) {
                 self.note = note
                 self.created = created
             }
         }
     }
 
-    extension Shop.API.Orders {
+    extension ShopContracts.API.Orders {
         public enum Reply {}
     }
 
-    extension Shop.API.Orders.Reply {
+    extension ShopContracts.API.Orders.Reply {
         public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
             public var xRateLimit: Int64?
 
@@ -165,7 +174,7 @@
         }
     }
 
-    extension Shop.API.Orders.Reply {
+    extension ShopContracts.API.Orders.Reply {
         public enum CreateReply: Hashable, Sendable {
             case ok(Shop.Order)
             case accepted(Shop.Buyer)
@@ -173,18 +182,18 @@
         }
     }
 
-    extension Shop.API.Orders.Request.ListQuery.State {
+    extension ShopContracts.API.Orders.Request.ListQuery.State {
         public var description: String { rawValue }
     }
 
-    extension Shop.API.Orders.Request.ListQuery {
+    extension ShopContracts.API.Orders.Request.ListQuery {
         public enum State: String, Hashable, Sendable, Form.Coded, CustomStringConvertible {
             case open
             case inTransit = "in_transit"
         }
     }
 
-    extension Shop.API.Orders.Request.CreateHeaders {
+    extension ShopContracts.API.Orders.Request.CreateHeaders {
         public static var names: [String] { ["Idempotency-Key"] }
         public static var lists: [String] { [] }
         public static var prefixes: [String] { ["X-Label-"] }
@@ -198,7 +207,7 @@
         public var prefixed: [String: [String: String]] { ["X-Label-": xLabel] }
     }
 
-    extension Shop.API.Orders.Request.CreateHeaders {
+    extension ShopContracts.API.Orders.Request.CreateHeaders {
         @Form(keys: .snake, arrays: .repeated)
         public struct Values: Hashable, Sendable, Form.Coded {
             @Named("Idempotency-Key")
@@ -210,11 +219,11 @@
         }
     }
 
-    extension Shop.API.Orders.Request.Create.Object {
+    extension ShopContracts.API.Orders.Request.Create.Object {
         public var description: String { rawValue }
     }
 
-    extension Shop.API.Orders.Request.Create.State {
+    extension ShopContracts.API.Orders.Request.Create.State {
         public init(rawValue: String) {
             self =
                 switch rawValue {
@@ -235,13 +244,13 @@
         }
     }
 
-    extension Shop.API.Orders.Request.Create {
+    extension ShopContracts.API.Orders.Request.Create {
         public enum Object: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
             case order
         }
     }
 
-    extension Shop.API.Orders.Request.Create {
+    extension ShopContracts.API.Orders.Request.Create {
         public enum State: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
             case open
             case inTransit
@@ -249,7 +258,7 @@
         }
     }
 
-    extension Shop.API.Orders.Reply.CreateHeaders {
+    extension ShopContracts.API.Orders.Reply.CreateHeaders {
         public static var names: [String] { ["X-Rate-Limit"] }
         public static var lists: [String] { [] }
         public static var prefixes: [String] { [] }
@@ -263,7 +272,7 @@
         public var prefixed: [String: [String: String]] { [:] }
     }
 
-    extension Shop.API.Orders.Reply.CreateHeaders {
+    extension ShopContracts.API.Orders.Reply.CreateHeaders {
         @Form(keys: .snake, arrays: .repeated)
         public struct Values: Hashable, Sendable, Form.Coded {
             @Named("X-Rate-Limit")
@@ -275,8 +284,8 @@
         }
     }
 
-    extension Shop.API.Orders.Reply.CreateReply {
-        static var coder: HTTP.Reply.Cases<Shop.API.Orders.Reply.CreateReply> {
+    extension ShopContracts.API.Orders.Reply.CreateReply {
+        static var coder: HTTP.Reply.Cases<ShopContracts.API.Orders.Reply.CreateReply> {
             .init(
                 reading: { (status: HTTP.Status, reply: inout HTTP.Router.Response) throws(HTTP.Router.Error) in
                     switch status.code {
@@ -286,7 +295,7 @@
                     default: throw .malformed
                     }
                 },
-                writing: { (value: Shop.API.Orders.Reply.CreateReply, status: HTTP.Status, reply: inout HTTP.Router.Response) throws(HTTP.Router.Error) in
+                writing: { (value: ShopContracts.API.Orders.Reply.CreateReply, status: HTTP.Status, reply: inout HTTP.Router.Response) throws(HTTP.Router.Error) in
                     switch (value, status.code) {
                     case (.ok(let value), 200): try HTTP.Reply.JSON(Shop.Order.coder).serialize(value, into: &reply)
                     case (.accepted(let value), 202): try HTTP.Reply.JSON(Shop.Buyer.coder).serialize(value, into: &reply)
@@ -298,21 +307,21 @@
         }
     }
 
-    extension Shop.API.Orders.Request.Update.Note {
+    extension ShopContracts.API.Orders.Request.Update.Note {
         public var description: String { rawValue }
     }
 
-    extension Shop.API.Orders.Request.Update.Created {
+    extension ShopContracts.API.Orders.Request.Update.Created {
         public static var fields: Shop.Choices<Self> {
             .init(
                 read: { (node: Form.Node) throws(Form.Error) in
-                    if let value = Shop.read(Shop.API.Orders.Request.Update.Created.Object.fields, node) { return .object(value) }
+                    if let value = Shop.read(ShopContracts.API.Orders.Request.Update.Created.Object.fields, node) { return .object(value) }
                     if let value = Shop.read(Int64.fields, node) { return .integer(value) }
                     throw .shape(path: [], expected: "one of 2 forms")
                 },
                 write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
                     switch value {
-                    case .object(let value): try Shop.API.Orders.Request.Update.Created.Object.fields.serialize(value, into: &node)
+                    case .object(let value): try ShopContracts.API.Orders.Request.Update.Created.Object.fields.serialize(value, into: &node)
                     case .integer(let value): try Int64.fields.serialize(value, into: &node)
                     }
                 }
@@ -320,7 +329,7 @@
         }
     }
 
-    extension Shop.API.Orders.Request.Update.Created {
+    extension ShopContracts.API.Orders.Request.Update.Created {
         @Form(keys: .snake, arrays: .repeated)
         public struct Object: Hashable, Sendable, Form.Coded {
             public var after: Int64?
@@ -331,16 +340,16 @@
         }
     }
 
-    extension Shop.API.Orders.Request.Update {
+    extension ShopContracts.API.Orders.Request.Update {
         public enum Note: String, Hashable, Sendable, Form.Coded, CustomStringConvertible {
             case gift
             case plain
         }
     }
 
-    extension Shop.API.Orders.Request.Update {
+    extension ShopContracts.API.Orders.Request.Update {
         public indirect enum Created: Hashable, Sendable, Form.Coded {
-            case object(Shop.API.Orders.Request.Update.Created.Object)
+            case object(ShopContracts.API.Orders.Request.Update.Created.Object)
             case integer(Int64)
         }
     }

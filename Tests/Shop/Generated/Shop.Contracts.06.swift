@@ -9,8 +9,8 @@
     public import Shop_Types
     import XML
 
-    extension Shop.API {
-        @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+    extension ShopContracts.API {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Grants: Grants.Interface, Sendable {
             public protocol Interface {
                 func get() async throws(Shop.Failure) -> Shop.Grant
@@ -19,9 +19,9 @@
         }
     }
 
-    extension Shop.API.Grants: HTTP.Interface {}
+    extension ShopContracts.API.Grants: HTTP.Interface {}
 
-    extension Shop.API.Grants.Get: HTTP.Operation {
+    extension ShopContracts.API.Grants.Get: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .get
@@ -33,7 +33,7 @@
         }
     }
 
-    extension Shop.API.Grants.Replace: HTTP.Acknowledged {
+    extension ShopContracts.API.Grants.Replace: HTTP.Acknowledged {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .put

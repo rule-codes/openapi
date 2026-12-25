@@ -6,13 +6,13 @@
 
     extension Shop.Path {
         public struct Files: Sendable {
-            let contract: Shop.API
+            let contract: ShopContracts.API
         }
     }
 
     extension Shop.Path.Files {
         public func create(file: HTTP.Body.Multipart.File, purpose: String) async throws(Shop.Failure) -> Shop.Attachment {
-            try await self.contract.files.create(Shop.API.Files.Request.Create(file: file, purpose: purpose))
+            try await self.contract.files.create(ShopContracts.API.Files.Request.Create(file: file, purpose: purpose))
         }
     }
 #endif

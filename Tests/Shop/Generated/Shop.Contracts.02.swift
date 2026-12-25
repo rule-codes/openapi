@@ -10,8 +10,8 @@
     public import Interface
     public import Shop_Types
 
-    extension Shop.API.Orders {
-        @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+    extension ShopContracts.API.Orders {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Notes: Notes.Interface, Sendable {
             public protocol Interface {
                 func get(orderId: String, noteId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) async throws(Shop.Failure) -> String
@@ -19,9 +19,9 @@
         }
     }
 
-    extension Shop.API.Orders.Notes: HTTP.Interface {}
+    extension ShopContracts.API.Orders.Notes: HTTP.Interface {}
 
-    extension Shop.API.Orders.Notes.Get: HTTP.Operation {
+    extension ShopContracts.API.Orders.Notes.Get: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .get

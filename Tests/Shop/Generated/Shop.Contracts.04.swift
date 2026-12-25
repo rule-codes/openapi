@@ -7,8 +7,8 @@
     public import Interface
     public import Shop_Types
 
-    extension Shop.API.Files {
-        @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+    extension ShopContracts.API.Files {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Content: Content.Interface, Sendable {
             public protocol Interface {
                 func get(fileId: String) async throws(Shop.Failure) -> [Byte]
@@ -16,9 +16,9 @@
         }
     }
 
-    extension Shop.API.Files.Content: HTTP.Interface {}
+    extension ShopContracts.API.Files.Content: HTTP.Interface {}
 
-    extension Shop.API.Files.Content.Get: HTTP.Operation {
+    extension ShopContracts.API.Files.Content.Get: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .get

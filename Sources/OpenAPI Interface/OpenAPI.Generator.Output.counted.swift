@@ -2,7 +2,7 @@ extension OpenAPI.Generator.Output {
 
     public func counted() -> Module {
         let types = "\(namespace) Types"
-        let imports = (["Benchmark", "Testing", Self.imported(module)] + (isOneModule ? [] : [Self.imported(types)])).sorted()
+        let imports = ["Benchmark", "Testing", Self.imported(module), Self.imported(types)].sorted()
         let calls = counts.map { "        Self.record(\"\($0.name)\", expected: \($0.element)) { Benchmark.consume(\($0.name)) }\n" }
         var tests: [String] = []
         for start in stride(from: 0, to: calls.count, by: 50) {

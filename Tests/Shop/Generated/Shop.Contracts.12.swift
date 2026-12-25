@@ -3,7 +3,7 @@
 
     extension Shop.Path {
         public struct Grants: Sendable {
-            let contract: Shop.API
+            let contract: ShopContracts.API
         }
     }
 

@@ -11,44 +11,166 @@ extension OpenAPI.Generator.Output {
 extension OpenAPI.Generator.Output {
 
     public func modules() -> [Module] {
-        modules(files: 600)
+        modules(files: 600, types: 650_000, contracts: 1_200_000)
     }
 
-    func modules(files limit: Int) -> [Module] {
-        let types = "\(namespace) Types"
-        let imported = Self.imported(types)
-        var shared: OpenAPI.Map<String> = [:]
-        if let support = self.types["Support"], !support.isEmpty { shared["Support"] = support }
-        let named = self.types.filter { $0.name != "Support" }.map(\.element)
-        for (name, text) in Self.packed(named, into: limit, named: "Types") {
-            shared[name] = text
+    func modules(files limit: Int, types: Int, contracts size: Int) -> [Module] {
+        let layers = Layers(self.types, of: namespace, within: types)
+        let lower = layers.names.map(Self.imported)
+        var modules: [Module] = []
+        for (number, name) in layers.names.enumerated() {
+            let isTop = number == layers.names.count - 1
+            let declarations = self.types.filter { $0.name.hasPrefix("Types.") && layers.layer(String($0.name.dropFirst("Types.".count))) == number }
+                .map { entry in
+                    var declaration = Self.declaration(entry.element)
+                    for layer in layers.used(in: declaration.text) where layer != number { declaration.imports[lower[layer]] = true }
+                    return declaration
+                }
+            var files: OpenAPI.Map<String> = [:]
+            if isTop, number > 0 { files["Exports"] = Self.exports(lower.dropLast()) }
+            if number == 0, let support = self.types["Support"], !support.isEmpty { files["Support"] = support }
+            for (name, text) in Self.packed(declarations, into: limit, named: "Types") { files[name] = text }
+            if files.isEmpty { files["Support"] = "extension \(namespace) {}\n" }
+            modules.append(Module(name: name, files: files))
         }
-        if isOneModule {
-            for (name, text) in Self.packed(contracts.map(\.element), into: limit, named: "Contracts") {
-                shared[name] = text
+
+        let contracts = apart(over: size / 2)
+        let sizes = Self.sizes(contracts)
+        let placement = Placement(sizes, of: namespace, within: size)
+        var placed: [[Declaration]] = Array(repeating: [], count: placement.count + 1)
+        for (name, text) in contracts {
+            placed[placement.modules[name] ?? 0].append(declaration(name, text, sizes.names, placement, layers))
+        }
+        let areas = (0..<placement.count).map { "\(module) Contracts \($0 + 1)" }
+        for number in Array(placed.indices.dropFirst()) + [0] {
+            let exported = lower.suffix(1) + (number == 0 ? areas.map(Self.imported) : [])
+            var files: OpenAPI.Map<String> = ["Exports": Self.exports(exported)]
+            files["Contracts"] = holders(number, placement, importing: lower[0])
+            for (name, text) in Self.packed(placed[number], into: limit, named: "Contracts") { files[name] = text }
+            modules.append(Module(name: number == 0 ? module : areas[number - 1], files: files))
+        }
+        return modules
+    }
+
+    private static func exports(_ modules: some Swift::Sequence<String>) -> String {
+        modules.map { "@_exported public import \($0)\n" }.joined()
+    }
+
+    private static func sizes(_ contracts: OpenAPI.Map<String>) -> OpenAPI.Map<Int> {
+        var sizes: OpenAPI.Map<Int> = [:]
+        for (name, text) in contracts where name == "API" || name.hasPrefix("API.") {
+            sizes[name] = text.utf8.count + text.ranges(of: "@HTTP.Route<").count * Placement.call
+        }
+        return sizes
+    }
+
+    private func apart(over limit: Int) -> OpenAPI.Map<String> {
+        let sizes = Self.sizes(contracts)
+        var parted: OpenAPI.Map<String> = [:]
+        for (name, text) in contracts {
+            guard let request = requests[name], let size = sizes[name], size > limit else {
+                parted[name] = text
+                continue
             }
-            return [Module(name: module, files: shared)]
+            let whole = "extension \(namespace).\(name)"
+            var kept: [Substring] = []
+            var moved: [Substring] = []
+            for block in Self.declaration(text).text.split(separator: "\n\nextension ") {
+                let holder = "extension " + (kept.isEmpty ? block.dropFirst("extension ".count) : block)
+                let isMoved = holder.hasPrefix("\(whole).\(request).") || holder.hasPrefix("\(whole).\(request) {")
+                if isMoved || holder.hasPrefix("\(whole) {\n    public enum \(request) {}") {
+                    moved.append(block)
+                } else {
+                    kept.append(block)
+                }
+            }
+            let codes = Self.declaration(text).imports["JSON"] == true
+            parted[name] = OpenAPI.Generator.Support.file(kept.joined(separator: "\n\nextension ") + "\n", codes: codes, formats: formats)
+            parted["\(name).\(request)"] = OpenAPI.Generator.Support.file("extension " + moved.joined(separator: "\n\nextension ") + "\n", formats: formats)
         }
-        if shared.isEmpty { shared["Support"] = "extension \(namespace) {}\n" }
-        var own: OpenAPI.Map<String> = ["Exports": "@_exported public import \(imported)\n"]
-        for (name, text) in Self.packed(contracts.map(\.element), into: limit, named: "Contracts", importing: imported) {
-            own[name] = text
+        return parted
+    }
+
+    private func holders(_ number: Int, _ placement: Placement, importing types: String) -> String {
+        let holder = placement.holder(number)
+        guard number > 0 else {
+            return """
+                public import \(types)
+
+                public enum \(holder) {}
+
+                extension \(namespace) {
+                    public typealias API = \(holder).API
+                }
+
+                """
         }
-        return [Module(name: types, files: shared), Module(name: module, files: own)]
+        var above: Set<String> = []
+        for (name, module) in placement.modules where module == number {
+            var name = name
+            while let parent = Placement.parent(name), parent != "API", placement.modules[parent] != number {
+                above.insert(parent)
+                name = parent
+            }
+        }
+        return above.sorted().reduce(into: "public enum \(holder) {}\n") { text, name in
+            guard let parent = Placement.parent(name) else { return }
+            text += "\nextension \(placement.type(parent, in: number)) {\n    public enum \(name.dropFirst(parent.count + 1)) {}\n}\n"
+        }
+    }
+
+    private func declaration(
+        _ name: String,
+        _ text: String,
+        _ contracts: [String],
+        _ placement: Placement,
+        _ layers: Layers
+    ) -> Declaration {
+        var declaration = Self.declaration(text)
+        let number = placement.modules[name]
+        var stated: Set<Int> = []
+        var named: Set<Int> = []
+        var given: Set<Int> = []
+        var reached = Set((self.reached[name] ?? []).compactMap { placement.modules[$0] })
+        if let number {
+            let parent = Placement.parent(name).map { placement.type($0, in: number) } ?? placement.root
+            let (text, modules) = placement.placed(declaration.text.drop { $0 != "\n" })
+            declaration.text = "extension \(parent) {" + text
+            stated = modules
+            for child in contracts where Placement.parent(child) == name && placement.modules[child] != number {
+                let type = placement.type(child, in: placement.modules[child] ?? 0)
+                declaration.text += "\nextension \(placement.type(name, in: number)) {\n    public typealias \(child.dropFirst(name.count + 1)) = \(type)\n}\n"
+            }
+        } else {
+            let lines = declaration.text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+                let body = line.hasSuffix(" }") ? line.firstRange(of: " { ")?.lowerBound ?? line.endIndex : line.endIndex
+                let (head, tail) = (placement.placed(line[..<body]), placement.placed(line[body...]))
+                stated.formUnion(head.modules)
+                reached.formUnion(tail.modules)
+                named.formUnion(layers.used(in: line[..<body]))
+                given.formUnion(layers.used(in: line[body...]))
+                return head.text + tail.text
+            }
+            declaration.text = lines.joined(separator: "\n")
+        }
+        for module in stated.union(reached) where module != number ?? 0 {
+            declaration.imports[Self.imported("\(self.module) Contracts \(module)")] = stated.contains(module)
+        }
+        if number != nil { named = layers.used(in: declaration.text) }
+        for layer in named.union(given) { declaration.imports[Self.imported(layers.names[layer])] = named.contains(layer) }
+        return declaration
     }
 
     private struct Declaration {
-        let text: String
-        let imports: [String: Bool]
+        var text: String
+        var imports: [String: Bool]
     }
 
     private static func packed(
-        _ texts: [String],
+        _ declarations: [Declaration],
         into limit: Int,
-        named name: String,
-        importing types: String? = nil
+        named name: String
     ) -> [(String, String)] {
-        let declarations = texts.map(Self.declaration)
         var remaining = declarations.reduce(0) { $0 + $1.text.utf8.count }
         var files: [[Declaration]] = []
         var file: [Declaration] = []
@@ -68,12 +190,12 @@ extension OpenAPI.Generator.Output {
         let width = String(files.count).count
         return files.enumerated().map { index, file in
             let number = String(index + 1)
-            return ("\(name).\(String(repeating: "0", count: width - number.count))\(number)", text(file, importing: types))
+            return ("\(name).\(String(repeating: "0", count: width - number.count))\(number)", text(file))
         }
     }
 
-    private static func text(_ file: [Declaration], importing types: String?) -> String {
-        let imports = file.reduce(into: types.map { [$0: true] } ?? [:]) { imports, declaration in
+    private static func text(_ file: [Declaration]) -> String {
+        let imports = file.reduce(into: [String: Bool]()) { imports, declaration in
             imports.merge(declaration.imports) { $0 || $1 }
         }
         let lines = imports.sorted { $0.key < $1.key }

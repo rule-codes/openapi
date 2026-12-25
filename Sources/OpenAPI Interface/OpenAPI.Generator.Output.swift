@@ -24,8 +24,12 @@ extension OpenAPI.Generator {
 
         public var replied: OpenAPI.Map<[String]>
 
-        public var isOneModule: Bool
-
         public var counts: OpenAPI.Map<Int>
+
+        var reached: OpenAPI.Map<[String]>
+
+        var requests: OpenAPI.Map<String>
+
+        var formats: [OpenAPI.Generator.Format]
     }
 }

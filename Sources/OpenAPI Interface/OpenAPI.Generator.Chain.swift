@@ -10,6 +10,10 @@ extension OpenAPI.Generator {
 
         private(set) var refusals: [Refusal] = []
 
+        private(set) var reached: OpenAPI.Map<[String]> = [:]
+
+        private var places: Set<String> = []
+
         private var entries: Set<String> = []
 
         init(_ profile: Profile) {
@@ -48,10 +52,16 @@ extension OpenAPI.Generator.Chain {
             }
 
             """ + Self.extended(full, members)
-        for link in links { files["Path.\(link.name)"] = text(link, full) }
+        reach("Path")
+        for link in links { write(link, full, "Path") }
         for entry in profile.steps.names where !entries.contains(entry) {
             refusals.append(.init(kind: .step, entry: entry, reason: .unknown))
         }
+    }
+
+    private mutating func reach(_ file: String) {
+        reached[file] = places.sorted()
+        places = []
     }
 
     private mutating func checkWords(of calls: [Call]) {
@@ -80,18 +90,20 @@ extension OpenAPI.Generator.Chain {
         }
     }
 
-    private mutating func text(_ link: Link, _ outer: String) -> String {
+    private mutating func write(_ link: Link, _ outer: String, _ file: String) {
         let full = "\(outer).\(link.name)"
+        let file = "\(file).\(link.name)"
         let (members, links) = members(link.node, full, link.held, link.own, link.trail)
         let stored = ["contract: \(profile.namespace).API"] + link.held.map { "\($0.label): \($0.type)" }
-        let text = """
+        files[file] = """
             extension \(outer) {
                 public struct \(link.name): Sendable {
             \(stored.map { "        let \($0)\n" }.joined())    }
             }
 
-            """
-        return links.reduce(into: text + Self.extended(full, members)) { $0 += "\n" + self.text($1, full) }
+            """ + Self.extended(full, members)
+        reach(file)
+        for link in links { write(link, full, file) }
     }
 
     private static func extended(_ name: String, _ members: [String]) -> String {
@@ -140,6 +152,11 @@ extension OpenAPI.Generator.Chain {
             let name = names.contains(call.route.name) ? call.name : call.route.name
             names.insert(name)
             written.append(name)
+            var place = "API"
+            for word in call.route.place {
+                place += ".\(Name(word).type)"
+                places.insert(place)
+            }
             self.names[call.route.key] = (trail + [name]).joined(separator: ".")
             lines.append(method(call, name, held))
         }
