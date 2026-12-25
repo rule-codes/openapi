@@ -6,9 +6,13 @@
 
     extension Shop.Path.Raw {
         public struct Item: Sendable {
-            let contract: ShopContracts.API
-            let fileId: String
+            package let contract: ShopContracts.API
+            package let fileId: String
         }
+    }
+
+    extension Shop.Path.Raw {
+        public func callAsFunction(_ fileId: String) -> Shop.Path.Raw.Item { .init(contract: contract, fileId: fileId) }
     }
 
     extension Shop.Path.Raw.Item {

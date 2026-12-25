@@ -3,9 +3,13 @@
 
     extension Shop.Path {
         public struct Counter: Sendable {
-            let contract: ShopContracts.API
-            let counterId: UInt64
+            package let contract: ShopContracts.API
+            package let counterId: UInt64
         }
+    }
+
+    extension Shop.Path {
+        public func counter(_ counterId: UInt64) -> Shop.Path.Counter { .init(contract: contract, counterId: counterId) }
     }
 
     extension Shop.Path.Counter {

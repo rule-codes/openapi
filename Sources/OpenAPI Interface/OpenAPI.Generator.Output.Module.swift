@@ -11,10 +11,10 @@ extension OpenAPI.Generator.Output {
 extension OpenAPI.Generator.Output {
 
     public func modules() -> [Module] {
-        modules(files: 600, types: 650_000, contracts: 1_200_000)
+        modules(files: 600, types: 650_000, contracts: 1_200_000, calls: 400_000)
     }
 
-    func modules(files limit: Int, types: Int, contracts size: Int) -> [Module] {
+    func modules(files limit: Int, types: Int, contracts size: Int, calls: Int = 400_000) -> [Module] {
         let layers = Layers(self.types, of: namespace, within: types)
         let lower = layers.names.map(Self.imported)
         var modules: [Module] = []
@@ -37,17 +37,24 @@ extension OpenAPI.Generator.Output {
         let contracts = apart(over: size / 2)
         let sizes = Self.sizes(contracts)
         let placement = Placement(sizes, of: namespace, within: size)
-        var placed: [[Declaration]] = Array(repeating: [], count: placement.count + 1)
+        let steps = Steps(contracts, of: module, within: calls)
+        var placed: [[Declaration]] = Array(repeating: [], count: placement.count + steps.names.count)
+        let names = (0..<placement.count).map { "\(module) Contracts \($0 + 1)" } + steps.names
+        let root = placement.count
         for (name, text) in contracts {
-            placed[placement.modules[name] ?? 0].append(declaration(name, text, sizes.names, placement, layers))
+            let number = placement.modules[name].map { $0 == 0 ? root : $0 - 1 } ?? root + steps.step(name)
+            var declaration = declaration(name, text, sizes.names, placement, layers, root: names[root], in: number == root)
+            for step in steps.above(name) where step != steps.step(name) { declaration.imports[Self.imported(names[root + step])] = true }
+            placed[number].append(declaration)
         }
-        let areas = (0..<placement.count).map { "\(module) Contracts \($0 + 1)" }
-        for number in Array(placed.indices.dropFirst()) + [0] {
-            let exported = lower.suffix(1) + (number == 0 ? areas.map(Self.imported) : [])
-            var files: OpenAPI.Map<String> = ["Exports": Self.exports(exported)]
-            files["Contracts"] = holders(number, placement, importing: lower[0])
+        for (number, name) in names.enumerated() {
+            let isLast = number + 1 == names.count
+            let areas = number < root ? [] : names[..<(isLast ? number : root)].map(Self.imported)
+            var files: OpenAPI.Map<String> = [:]
+            if number <= root || isLast { files["Exports"] = Self.exports(lower.suffix(1) + areas) }
+            if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: lower[0]) }
             for (name, text) in Self.packed(placed[number], into: limit, named: "Contracts") { files[name] = text }
-            modules.append(Module(name: number == 0 ? module : areas[number - 1], files: files))
+            modules.append(Module(name: name, files: files))
         }
         return modules
     }
@@ -84,8 +91,7 @@ extension OpenAPI.Generator.Output {
                     kept.append(block)
                 }
             }
-            let codes = Self.declaration(text).imports["JSON"] == true
-            parted[name] = OpenAPI.Generator.Support.file(kept.joined(separator: "\n\nextension ") + "\n", codes: codes, formats: formats)
+            parted[name] = OpenAPI.Generator.Support.file(kept.joined(separator: "\n\nextension ") + "\n", codes: coding.contains(name), formats: formats)
             parted["\(name).\(request)"] = OpenAPI.Generator.Support.file("extension " + moved.joined(separator: "\n\nextension ") + "\n", formats: formats)
         }
         return parted
@@ -124,7 +130,9 @@ extension OpenAPI.Generator.Output {
         _ text: String,
         _ contracts: [String],
         _ placement: Placement,
-        _ layers: Layers
+        _ layers: Layers,
+        root: String,
+        in isRoot: Bool
     ) -> Declaration {
         var declaration = Self.declaration(text)
         let number = placement.modules[name]
@@ -153,8 +161,9 @@ extension OpenAPI.Generator.Output {
             }
             declaration.text = lines.joined(separator: "\n")
         }
-        for module in stated.union(reached) where module != number ?? 0 {
-            declaration.imports[Self.imported("\(self.module) Contracts \(module)")] = stated.contains(module)
+        for module in stated.union(reached) where module != number && !(module == 0 && isRoot) {
+            let name = module == 0 ? root : "\(self.module) Contracts \(module)"
+            declaration.imports[Self.imported(name)] = stated.contains(module)
         }
         if number != nil { named = layers.used(in: declaration.text) }
         for layer in named.union(given) { declaration.imports[Self.imported(layers.names[layer])] = named.contains(layer) }

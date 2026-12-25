@@ -23,7 +23,8 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `<Namespace> Types`, the named types. Where they are large, the types that others are made of stand in `<Namespace> Types 1`, `2` and so on below it, and it exports those.
 - `<Namespace> Contracts 1`, `2` and so on, only where the API is large: the contracts and routes of whole areas, in modules of about equal size. An area too large for one module gives its own areas modules in the same way, and a contract that is large by itself its request types.
-- `<Namespace>`, the root contract `<Namespace>.API`, the areas that have no module of their own, and the chain of calls. It exports the others, so a user imports this one alone.
+- `<Namespace> Calls 1`, `2` and so on, only where the chain of calls is long: the first with the root contract and the beginning of the chain, each next one with the steps that follow.
+- `<Namespace>`, the root contract `<Namespace>.API`, the areas that have no module of their own, and the chain of calls, or its last part. It exports the others, so a user imports this one alone.
 
 The vendor's package declares a target for each folder and offers one product of `<Namespace>`. It declares `enum <Namespace>` in the lowest module of types (`<Namespace> Types 1`, or `<Namespace> Types` where there is one) and its failure type in `<Namespace> Types`.
 

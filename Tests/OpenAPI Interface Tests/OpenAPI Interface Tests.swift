@@ -175,11 +175,11 @@ extension `OpenAPI Interface Tests` {
     func `a step of the chain is named by its parameter, or is the call of its word`() throws {
         let get = Self.operation()
         let output = try Self.output(paths: #"{"/orders/{order_id}": {"get": \#(get)}, "/items/{id}": {"get": \#(get)}}"#)
-        let path = try #require(output.contracts["Path"])
-        #expect(path.contains("public func order(_ orderId: String) -> Shop.Path.Order {"))
-        let items = try #require(output.contracts["Path.Items"])
+        let order = try #require(output.contracts["Path.Order"])
+        #expect(order.contains("public func order(_ orderId: String) -> Shop.Path.Order {"))
+        let items = try #require(output.contracts["Path.Items.Item"])
         #expect(items.contains("public func callAsFunction(_ id: String) -> Shop.Path.Items.Item {"))
-        #expect(output.contracts["Path.Items.Item"]?.contains("{ try await self.contract.items.get(id: self.id) }") == true)
+        #expect(items.contains("{ try await self.contract.items.get(id: self.id) }"))
     }
 }
 
@@ -583,7 +583,7 @@ extension `OpenAPI Interface Tests` {
         #expect(modules.last?.files["Exports"] == "@_exported public import Shop_Types\n")
         #expect(modules.first?.files.map(\.element).joined().contains("public struct Order: ") == true)
         let contracts = try #require(modules.last?.files.filter { $0.name.hasPrefix("Contracts.") })
-        #expect(contracts.map(\.element).allSatisfy { $0.contains("Shop.") == $0.contains("public import Shop_Types\n") })
+        #expect(contracts.map(\.element).allSatisfy { ($0.contains("Shop.") || $0.contains("extension Shop {")) == $0.contains("public import Shop_Types\n") })
     }
 
     static let areas = """
@@ -627,6 +627,34 @@ extension `OpenAPI Interface Tests` {
         #expect(orders.name != notes.name)
         #expect(orders.files.contains { $0.element.contains("public typealias Notes = ShopContracts1.Orders.Notes") })
         #expect(orders.files.contains { $0.element.contains("public import Shop_Contracts_1\n") })
+    }
+
+    @Test
+    func `a long chain of calls stands in modules that depend only on those before them`() throws {
+        let modules = try Self.output(paths: Self.areas).modules(files: 60, types: 1_000_000, contracts: 1_000_000, calls: 700)
+        #expect(modules.map(\.name).first == "Shop Types")
+        #expect(modules.map(\.name).dropFirst() == ["Shop Calls 1", "Shop Calls 2", "Shop"])
+        let texts = modules.map { $0.files.filter { $0.name != "Exports" }.map(\.element).joined() }
+        #expect(texts[1].contains("public struct API: ") && texts[1].contains("public struct Path: Sendable {"))
+        #expect(!texts[1].contains("import Shop_Calls_2\n") && !texts[2].contains("import Shop\n"))
+        #expect(texts[2].contains("public import Shop_Calls_1\n"))
+        #expect(texts[3].contains("extension Shop.Path {\n    public var shops: Shop.Path.Shops { .init(contract: contract) }\n}"))
+        #expect(modules.last?.files["Exports"]?.contains("@_exported public import Shop_Calls_2\n") == true)
+    }
+
+    @Test
+    func `a contract whose request types stand in another module imports only what it still names`() throws {
+        let body = #"{"content": {"application/x-www-form-urlencoded": {"x-style": "dotted", "schema": {"type": "object", "properties": {"note": {"type": "string"}}}}}}"#
+        let paths = #"{"/orders": {"post": {"requestBody": \#(body), "responses": {"204": {"description": ""}}}}}"#
+        let modules = try Self.output(paths: paths).modules(files: 60, types: 1_000_000, contracts: 2_000)
+        let texts = modules.flatMap { $0.files.map(\.element) }
+        let route = try #require(texts.first { $0.contains("in: .dotted") })
+        let request = try #require(texts.first { $0.contains("public struct Create: ") || $0.contains("public struct Post: ") })
+        #expect(route != request)
+        let imports = route.split(separator: "\n").filter { $0.contains("import ") }
+        #expect(imports.contains("import Form") && !imports.contains("public import Form"))
+        #expect(!imports.contains { $0.hasSuffix("import JSON") })
+        #expect(request.contains("public import Form\n"))
     }
 
     static let circle = """

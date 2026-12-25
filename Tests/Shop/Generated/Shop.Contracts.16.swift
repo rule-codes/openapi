@@ -4,9 +4,13 @@
 
     extension Shop.Path.Files.Item {
         public struct Content: Sendable {
-            let contract: ShopContracts.API
-            let fileId: String
+            package let contract: ShopContracts.API
+            package let fileId: String
         }
+    }
+
+    extension Shop.Path.Files.Item {
+        public var content: Shop.Path.Files.Item.Content { .init(contract: contract, fileId: fileId) }
     }
 
     extension Shop.Path.Files.Item.Content {

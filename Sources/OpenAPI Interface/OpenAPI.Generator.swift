@@ -93,6 +93,7 @@ extension OpenAPI.Generator {
             replied: replied,
             reached: chain.reached,
             requests: contracts.requests,
+            coding: contracts.coding,
             formats: profile.known
         )
         return (output, refusals)

@@ -39,11 +39,12 @@ extension OpenAPI.Generator.Support {
         let namesJSON = declares("JSON", text)
         let namesXML = ["XML.Coder", "HTTP.Body.XML(", "HTTP.Reply.XML<", "XML.Member("].contains(where: has) || declares("XML", text)
         let offersXML = has("XML.Coded") || declares("XML", text.replacing("XML.", with: ""))
+        let namesForm = has("Form.") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has(".Joined<\($0)>") }
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),
             ("Coder_Macros", false, has("@Named(") || has("@Absent(")),
-            ("Form", true, has("Form.") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has(".Joined<\($0)>") }),
+            ("Form", namesForm, namesForm || has(", in: .dotted")),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),
             (

@@ -3,7 +3,11 @@
 
     extension Shop.Path {
         public struct Counters: Sendable {
-            let contract: ShopContracts.API
+            package let contract: ShopContracts.API
         }
+    }
+
+    extension Shop.Path {
+        public var counters: Shop.Path.Counters { .init(contract: contract) }
     }
 #endif

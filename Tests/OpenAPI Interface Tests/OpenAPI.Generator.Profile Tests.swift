@@ -108,7 +108,7 @@ extension `OpenAPI.Generator.Profile Tests` {
         #expect(output.record.types == ["order": "Purchase"])
         let contract = try #require(output.contracts["API.Orders"])
         #expect(contract.contains("func fetch(id: String) async throws(Shop.Failure) -> Shop.Purchase\n"))
-        #expect(output.contracts["Path"]?.contains("public func order(_ id: String) -> Shop.Path.Order {") == true)
+        #expect(output.contracts["Path.Order"]?.contains("public func order(_ id: String) -> Shop.Path.Order {") == true)
         #expect(output.contracts["Path.Order"]?.contains("{ try await self.contract.orders.fetch(id: self.id) }") == true)
         #expect(output.types["Types.Purchase"]?.contains("    public struct Purchase: ") == true)
     }

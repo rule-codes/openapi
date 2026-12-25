@@ -28,6 +28,8 @@ extension OpenAPI.Generator {
 
         var requests: OpenAPI.Map<String>
 
+        var coding: Set<String>
+
         var formats: [OpenAPI.Generator.Format]
     }
 }

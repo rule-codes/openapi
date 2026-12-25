@@ -9,8 +9,12 @@
 
     extension Shop.Path {
         public struct Orders: Sendable {
-            let contract: ShopContracts.API
+            package let contract: ShopContracts.API
         }
+    }
+
+    extension Shop.Path {
+        public var orders: Shop.Path.Orders { .init(contract: contract) }
     }
 
     extension Shop.Path.Orders {

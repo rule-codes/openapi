@@ -29,6 +29,7 @@ extension OpenAPI.Generator.Chain {
 
     private struct Link {
         let name: String
+        let entry: String
         let node: Node
         let held: [Call.Parameter]
         let own: [Node.Step]
@@ -45,7 +46,7 @@ extension OpenAPI.Generator.Chain {
         files["Path"] = """
             extension \(namespace) {
                 public struct Path: Sendable {
-                    let contract: \(namespace).API
+                    package let contract: \(namespace).API
 
                     public init(_ api: \(namespace).API) { contract = api }
                 }
@@ -98,10 +99,10 @@ extension OpenAPI.Generator.Chain {
         files[file] = """
             extension \(outer) {
                 public struct \(link.name): Sendable {
-            \(stored.map { "        let \($0)\n" }.joined())    }
+            \(stored.map { "        package let \($0)\n" }.joined())    }
             }
 
-            """ + Self.extended(full, members)
+            """ + Self.extended(outer, [link.entry]) + Self.extended(full, members)
         reach(file)
         for link in links { write(link, full, file) }
     }
@@ -127,10 +128,10 @@ extension OpenAPI.Generator.Chain {
         for word in node.words {
             guard let child = node.children[word] else { continue }
             let name = Name(word)
-            lines.append("public var \(Name.escaped(name.property)): \(full).\(name.type) { \(Self.value(held)) }")
+            let entry = "public var \(Name.escaped(name.property)): \(full).\(name.type) { \(Self.value(held)) }"
             let isOwn = { (step: Node.Step) in step.given == nil && step.name.map(shared.contains) ?? true }
             let own = child.steps.filter(isOwn)
-            links.append(Link(name: name.type, node: child, held: held, own: own, trail: trail + [name.property]))
+            links.append(Link(name: name.type, entry: entry, node: child, held: held, own: own, trail: trail + [name.property]))
             named += child.steps.filter { !isOwn($0) }
         }
         for (step, name) in named.map({ ($0, $0.name) }) + own.map({ ($0, $0.given) }) {
@@ -141,10 +142,10 @@ extension OpenAPI.Generator.Chain {
             used.insert(type)
             let list = parameters.map { "_ \($0.label): \($0.type)" }.joined(separator: ", ")
             let function = name.map(Name.escaped) ?? "callAsFunction"
-            lines.append("public func \(function)(\(list)) -> \(full).\(type) { \(Self.value(held + parameters)) }")
+            let entry = "public func \(function)(\(list)) -> \(full).\(type) { \(Self.value(held + parameters)) }"
             let labels = "(" + parameters.map { _ in "_:" }.joined() + ")"
             let place = name.map { trail + [$0 + labels] } ?? trail.dropLast() + [(trail.last ?? "") + labels]
-            links.append(Link(name: type, node: step.node, held: held + parameters, own: [], trail: place))
+            links.append(Link(name: type, entry: entry, node: step.node, held: held + parameters, own: [], trail: place))
         }
         var names: Set<String> = []
         var written: [String] = []

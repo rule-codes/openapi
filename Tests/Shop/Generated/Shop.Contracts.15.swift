@@ -3,12 +3,12 @@
 
     extension Shop.Path.Files {
         public struct Item: Sendable {
-            let contract: ShopContracts.API
-            let fileId: String
+            package let contract: ShopContracts.API
+            package let fileId: String
         }
     }
 
-    extension Shop.Path.Files.Item {
-        public var content: Shop.Path.Files.Item.Content { .init(contract: contract, fileId: fileId) }
+    extension Shop.Path.Files {
+        public func callAsFunction(_ fileId: String) -> Shop.Path.Files.Item { .init(contract: contract, fileId: fileId) }
     }
 #endif

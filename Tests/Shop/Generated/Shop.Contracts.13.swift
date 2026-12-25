@@ -3,8 +3,12 @@
 
     extension Shop.Path {
         public struct Status: Sendable {
-            let contract: ShopContracts.API
+            package let contract: ShopContracts.API
         }
+    }
+
+    extension Shop.Path {
+        public var status: Shop.Path.Status { .init(contract: contract) }
     }
 
     extension Shop.Path.Status {
