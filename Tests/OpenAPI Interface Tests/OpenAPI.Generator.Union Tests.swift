@@ -1,0 +1,50 @@
+import OpenAPI_Interface
+import Testing
+
+@Suite struct `OpenAPI.Generator.Union Tests` {}
+
+extension `OpenAPI.Generator.Union Tests` {
+
+    typealias Shop = `OpenAPI Interface Tests`
+
+    static let file = #"{"anyOf": [{"type": "string", "format": "binary"}, {"type": "string", "format": "byte"}]}"#
+
+    static func output(_ content: String) throws -> OpenAPI.Generator.Output {
+        try Shop.output(paths: #"{"/media": {"post": {"requestBody": {"content": \#(content)}, "responses": {}}}}"#)
+    }
+}
+
+extension `OpenAPI.Generator.Union Tests` {
+
+    @Test
+    func `bytes go as a file part where the description offers a multipart body`() throws {
+        let schema = #"{"type": "object", "required": ["media"], "properties": {"media": \#(Self.file), "name": {"type": "string"}}}"#
+        let output = try Self.output(#"{"application/json": {"schema": \#(schema)}, "multipart/form-data": {"schema": \#(schema)}}"#)
+        let text = Shop.all(output).joined()
+
+        #expect(text.contains("HTTP.Body.multipart(Shop.API.Media.Request.Create.self)"))
+        #expect(text.contains("public var media: HTTP.Body.Multipart.File\n"))
+        #expect(!text.contains("enum Media"))
+    }
+
+    @Test
+    func `bytes a description gives both as binary and as base64 are one base64 value in JSON`() throws {
+        let schema = #"{"type": "object", "required": ["media"], "properties": {"media": \#(Self.file)}}"#
+        let text = Shop.all(try Self.output(#"{"application/json": {"schema": \#(schema)}}"#)).joined()
+
+        #expect(text.contains("public var media: IETF.RFC.`4648`.Base64.Bytes\n"))
+    }
+
+    @Test
+    func `two lists in a union are named by what their items are`() throws {
+        let schema = """
+            {"type": "object", "properties": {"embeddings": {"anyOf": [
+              {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+              {"type": "array", "items": {"type": "string"}}]}}}
+            """
+        let text = Shop.all(try Self.output(#"{"application/json": {"schema": \#(schema)}}"#)).joined()
+
+        #expect(text.contains("case numberListList([[Double]])"))
+        #expect(text.contains("case textList([String])"))
+    }
+}

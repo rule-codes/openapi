@@ -291,10 +291,17 @@ extension OpenAPI.Generator.Types {
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
             members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, tag: tag))
         }
+        var kinds: [JSON_Schema.Kind?] = []
+        for schema in tags == nil ? schemas : [] { kinds.append(try self.schemas.kind(schema)) }
+        var held: Set<String> = []
         for schema in tags == nil ? schemas : [] {
-            var name = try label(schema)
+            let kind = try self.schemas.kind(schema)
+            var plain = try label(schema, isAmbiguous: false)
+            while held.contains(plain) { plain += "Value" }
+            held.insert(plain)
+            var name = try label(schema, isAmbiguous: kinds.count { $0 == kind } > 1)
             while members.contains(where: { $0.name == name }) { name += "Value" }
-            let type = try type(schema, named: name, in: full, encoding, &body, &used)
+            let type = try type(schema, named: plain, in: full, encoding, &body, &used)
             let (test, weight) = try test(schema, told: discriminator)
             members.append(Member(name: name, type: type, test: test, weight: weight))
         }
@@ -307,7 +314,7 @@ extension OpenAPI.Generator.Types {
         return text + "    }\n"
     }
 
-    private mutating func label(_ schema: JSON_Schema) throws(OpenAPI.Error) -> String {
+    private mutating func label(_ schema: JSON_Schema, isAmbiguous: Bool) throws(OpenAPI.Error) -> String {
         let shape = try schemas.shape(schema)
         switch shape.kind {
         case .object:
@@ -319,13 +326,21 @@ extension OpenAPI.Generator.Types {
             return constants["deleted"]?.bool == true ? "deleted" + Name.capitalized(label) : label
 
         case .string:
+            if isAmbiguous, shape.values == nil {
+                if shape.stated == .byte || shape.stated == .base64url { return "bytes" }
+                if let format = shape.format { return Name(format).property }
+            }
             guard let values = shape.values else { return "text" }
             return values.count == 1 ? Name(values[0].string ?? "").property : "choice"
 
         case .integer: return "integer"
         case .number: return "number"
         case .boolean: return "flag"
-        case .array: return "list"
+
+        case .array:
+            guard isAmbiguous, let items = shape.items else { return "list" }
+            return try label(items, isAmbiguous: true) + "List"
+
         case .null, nil: return "any"
         }
     }

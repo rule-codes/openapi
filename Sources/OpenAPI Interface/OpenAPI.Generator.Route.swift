@@ -115,7 +115,7 @@ extension OpenAPI.Generator.Route {
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             words: words,
-            place: (isAction && !holds ? literals.dropLast() : literals).map(Self.member),
+            place: Array(Self.place(words, profile).prefix(literals.count - (isAction && !holds ? 1 : 0))),
             name: name + word,
             isAction: isAction && !holds,
             parameters: parameters.filter { Self.fixed($0) == nil },
@@ -137,6 +137,16 @@ extension OpenAPI.Generator.Route {
             let value = parameter.schema?.value["const"]?.string
         else { return nil }
         return (parameter.name, value)
+    }
+
+    static func entry(_ words: some Swift::Sequence<Word>, _ profile: OpenAPI.Generator.Profile) -> String {
+        (profile.root.segments.map(\.description) + words.map(\.description)).map { "/" + $0 }.joined()
+    }
+
+    private static func place(_ words: [Word], _ profile: OpenAPI.Generator.Profile) -> [String] {
+        words.indices.compactMap { index in
+            words[index].literal.map { profile.steps[entry(words[...index], profile)] ?? member($0) }
+        }
     }
 
     private static func member(_ word: String) -> String {

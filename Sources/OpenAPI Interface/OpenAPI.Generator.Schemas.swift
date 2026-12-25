@@ -130,7 +130,33 @@ extension OpenAPI.Generator.Schemas {
                 members.append(member)
             }
         }
+        if members.count == 2, let bytes = try encoded(members) { members = [bytes] }
         return (members, clears)
+    }
+
+    private mutating func encoded(_ members: [JSON_Schema]) throws(OpenAPI.Error) -> JSON_Schema? {
+        var encoded: JSON_Schema?
+        var isBinary = false
+        for member in members {
+            let shape = try shape(member)
+            guard shape.kind == .string else { return nil }
+            switch shape.stated {
+            case .byte?, .base64url?: encoded = member
+            default: isBinary = isBinary || shape.format == "binary"
+            }
+        }
+        return isBinary ? encoded : nil
+    }
+
+    mutating func isEitherBytes(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let members = try shape(schema).members
+        guard members.count == 2 else { return false }
+        return try encoded(members) != nil
+    }
+
+    mutating func isFile(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        if try shape(schema).format == "binary" { return true }
+        return try isEitherBytes(schema)
     }
 
     private static func constrains(_ schema: JSON_Schema) -> Bool {

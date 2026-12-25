@@ -29,6 +29,12 @@ extension OpenAPI.Generator.Body {
             self = .media
             return
         }
+        for (type, media) in route.body where type.hasPrefix("multipart/form-data") {
+            if try Self.offersBytes(media, &schemas), let upload = try Self.upload(media, &schemas) {
+                self = upload
+                return
+            }
+        }
         var fallback: Self?
         for (type, media) in route.body {
             if type.hasPrefix("multipart/form-data"), let upload = try Self.upload(media, &schemas) {
@@ -65,6 +71,15 @@ extension OpenAPI.Generator.Body {
             && types.contains { $0.contains("json") }
     }
 
+    private static func offersBytes(
+        _ media: OpenAPI.Media,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> Bool {
+        let shape = try schemas.shape(media.schema ?? .object(JSON_Schema.Object()))
+        for (_, property) in shape.properties where try schemas.isEitherBytes(property) { return true }
+        return false
+    }
+
     private static func upload(
         _ media: OpenAPI.Media,
         _ schemas: inout OpenAPI.Generator.Schemas
@@ -73,10 +88,9 @@ extension OpenAPI.Generator.Body {
         guard !shape.properties.isEmpty else { return nil }
         var files: [(name: String, isList: Bool)] = []
         for (name, property) in shape.properties {
-            let part = try schemas.shape(property)
-            if let items = part.items, try schemas.shape(items).format == "binary" {
+            if let items = try schemas.shape(property).items, try schemas.isFile(items) {
                 files.append((name, true))
-            } else if part.format == "binary" {
+            } else if try schemas.isFile(property) {
                 files.append((name, false))
             }
         }

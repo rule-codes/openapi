@@ -23,7 +23,8 @@ extension OpenAPI.Generator.Chain.Node {
         case nil:
             calls.append(call)
 
-        case .literal(let word)?:
+        case .literal(let text)?:
+            let word = profile.steps[OpenAPI.Generator.Route.entry(call.steps[...words.startIndex], profile)] ?? text
             if children[word] == nil { self.words.append(word) }
             children[word, default: Self()].insert(call, words.dropFirst(), profile)
 
@@ -33,7 +34,7 @@ extension OpenAPI.Generator.Chain.Node {
                 steps.firstIndex { $0.names == names }
                 ?? {
                     let place = call.steps[..<words.startIndex] + words.prefix(names.count)
-                    let entry = (profile.root.segments.map(\.description) + place.map(\.description)).map { "/" + $0 }.joined()
+                    let entry = OpenAPI.Generator.Route.entry(place, profile)
                     steps.append(Step(names: names, entry: entry, given: profile.steps[entry], node: Self()))
                     return steps.endIndex - 1
                 }()

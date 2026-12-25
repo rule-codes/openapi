@@ -34,6 +34,7 @@ extension OpenAPI.Generator.Chain {
     mutating func write(_ calls: [Call]) {
         var root = Node()
         for call in calls { root.insert(call, call.steps[...], profile) }
+        checkWords(of: calls)
         let namespace = profile.namespace
         let full = "\(namespace).Path"
         let (members, links) = members(root, full, [], root.steps, [])
@@ -50,6 +51,32 @@ extension OpenAPI.Generator.Chain {
         for link in links { files["Path.\(link.name)"] = text(link, full) }
         for entry in profile.steps.names where !entries.contains(entry) {
             refusals.append(.init(kind: .step, entry: entry, reason: .unknown))
+        }
+    }
+
+    private mutating func checkWords(of calls: [Call]) {
+        var beside: [String: Set<String>] = [:]
+        var named: [(entry: String, parent: String, given: String)] = []
+        for call in calls {
+            for index in call.steps.indices {
+                guard let word = call.steps[index].literal else { continue }
+                let entry = OpenAPI.Generator.Route.entry(call.steps[...index], profile)
+                let parent = OpenAPI.Generator.Route.entry(call.steps[..<index], profile)
+                guard let given = profile.steps[entry] else {
+                    beside[parent, default: []].insert(Name(word).property)
+                    continue
+                }
+                if entries.insert(entry).inserted { named.append((entry, parent, given)) }
+            }
+        }
+        for (entry, parent, given) in named {
+            if !Name.isProperty(given) {
+                refusals.append(.init(kind: .step, entry: entry, reason: .invalid))
+            } else if Name.reserved.contains(given) || beside[parent, default: []].contains(given) {
+                refusals.append(.init(kind: .step, entry: entry, reason: .taken))
+            } else {
+                beside[parent, default: []].insert(given)
+            }
         }
     }
 
