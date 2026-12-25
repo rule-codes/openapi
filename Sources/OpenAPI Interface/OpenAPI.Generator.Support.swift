@@ -26,6 +26,7 @@ extension OpenAPI.Generator.Support {
         let namesJSON = text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
+            ("Coder_Macros", false, has("@Named(")),
             ("Form", true, has("Form.")),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),

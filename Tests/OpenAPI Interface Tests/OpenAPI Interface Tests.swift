@@ -282,3 +282,18 @@ extension `OpenAPI Interface Tests` {
         #expect(try #require(output.files["API.Orders.Upload"]).contains(#""upload/v1/orders""#))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a file that renames a key imports the macro that renames it`() throws {
+        let one = Self.operation(reply: ##"{"$ref": "#/components/schemas/Order"}"##)
+        let output = try Self.output(
+            paths: #"{"/orders": {"get": \#(one)}}"#,
+            schemas: #"{"Order": {"type": "object", "properties": {"paymentID": {"type": "string"}}}}"#
+        )
+        let text = try #require(output.files["Types.Order"])
+        #expect(text.contains("@Named("))
+        #expect(text.contains("import Coder_Macros\n"))
+    }
+}
