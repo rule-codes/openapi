@@ -182,8 +182,15 @@ extension OpenAPI.Generator.Contracts {
         var inputs: [OpenAPI.Generator.Call.Input] = []
         var parts: [String] = []
         if let query = draft.query {
-            let styles = route.parameters.filter { $0.place == .query }.map(\.style)
-            let record = try types.record("\(symbol)Query", query, in: "\(full).\(written.request)", OpenAPI.Generator.Encoding(styles))
+            let asked = route.parameters.filter { $0.place == .query }
+            let joined = Set(asked.lazy.filter { $0.explode == false && ($0.style ?? .form) == .form }.map(\.name))
+            let record = try types.record(
+                "\(symbol)Query",
+                query,
+                in: "\(full).\(written.request)",
+                OpenAPI.Generator.Encoding(asked.map(\.style)),
+                joined: joined
+            )
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(symbol)Query"
             inputs.append(.init(label: "query", type: type, fields: record.parameters))

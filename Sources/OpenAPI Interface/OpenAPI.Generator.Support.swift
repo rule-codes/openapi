@@ -30,7 +30,7 @@ extension OpenAPI.Generator.Support {
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
             ("Coder_Macros", false, has("@Named(")),
-            ("Form", true, has("Form.")),
+            ("Form", true, has("Form.") || ["String", "Int64", "Double", "Bool"].contains { has(".Joined<\($0)>") }),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),
             ("HTTP_Router", hasMultipart, hasMultipart || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<") || has("HTTP.Target.Origin(")),
@@ -89,6 +89,11 @@ extension OpenAPI.Generator.Support {
                     )
                 }
             }
+            public struct Joined<Element: Hashable & Sendable & Form.Coded>: Hashable, Sendable, ExpressibleByArrayLiteral {
+                public var elements: [Element]
+                public init(_ elements: [Element]) { self.elements = elements }
+                public init(arrayLiteral elements: Element...) { self.elements = elements }
+            }
             public enum Change<Value: Hashable & Sendable>: Hashable, Sendable {
                 case removed
                 case set(Value)
@@ -120,6 +125,31 @@ extension OpenAPI.Generator.Support {
             public typealias Failure = Form.Error
             public func parse(_ input: inout Form.Node) throws(Form.Error) -> Output { try read(input) }
             public func serialize(_ output: borrowing Output, into buffer: inout Form.Node) throws(Form.Error) { try write(copy output, &buffer) }
+        }
+        extension \(profile.namespace).Joined: Form.Coded {
+            public static var fields: \(profile.namespace).Choices<Self> {
+                .init(
+                    read: { (node: Form.Node) throws(Form.Error) in
+                        guard case .value(let text) = node else { throw .shape(path: [], expected: "a list joined by commas") }
+                        var elements: [Element] = []
+                        for part in text.split(separator: ",") {
+                            var node = Form.Node.value(String(part))
+                            elements.append(try Element.fields.parse(&node))
+                        }
+                        return Self(elements)
+                    },
+                    write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
+                        var texts: [String] = []
+                        for element in value.elements {
+                            var written = Form.Node.empty
+                            try Element.fields.serialize(element, into: &written)
+                            guard case .value(let text) = written else { throw .shape(path: [], expected: "a single value") }
+                            texts.append(text)
+                        }
+                        node = texts.isEmpty ? .empty : .value(texts.joined(separator: ","))
+                    }
+                )
+            }
         }
         extension \(profile.namespace).Change: Form.Coded where Value: Form.Coded {
             public static var fields: \(profile.namespace).Choices<Self> {

@@ -12,12 +12,13 @@ extension OpenAPI.Generator.Types {
         _ name: String,
         _ shape: Shape,
         in holder: String,
-        _ encoding: Encoding
+        _ encoding: Encoding,
+        joined: Set<String> = []
     ) throws(OpenAPI.Error) -> Record {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
         var body: [String] = []
-        let all = try fields(shape, in: full, encoding, &body)
+        let all = try fields(shape, in: full, encoding, joined, &body)
         let defaulted = { (field: OpenAPI.Generator.Types.Field) in field.isRest || field.prefix != nil }
         let fields = all.filter { !$0.optional && !defaulted($0) } + all.filter(\.optional) + all.filter(defaulted)
         var text = "    \(encoding.attribute)\n"
@@ -48,6 +49,7 @@ extension OpenAPI.Generator.Types {
         _ shape: Shape,
         in full: String,
         _ encoding: Encoding,
+        _ joined: Set<String>,
         _ body: inout [String]
     ) throws(OpenAPI.Error) -> [Field] {
         var fields: [Field] = []
@@ -63,6 +65,9 @@ extension OpenAPI.Generator.Types {
             }
             var type = try type(schema, named: key, in: full, encoding, &body, &used)
             if encoding == .json, let owner, try loops.closes(schema, in: owner, &schemas) { type = "\(space).Indirect<\(type)>" }
+            if joined.contains(key), type.hasPrefix("["), !type.hasPrefix("[String: ") {
+                type = "\(space).Joined<\(type.dropFirst().dropLast())>"
+            }
             let nullable = try schemas.nullable(schema)
             let optional = nullable || !shape.required.contains(key)
             fields.append(Field(key: key, name: name, type: type, optional: optional))

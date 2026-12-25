@@ -64,6 +64,22 @@ extension `OpenAPI Interface Tests` {
         #expect(!text.contains("(`private`:"))
     }
 
+    @Test
+    func `a query list that is not exploded is joined by commas`() throws {
+        let get = """
+            {"parameters": [{"name": "fields", "in": "query", "explode": false,
+              "schema": {"type": "array", "items": {"type": "string"}}},
+             {"name": "ids", "in": "query", "schema": {"type": "array", "items": {"type": "string"}}}],
+             "responses": {}}
+            """
+        let output = try Self.output(paths: #"{"/posts": {"get": \#(get)}}"#)
+        var text = ""
+        for (_, file) in output.files { text += file }
+
+        #expect(text.contains("public var fields: Shop.Joined<String>?"))
+        #expect(text.contains("public var ids: [String]?"))
+    }
+
     @Test(arguments: [
         (extra: "", name: "settings.update()"),
         (extra: #", "/shop": {"patch": {"responses": {}}}"#, name: "settings.create()"),
