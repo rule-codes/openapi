@@ -12,33 +12,45 @@ extension OpenAPI.Generator {
 
 extension OpenAPI.Generator.Support {
 
-    static func imports(for text: String) -> String {
-        let bytes = text.contains("[Byte]") ? "public import Byte\n" : ""
-        let multipart =
-            text.contains("HTTP.Body.multipart(") || text.contains("HTTP.Body.Multipart.")
-            ? "public import HTTP_Router_Multipart\n" : ""
-        let replies = text.contains("HTTP.Reply.") ? "public import HTTP_Router_Reply\n" : ""
-        return """
-            \(bytes)public import Coder
-            import Coder_Macros
-            public import Form
-            public import Form_Macros
-            public import HTTP
-            public import HTTP_Router
-            import HTTP_Router_Form
-            public import HTTP_Router_Interface
-            public import HTTP_Router_JSON
-            \(multipart)\(replies)public import IETF_RFC_9110
-            public import Interface
-            public import JSON
-            public import JSON_Macros
+    static func file(_ text: String) -> String {
+        let imports = imports(for: text)
+        return imports.isEmpty ? text : imports + "\n" + text
+    }
 
-            """
+    private static func imports(for text: String) -> String {
+        let has = { (part: String) in text.contains(part) }
+        let isContract = has("@Interface(")
+        let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.Multipart.")
+        let readsReply = text.ranges(of: "HTTP.Operation {").count > text.ranges(of: "public static var reply:").count
+        let isJSON = has("HTTP.Body.json(") || readsReply
+        let namesJSON = text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
+        let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
+            ("Byte", true, has("[Byte]")),
+            ("Form", true, has("Form.")),
+            ("Form_Macros", true, has("@Form(")),
+            ("HTTP", true, has("HTTP.")),
+            ("HTTP_Router", hasMultipart, hasMultipart || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<")),
+            ("HTTP_Router_Form", false, has("HTTP.Body.form(") || has("HTTP.Query.form(")),
+            ("HTTP_Router_Interface", true, isContract),
+            ("HTTP_Router_JSON", readsReply, isJSON),
+            ("HTTP_Router_Multipart", true, hasMultipart),
+            ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
+            ("IETF_RFC_9110", false, has("@HTTP.Route<")),
+            ("Interface", true, isContract),
+            ("JSON", true, isJSON || namesJSON),
+            ("JSON_Macros", true, has("@Coded(")),
+        ]
+        return imports.lazy.filter(\.isUsed).reduce(into: "") { lines, line in
+            lines += "\(line.isPublic ? "public " : "")import \(line.module)\n"
+        }
     }
 
     var text: String {
         """
-        \(Self.imports(for: ""))
+        public import Coder
+        public import Form
+        public import JSON
+
         extension \(profile.namespace) {
             public static func has(_ json: JSON, _ keys: [String]) -> Bool {
                 let present = Set((json.object ?? []).map(\\.key))

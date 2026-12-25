@@ -248,4 +248,23 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains(#"json["state"] == .string("paid")"#))
         #expect(!text.contains(#"json["test"]"#))
     }
+
+    @Test
+    func `a file imports what it uses, public only where its public interface needs it`() throws {
+        let order = ##"{"$ref": "#/components/schemas/order"}"##
+        let body = #"{"requestBody": {"content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}},"#
+        let output = try Self.output(
+            paths: #"{"/notes": {"post": \#(body) "responses": {}}}, "/orders": {"get": \#(Self.operation(reply: order))}}"#,
+            schemas: #"{"order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
+        )
+        func imports(_ name: String) throws -> [String] {
+            try #require(output.files[name]).split(separator: "\n").map(String.init).filter { $0.contains("import ") }
+        }
+        let contract = ["public import HTTP", "public import HTTP_Router_Interface"]
+        let rest = ["import IETF_RFC_9110", "public import Interface", "public import JSON"]
+        #expect(try imports("Types.Order") == ["public import JSON", "public import JSON_Macros"])
+        #expect(try imports("Path").isEmpty)
+        #expect(try imports("API.Notes") == contract + ["import HTTP_Router_JSON"] + rest)
+        #expect(try imports("API.Orders") == contract + ["public import HTTP_Router_JSON"] + rest)
+    }
 }
