@@ -1,0 +1,174 @@
+import OpenAPI_Interface
+import Testing
+
+@Suite struct `OpenAPI.Generator.Markup Tests` {}
+
+extension `OpenAPI.Generator.Markup Tests` {
+
+    typealias Shop = `OpenAPI Interface Tests`
+
+    static func operation(
+        body: String? = nil,
+        required: Bool = true,
+        reply: String? = nil,
+        type: String = "application/xml"
+    ) -> String {
+        let request = body.map { #""requestBody": {"required": \#(required), "content": {"\#(type)": {"schema": \#($0)}}}, "# } ?? ""
+        let content = reply.map { #", "content": {"\#(type)": {"schema": \#($0)}}"# } ?? ""
+        return #"{\#(request)"responses": {"200": {"description": ""\#(content)}}}"#
+    }
+
+    static let schemas = ##"""
+        {"Grant": {"type": "object", "required": ["Type", "Tags"], "properties": {
+            "Type": {"type": "string", "xml": {"name": "type", "prefix": "xsi", "namespace": "http://www.w3.org/2001/XMLSchema-instance", "attribute": true}},
+            "Tags": {"type": "array", "xml": {"wrapped": true, "name": "TagSet"}, "items": {"$ref": "#/components/schemas/Tag"}},
+            "Parts": {"type": "array", "items": {"type": "integer", "xml": {"name": "Part"}}},
+            "Names": {"type": "array", "items": {"type": "string"}},
+            "At": {"type": "string", "format": "date-time"},
+            "Labels": {"type": "object", "additionalProperties": {"type": "string"}, "xml": {"x-entries": {"name": "entry", "key": "k", "value": "v"}}},
+            "Filter": {"$ref": "#/components/schemas/Filter"}}},
+         "Tag": {"type": "object", "xml": {"name": "Tag"}, "properties": {"Key": {"type": "string"}}},
+         "Filter": {"oneOf": [
+            {"type": "object", "properties": {"Prefix": {"type": "string"}}, "required": ["Prefix"], "additionalProperties": false},
+            {"type": "object", "properties": {"Tag": {"$ref": "#/components/schemas/Tag"}}, "required": ["Tag"], "additionalProperties": false}]}}
+        """##
+
+    static let grant = ##"{"$ref": "#/components/schemas/Grant", "xml": {"name": "Grant", "namespace": "http://example.com/doc/"}}"##
+
+    static let tag = #"XML.Tag("Grant", namespace: "http://example.com/doc/")"#
+
+    static func text(_ output: OpenAPI.Generator.Output) -> String { Shop.all(output).joined() }
+}
+
+extension `OpenAPI.Generator.Markup Tests` {
+
+    @Test
+    func `a reply in XML is a type with the names, attributes and lists its description states`() throws {
+        let output = try Shop.output(paths: #"{"/grant": {"get": \#(Self.operation(reply: Self.grant))}}"#, schemas: Self.schemas)
+        let text = Self.text(output)
+
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<Shop.Grant>, Shop.Failure.Refusal> {"))
+        #expect(text.contains(".init(HTTP.Reply.XML(Shop.Grant.markup, as: \(Self.tag)), or: Shop.Failure.refusal)"))
+        #expect(text.contains("public struct Grant: Hashable, Sendable, XML.Coded {"))
+        #expect(
+            text.contains(
+                #"type: try XML.Member(attribute: XML.Tag("type", prefix: "xsi", namespace: "http://www.w3.org/2001/XMLSchema-instance"), String.markup).required(in: xml)"#
+            )
+        )
+        #expect(text.contains(#"tags: try XML.Member("TagSet", XML.Coder.list("Tag", Shop.Tag.markup)).required(in: xml)"#))
+        #expect(text.contains(#"parts: try XML.Member(each: "Part", Int64.markup).optional(in: xml)"#))
+        #expect(text.contains(#"names: try XML.Member(each: "Names", String.markup).optional(in: xml)"#))
+        #expect(text.contains(#"at: try XML.Member("At", Shop.markup(of: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>.self)).optional(in: xml)"#))
+        #expect(text.contains(#"XML.Member("Labels", XML.Coder.entries("entry", key: "k", value: "v", String.markup))"#))
+        #expect(text.contains("public import XML\n"))
+        #expect(!text.contains("@Coded("))
+    }
+
+    @Test
+    func `the members are written in the order of the description`() throws {
+        let output = try Shop.output(
+            paths: #"{"/grant": {"get": \#(Self.operation(reply: Self.grant))}}"#,
+            schemas: #"{"Grant": {"type": "object", "required": ["B"], "properties": {"A": {"type": "string"}, "B": {"type": "string"}}}}"#
+        )
+        let text = Self.text(output)
+        let first = try #require(text.firstRange(of: #"write(value.a, into: &xml)"#))
+        let second = try #require(text.firstRange(of: #"write(value.b, into: &xml)"#))
+        #expect(first.lowerBound < second.lowerBound)
+        #expect(text.contains("public init(b: String, a: String? = nil)"))
+    }
+
+    @Test
+    func `a union whose members each allow one key reads the element it finds, and keeps another`() throws {
+        let text = Self.text(try Shop.output(paths: #"{"/grant": {"get": \#(Self.operation(reply: Self.grant))}}"#, schemas: Self.schemas))
+        #expect(text.contains("public enum Filter: Hashable, Sendable, XML.Coded {"))
+        #expect(text.contains(#"if let value = try XML.Member("Prefix", String.markup).optional(in: xml) { return .prefix(value) }"#))
+        #expect(text.contains("case other(XML)\n"))
+    }
+
+    @Test
+    func `a body in XML has the name of its root, and one that may be left out is optional`() throws {
+        let output = try Shop.output(
+            paths: """
+                {"/grant": {"put": \(Self.operation(body: Self.grant))}, "/draft": {"put": \(Self.operation(body: Self.grant, required: false))}}
+                """,
+            schemas: Self.schemas
+        )
+        let text = Self.text(output)
+        #expect(text.contains("HTTP.Body.Coded(HTTP.Body.XML(Shop.API.Grant.Request.Replace.markup, as: \(Self.tag)))"))
+        #expect(text.contains("HTTP.Body.Optional(HTTP.Body.Coded(HTTP.Body.XML(Shop.Grant.markup, as: \(Self.tag))))"))
+        #expect(text.contains("public func replace(_ request: Shop.Grant? = nil) async throws(Shop.Failure)"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: Shop.all(output)).isComplete)
+    }
+
+    @Test
+    func `XML whose root has no name is a gap`() throws {
+        let output = try Shop.output(
+            paths: #"{"/grant": {"get": \#(Self.operation(reply: #"{"type": "array", "items": {"type": "string"}}"#))}}"#
+        )
+        #expect(output.gaps.map(\.description) == ["reply without a model: GET /grant (application/xml)"])
+    }
+
+    @Test
+    func `a schema that is read as JSON and as XML gives a type for each`() throws {
+        let tag = ##"{"$ref": "#/components/schemas/Tag"}"##
+        let output = try Shop.output(
+            paths: #"{"/a": {"get": \#(Shop.operation(reply: tag))}, "/b": {"get": \#(Self.operation(reply: tag))}}"#,
+            schemas: Self.schemas
+        )
+        let text = Self.text(output)
+        #expect(text.contains("public struct Tag: Hashable, Sendable, JSON.Coded {"))
+        #expect(text.contains("public struct TagXML: Hashable, Sendable, XML.Coded {"))
+        #expect(output.record.types["Tag (xml)"] == "TagXML")
+    }
+}
+
+extension `OpenAPI.Generator.Markup Tests` {
+
+    static let ask = #"""
+        {"operationId": "AssumeRole",
+         "requestBody": {"required": true, "content": {"application/x-www-form-urlencoded": {"x-style": "dotted", "schema": {
+            "type": "object", "required": ["Action", "Version", "RoleArn"], "properties": {
+              "Action": {"type": "string", "const": "AssumeRole"}, "Version": {"type": "string", "const": "2011-06-15"},
+              "RoleArn": {"type": "string"},
+              "Tags": {"type": "array", "xml": {"wrapped": true}, "items": {"type": "object", "xml": {"name": "member"}, "properties": {"Key": {"type": "string"}}}},
+              "Keys": {"type": "array", "items": {"type": "string"}, "xml": {"name": "Key"}}}}}}},
+         "responses": {"200": {"description": "", "content": {"text/xml": {"schema":
+            {"type": "object", "xml": {"name": "AssumeRoleResult", "x-within": "AssumeRoleResponse", "namespace": "http://example.com/"},
+             "properties": {"Arn": {"type": "string"}}}}}}}}
+        """#
+
+    @Test
+    func `a call of the Query protocol is a dotted form that carries the call's name, and answers in XML`() throws {
+        let output = try Shop.output(paths: #"{"/?Action=AssumeRole&Version=2011-06-15": {"post": \#(Self.ask)}}"#)
+        let text = Self.text(output)
+
+        #expect(output.record.operations["POST /?Action=AssumeRole&Version=2011-06-15"] == "assumeRole(_:)")
+        #expect(
+            text.contains(
+                #"HTTP.Body.form(Shop.API.Request.AssumeRole.self, in: .dotted, marks: ["Action": "AssumeRole", "Version": "2011-06-15"])"#
+            )
+        )
+        #expect(!text.contains("HTTP.Query.Pair("))
+        #expect(!text.contains("public let action"))
+        #expect(text.contains("public init(roleArn: String, tags: [Shop.API.Request.AssumeRole.Tags]? = nil, keys: [String]? = nil)"))
+        #expect(
+            text.contains(
+                #"Form.Member("Tags", Form.Optional(Form.Numbered(Shop.API.Request.AssumeRole.Tags.fields, under: "member"))).read(from: node)"#
+            )
+        )
+        #expect(text.contains(#"Form.Member("Key", Form.Optional(Form.Numbered(String.fields))).read(from: node)"#))
+        #expect(text.contains(#"as: "AssumeRoleResult", within: XML.Tag("AssumeRoleResponse", namespace: "http://example.com/"))"#))
+        let coverage = OpenAPI.Generator.Coverage(output, sources: Shop.all(output))
+        #expect(coverage.isComplete)
+        #expect(coverage.foreign.isEmpty)
+    }
+
+    @Test
+    func `a query that holds the operation's own name gives the call that name`() throws {
+        let get = #"{"operationId": "GetOrder", "responses": {}}"#
+        let output = try Shop.output(paths: #"{"/orders?x-id=GetOrder": {"get": \#(get)}, "/orders?archive": {"get": \#(get)}}"#)
+        #expect(output.record.operations["GET /orders?x-id=GetOrder"] == "orders.getOrder()")
+        #expect(output.record.operations["GET /orders?archive"] == "orders.getArchive()")
+    }
+}

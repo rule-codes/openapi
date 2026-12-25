@@ -26,6 +26,10 @@ extension OpenAPI.Generator {
 
         let body: OpenAPI.Map<OpenAPI.Media>
 
+        let requiresBody: Bool
+
+        let marks: [(name: String, value: String)]
+
         let reply: Reply
 
         let statuses: [Status]
@@ -76,10 +80,11 @@ extension OpenAPI.Generator.Route {
         _ schemas: inout OpenAPI.Generator.Schemas
     ) throws(OpenAPI.Error) {
         let hasParameter = below.hasParameter(words)
+        let isNamed = operation.identifier.map(address.tells) ?? false
         let acts = OpenAPI.Generator.Tree.acting.contains(method)
         let isAction =
             profile.spelling.acts(path.segments.last { !$0.parts.isEmpty })
-            || acts && address.header == nil
+            || acts && !isNamed && address.header == nil
                 && (Self.isAction(words, item, hasParameter: hasParameter)
                     || profile.spelling.splits(path.segments.last { !$0.parts.isEmpty }) && Self.acting(item).count == 1)
         let holds =
@@ -92,7 +97,7 @@ extension OpenAPI.Generator.Route {
         let name: String
         if let given = profile.operations[Self.key(method, path.description + address.suffix)] {
             name = given
-        } else if address.header != nil, let identifier = operation.identifier {
+        } else if isNamed || address.header != nil, let identifier = operation.identifier {
             name = OpenAPI.Generator.Name(identifier).property
         } else if isAction {
             name = holds ? "callAsFunction" : OpenAPI.Generator.Name(literals.last ?? "").property
@@ -104,9 +109,10 @@ extension OpenAPI.Generator.Route {
             name = Self.name(method, lists: lists)
         }
         let told = profile.operations[Self.key(method, path.description + address.suffix)] == nil
-        let word = told && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
+        let word = told && !isNamed && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
         let origin = (operation.servers ?? item.servers)?.first?.origin
         let parameters = try Self.parameters(operation, item, schemas.document).filter { !address.fixes($0) }
+        let body = try operation.body.map { body throws(OpenAPI.Error) in try schemas.document.resolve(body, in: \.bodies) }
         self.init(
             method: method,
             path: path,
@@ -119,9 +125,9 @@ extension OpenAPI.Generator.Route {
             name: name + word,
             isAction: isAction && !holds,
             parameters: parameters.filter { Self.fixed($0) == nil },
-            body: try operation.body.map { body throws(OpenAPI.Error) in
-                try schemas.document.resolve(body, in: \.bodies).content
-            } ?? [:],
+            body: body?.content ?? [:],
+            requiresBody: body?.required == true,
+            marks: try Self.marks(address, body, &schemas),
             reply: reply,
             statuses: statuses,
             headers: OpenAPI.Generator.Route.headers(
@@ -130,6 +136,16 @@ extension OpenAPI.Generator.Route {
             ),
             lists: lists
         )
+    }
+
+    private static func marks(
+        _ address: OpenAPI.Generator.Address,
+        _ body: OpenAPI.Body?,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> [(name: String, value: String)] {
+        guard !address.query.isEmpty, let schema = body?.content.first(where: { $0.0.contains("urlencoded") })?.1.schema else { return [] }
+        let constants = try schemas.constants(schema)
+        return address.query.filter { constants[$0.name]?.string == $0.value }
     }
 
     static func fixed(_ parameter: OpenAPI.Parameter) -> (name: String, value: String)? {
@@ -188,7 +204,7 @@ extension OpenAPI.Generator.Route {
         _ reply: Reply,
         _ schemas: inout OpenAPI.Generator.Schemas
     ) throws(OpenAPI.Error) -> Bool {
-        guard case .value(let schema) = reply else { return false }
+        guard let schema = reply.schema else { return false }
         return try schemas.lists(schema)
     }
 
@@ -271,6 +287,10 @@ extension OpenAPI.Generator.Route {
             return .value(media.schema ?? .object(JSON_Schema.Object()))
         }
         for (type, media) in content {
+            if OpenAPI.Generator.Raw.isXML(type), let schema = media.schema {
+                var schemas = OpenAPI.Generator.Schemas(document)
+                return try schemas.isMarkup(schema) ? .markup(schema) : .other(type)
+            }
             let format = try media.schema.flatMap { schema throws(OpenAPI.Error) in
                 var schemas = OpenAPI.Generator.Schemas(document)
                 return try schemas.shape(schema).format

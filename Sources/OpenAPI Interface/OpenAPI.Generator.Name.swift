@@ -77,10 +77,10 @@ extension OpenAPI.Generator.Name {
 
     static let taken: Set<String> = [
         "Self", "Type", "Protocol", "Coder", "Codec", "String", "Bool", "Double", "Int64", "Fields", "Any", "API", "Path",
-        "Interface", "Array", "Optional", "JSON", "Form", "Never", "Error", "Rest", "Swift", "Body",
+        "Interface", "Array", "Optional", "JSON", "XML", "Form", "Never", "Error", "Rest", "Swift", "Body",
     ]
 
-    static let shared: Set<String> = ["Change", "Joined", "Expandable", "Alternatives", "Indirect", "Failure"]
+    static let shared: Set<String> = ["Change", "Joined", "Expandable", "Alternatives", "Indirect", "Nested", "Failure"]
 
     static let reserved: Set<String> = [
         "call", "coproduct", "embed", "embedding", "model", "product", "structure", "cases", "prisms", "folds", "input",

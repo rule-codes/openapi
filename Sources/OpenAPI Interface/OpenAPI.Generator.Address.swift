@@ -39,9 +39,12 @@ extension OpenAPI.Generator.Address {
 
     static func fragment(_ header: (name: String, value: String)) -> String { "#\(header.name)=\(header.value)" }
 
-    var parts: [String] {
+    func tells(_ identifier: String) -> Bool { query.contains { $0.value == identifier } }
+
+    func parts(marking marks: [(name: String, value: String)]) -> [String] {
         let literal = OpenAPI.Generator.Name.literal
-        let fields = query.map { "HTTP.Query.Pair(\(literal($0.name)), \(literal($0.value)))" }
+        let marked = Set(marks.map(\.name))
+        let fields = query.filter { !marked.contains($0.name) }.map { "HTTP.Query.Pair(\(literal($0.name)), \(literal($0.value)))" }
         guard let header else { return fields }
         return fields + [
             "HTTP.Header.Exact<HTTP.Router.Request>(.init(unchecked: \(literal(header.name))), .init(unchecked: \(literal(header.value))))"
@@ -57,6 +60,6 @@ extension OpenAPI.Generator.Address {
     }
 
     static func word(_ query: [(name: String, value: String)]) -> String {
-        query.map { OpenAPI.Generator.Name($0.name).type + ($0.value == "true" ? "" : OpenAPI.Generator.Name($0.value).type) }.joined()
+        query.map { OpenAPI.Generator.Name($0.name).type + (["", "true"].contains($0.value) ? "" : OpenAPI.Generator.Name($0.value).type) }.joined()
     }
 }

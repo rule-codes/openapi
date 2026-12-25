@@ -44,6 +44,30 @@
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/attachment"}}}}}
       }
     },
+    "/grants": {
+      "get": {
+        "responses": {"200": {"description": "", "content": {"application/xml": {"schema": {"$ref": "#/components/schemas/grant", "xml": {"name": "Grant", "namespace": "http://shop.example/doc/"}}}}}}
+      },
+      "put": {
+        "requestBody": {"content": {"application/xml": {"schema": {"$ref": "#/components/schemas/grant", "xml": {"name": "Grant", "namespace": "http://shop.example/doc/"}}}}},
+        "responses": {"204": {"description": ""}}
+      }
+    },
+    "/?Action=AssumeRole&Version=1": {
+      "post": {
+        "operationId": "AssumeRole",
+        "requestBody": {"content": {"application/x-www-form-urlencoded": {"x-style": "dotted", "schema": {
+          "type": "object", "required": ["Action", "Version", "Role"], "properties": {
+            "Action": {"type": "string", "const": "AssumeRole"},
+            "Version": {"type": "string", "const": "1"},
+            "Role": {"type": "string"},
+            "Tags": {"type": "array", "xml": {"wrapped": true}, "items": {"type": "object", "required": ["Key"], "xml": {"name": "member"}, "properties": {"Key": {"type": "string"}}}}
+          }}}}},
+        "responses": {"200": {"description": "", "content": {"text/xml": {"schema": {
+          "type": "object", "xml": {"name": "AssumeRoleResult", "x-within": "AssumeRoleResponse"}, "required": ["Arn"], "properties": {"Arn": {"type": "string"}}
+        }}}}}
+      }
+    },
     "/files/{file_id}/content": {
       "get": {
         "parameters": [{"name": "file_id", "in": "path", "required": true, "schema": {"type": "string"}}],
@@ -69,6 +93,17 @@
         "name": {"type": "string"},
         "kept": {"type": "boolean", "enum": [true]},
         "content": {"type": "string", "format": "byte"}
+      }},
+      "grant": {"type": "object", "required": ["Kind"], "properties": {
+        "Kind": {"type": "string", "enum": ["user", "group"], "xml": {"name": "type", "prefix": "xsi", "namespace": "http://www.w3.org/2001/XMLSchema-instance", "attribute": true}},
+        "Tags": {"type": "array", "xml": {"wrapped": true, "name": "TagSet"}, "items": {"type": "string", "xml": {"name": "Tag"}}},
+        "Parts": {"type": "array", "items": {"type": "integer", "xml": {"name": "Part"}}},
+        "Seal": {"type": "string", "format": "byte"},
+        "Filter": {"oneOf": [
+          {"type": "object", "required": ["Prefix"], "additionalProperties": false, "properties": {"Prefix": {"type": "string"}}},
+          {"type": "object", "required": ["Size"], "additionalProperties": false, "properties": {"Size": {"type": "integer"}}}
+        ]},
+        "Parent": {"$ref": "#/components/schemas/grant"}
       }},
       "event": {"anyOf": [{"$ref": "#/components/schemas/order"}, {"$ref": "#/components/schemas/buyer"}, {"$ref": "#/components/schemas/attachment"}]}
     }

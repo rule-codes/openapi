@@ -1,0 +1,130 @@
+#if Compiled
+    public import Form
+    public import HTTP
+    import HTTP_Router_Form
+    public import HTTP_Router_Interface
+    public import HTTP_Router_Reply
+    public import HTTP_Router_XML
+    import IETF_RFC_9110
+    public import Interface
+    public import Shop_Types
+    public import XML
+
+    extension Shop {
+        @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+        public struct API: API.Interface, Sendable {
+            public protocol Interface {
+                var orders: Shop.API.Orders { get }
+                var files: Shop.API.Files { get }
+                var grants: Shop.API.Grants { get }
+                func assumeRole(_ request: Shop.API.Request.AssumeRole) async throws(Shop.Failure) -> Shop.API.Reply.AssumeRole
+            }
+        }
+    }
+
+    extension Shop.API: HTTP.Interface {}
+
+    extension Shop.API.AssumeRole: HTTP.Operation {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .post
+            "v1"
+            HTTP.Body.form(Shop.API.Request.AssumeRole.self, in: .dotted, marks: ["Action": "AssumeRole", "Version": "1"])
+        }
+
+        public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<Shop.API.Reply.AssumeRole>, Shop.Failure.Refusal> {
+            .init(HTTP.Reply.XML(Shop.API.Reply.AssumeRole.markup, as: "AssumeRoleResult", within: "AssumeRoleResponse"), or: Shop.Failure.refusal)
+        }
+    }
+
+    extension Shop.API {
+        public enum Request {}
+    }
+
+    extension Shop.API.Request {
+        public struct AssumeRole: Hashable, Sendable, Form.Coded {
+            public var role: String
+            public var tags: [Shop.API.Request.AssumeRole.Tags]?
+
+            public init(role: String, tags: [Shop.API.Request.AssumeRole.Tags]? = nil) {
+                self.role = role
+                self.tags = tags
+            }
+        }
+    }
+
+    extension Shop.API {
+        public enum Reply {}
+    }
+
+    extension Shop.API.Reply {
+        public struct AssumeRole: Hashable, Sendable, XML.Coded {
+            public var arn: String
+
+            public init(arn: String) {
+                self.arn = arn
+            }
+        }
+    }
+
+    extension Shop.API.Request.AssumeRole.Tags {
+        public static var fields: Shop.Choices<Self> {
+            .init(
+                read: { (node: Form.Node) throws(Form.Error) in
+                    Self(
+                        key: try Form.Member("Key", String.fields).read(from: node)
+                    )
+                },
+                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
+                    var members: [Form.Node.Member] = []
+                    try Form.Member("Key", String.fields).write(value.key, into: &members)
+                    node = Form.Node(record: members)
+                }
+            )
+        }
+    }
+
+    extension Shop.API.Request.AssumeRole {
+        public static var fields: Shop.Choices<Self> {
+            .init(
+                read: { (node: Form.Node) throws(Form.Error) in
+                    Self(
+                        role: try Form.Member("Role", String.fields).read(from: node),
+                        tags: try Form.Member("Tags", Form.Optional(Form.Numbered(Shop.API.Request.AssumeRole.Tags.fields, under: "member"))).read(from: node)
+                    )
+                },
+                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
+                    var members: [Form.Node.Member] = []
+                    try Form.Member("Role", String.fields).write(value.role, into: &members)
+                    try Form.Member("Tags", Form.Optional(Form.Numbered(Shop.API.Request.AssumeRole.Tags.fields, under: "member"))).write(value.tags, into: &members)
+                    node = Form.Node(record: members)
+                }
+            )
+        }
+    }
+
+    extension Shop.API.Request.AssumeRole {
+        public struct Tags: Hashable, Sendable, Form.Coded {
+            public var key: String
+
+            public init(key: String) {
+                self.key = key
+            }
+        }
+    }
+
+    extension Shop.API.Reply.AssumeRole {
+        public static var markup: XML.Coder<Self> {
+            .init(
+                read: { (xml: XML) throws(XML.Error) in
+                    Self(
+                        arn: try XML.Member("Arn", String.markup).required(in: xml)
+                    )
+                },
+                write: { (value: Self, xml: inout XML) throws(XML.Error) in
+                    try XML.Member("Arn", String.markup).write(value.arn, into: &xml)
+                }
+            )
+        }
+    }
+#endif

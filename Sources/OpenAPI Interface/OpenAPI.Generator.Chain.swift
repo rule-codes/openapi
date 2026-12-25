@@ -177,7 +177,7 @@ extension OpenAPI.Generator.Chain {
             let values = fields.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
             arguments.append("\(call.inputs[0].type)(\(values))")
         } else {
-            parameters += call.inputs.map { "_ \($0.label): \($0.type)" }
+            parameters += call.inputs.map { "_ \($0.label): \($0.type)\($0.type.hasSuffix("?") ? " = nil" : "")" }
             arguments += call.inputs.map(\.label)
         }
         var target = (["self.contract"] + call.route.place.map { Name.escaped(Name($0).property) }).joined(separator: ".")

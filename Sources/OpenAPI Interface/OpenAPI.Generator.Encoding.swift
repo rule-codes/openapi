@@ -7,6 +7,10 @@ extension OpenAPI.Generator {
         case form(Arrays)
 
         case reply
+
+        case query
+
+        case xml
     }
 }
 
@@ -16,12 +20,17 @@ extension OpenAPI.Generator.Encoding {
         self = .form(styles.contains(.deepObject) ? .indexed : .repeated)
     }
 
-    var isForm: Bool { self != .json }
+    var isForm: Bool { self != .json && self != .xml }
 
-    var conformances: String { "Hashable, Sendable, " + (isForm ? "Form.Coded" : "JSON.Coded") }
+    var isWritten: Bool { self == .xml || self == .query }
 
-    var attribute: String {
+    var keepsOther: Bool { !isForm || self == .reply }
+
+    var conformances: String { "Hashable, Sendable, " + (self == .xml ? "XML.Coded" : isForm ? "Form.Coded" : "JSON.Coded") }
+
+    var attribute: String? {
         switch self {
+        case .xml, .query: nil
         case .json: "@Coded(keys: .snake, nulls: .omitted)"
         case .form(.indexed): "@Form(keys: .snake)"
         case .form(.repeated), .reply: "@Form(keys: .snake, arrays: .repeated)"
@@ -29,6 +38,7 @@ extension OpenAPI.Generator.Encoding {
     }
 
     func coder(_ type: String) -> String {
+        if self == .xml { return "\(type).markup" }
         let space = isForm ? "Form" : "JSON"
         if type.hasSuffix("?") { return "\(space).Optional(\(coder(String(type.dropLast()))))" }
         if type.hasPrefix("[String: ") { return "\(space).Dictionary(\(coder(String(type.dropFirst(9).dropLast()))))" }

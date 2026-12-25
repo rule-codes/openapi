@@ -6,6 +6,8 @@ extension OpenAPI.Generator.Support {
 
         case indirect
 
+        case nested
+
         case change
 
         case joined
@@ -17,6 +19,8 @@ extension OpenAPI.Generator.Support {
         case has
 
         case read
+
+        case markup
     }
 }
 
@@ -26,12 +30,14 @@ extension OpenAPI.Generator.Support.Part {
         switch self {
         case .expandable: ["Expandable<"]
         case .indirect: ["Indirect<"]
+        case .nested: ["Nested<"]
         case .change: ["Change<"]
         case .joined: ["Joined<"]
         case .alternatives: ["Alternatives<"]
         case .choices: ["Choices<"]
         case .has: ["has("]
         case .read: ["read("]
+        case .markup: ["markup(of: "]
         }
     }
 
@@ -39,12 +45,14 @@ extension OpenAPI.Generator.Support.Part {
         switch self {
         case .expandable: Self.expandable(space)
         case .indirect: Self.indirect(space)
+        case .nested: Self.nested(space)
         case .change: Self.change(space)
         case .joined: Self.joined(space)
         case .alternatives: Self.alternatives(space)
         case .choices: Self.choices(space)
         case .has: Self.has(space)
         case .read: Self.read(space)
+        case .markup: Self.markup(space)
         }
     }
 
@@ -97,6 +105,63 @@ extension OpenAPI.Generator.Support.Part {
                 .init(
                     read: { (json: JSON) throws(JSON.Error) in Self(try Value.coder.parse(json: json)) },
                     write: { (value: Self) throws(JSON.Error) in try Value.coder.json(value.value) }
+                )
+            }
+        }
+
+        """
+    }
+
+    private static func nested(_ space: String) -> String {
+        """
+        extension \(space) {
+            public struct Nested<Value: Hashable & Sendable & XML.Coded>: Hashable, Sendable, XML.Coded {
+                private var storage: [Value]
+
+                public init(_ value: Value) { storage = [value] }
+            }
+        }
+
+        extension \(space).Nested {
+            public var value: Value {
+                get { storage[0] }
+                set { storage[0] = newValue }
+            }
+
+            public static var markup: XML.Coder<Self> {
+                .init(
+                    read: { (xml: XML) throws(XML.Error) in Self(try Value.markup.read(xml)) },
+                    write: { (value: Self, xml: inout XML) throws(XML.Error) in try Value.markup.write(value.value, &xml) }
+                )
+            }
+        }
+
+        """
+    }
+
+    private static func markup(_ space: String) -> String {
+        """
+        extension \(space) {
+            public static func markup<Value: Form.Coded & Sendable>(of _: Value.Type) -> XML.Coder<Value> {
+                .init(
+                    text: { (text: String) throws(XML.Error) in
+                        var node = Form.Node.value(text)
+                        do throws(Form.Error) {
+                            return try Value.fields.parse(&node)
+                        } catch {
+                            throw .typeMismatch(expected: "\\(Value.self)", got: text)
+                        }
+                    },
+                    write: { (value: Value) throws(XML.Error) in
+                        var node = Form.Node.empty
+                        do throws(Form.Error) {
+                            try Value.fields.serialize(value, into: &node)
+                        } catch {
+                            throw .typeMismatch(expected: "\\(Value.self)", got: "a value that has no text")
+                        }
+                        guard case .value(let text) = node else { return "" }
+                        return text
+                    }
                 )
             }
         }

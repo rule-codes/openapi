@@ -18,6 +18,11 @@ extension OpenAPI.Generator.Answer.Coded {
         Self(output: type, type: "HTTP.Reply.JSON<\(type).Codec>", value: "HTTP.Reply.JSON(\(type).coder)")
     }
 
+    static func markup(_ type: String, _ coder: String, as tag: String, within outer: String?) -> Self {
+        let place = "as: \(tag)" + (outer.map { ", within: \($0)" } ?? "")
+        return Self(output: type, type: "HTTP.Reply.XML<\(type)>", value: "HTTP.Reply.XML(\(coder), \(place))")
+    }
+
     static func raw(_ raw: OpenAPI.Generator.Raw) -> Self { Self(output: raw.type, type: raw.reply, value: raw.answer) }
 
     static func headers(_ type: String) -> Self {

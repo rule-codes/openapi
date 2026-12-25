@@ -20,7 +20,9 @@ extension OpenAPI.Generator {
 
         private(set) var written: OpenAPI.Map<String> = [:]
 
-        private var waiting: [String] = []
+        private var waiting: [(schema: String, type: String, encoding: Encoding)] = []
+
+        private var encodings: [String: Encoding] = [:]
 
         private var open: [String] = []
 
@@ -95,25 +97,22 @@ extension OpenAPI.Generator.Types {
                 refusals.append(.init(kind: .type, entry: schema, reason: .unknown))
                 continue
             }
-            if written[schema] == nil {
-                written[schema] = type
-                waiting.append(schema)
-            }
+            _ = waited(schema, type, .json)
         }
         var next = 0
         while next < waiting.count {
-            let schema = waiting[next]
+            let (schema, name, encoding) = waiting[next]
             next += 1
-            guard let name = names[schema], let definition = schemas.document.components?.schemas?[schema] else { continue }
+            guard let definition = schemas.document.components?.schemas?[schema] else { continue }
             owner = schema
             defer { owner = nil }
             let shape = try schemas.shape(definition)
             let text: String
             if shape.properties.isEmpty {
                 let members = try schemas.alternatives(shape).members
-                text = try union(name, members, in: space, .json, told: shape.discriminator)
+                text = try union(name, members, in: space, encoding, told: shape.discriminator)
             } else {
-                text = try record(name, shape, in: space, .json).text
+                text = try record(name, shape, in: space, encoding).text
             }
             files["Types.\(name)"] = "extension \(space) {\n\(text)}\n" + drain()
         }
@@ -157,20 +156,28 @@ extension OpenAPI.Generator.Types {
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
         switch encoding {
-        case .json:
+        case .json, .xml:
             guard let type = names[name] else { throw .unresolved(target) }
-            if written[name] == nil {
-                written[name] = type
-                waiting.append(name)
-            }
-            return "\(space).\(type)"
+            return "\(space).\(waited(name, type, encoding))"
 
-        case .form, .reply:
+        case .form, .reply, .query:
             guard !open.contains(name) else { return "Form.Text" }
             open.append(name)
             defer { open.removeLast() }
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
+    }
+
+    private mutating func waited(_ schema: String, _ type: String, _ encoding: Encoding) -> String {
+        let isSecond = encodings[schema].map { $0 != encoding } ?? false
+        let key = isSecond ? "\(schema) (\(encoding))" : schema
+        if !isSecond { encodings[schema] = encoding }
+        if let type = written[key] { return type }
+        var type = isSecond ? type + (encoding == .xml ? "XML" : "JSON") : type
+        while isSecond && names.values.contains(type) { type += "Value" }
+        written[key] = type
+        waiting.append((schema, type, encoding))
+        return type
     }
 
     private mutating func isNamed(_ shape: Shape) throws(OpenAPI.Error) -> Bool {
@@ -204,7 +211,7 @@ extension OpenAPI.Generator.Types {
         case .array:
             let items = shape.items ?? .object(JSON_Schema.Object())
             let element = try type(items, named: property, in: holder, encoding, &body, &used)
-            guard !encoding.isForm, element != Self.open(encoding), try schemas.nullable(items) else { return "[\(element)]" }
+            guard encoding == .json, element != Self.open(encoding), try schemas.nullable(items) else { return "[\(element)]" }
             return "[\(element)?]"
 
         case .string:
@@ -218,7 +225,7 @@ extension OpenAPI.Generator.Types {
         }
     }
 
-    private static func open(_ encoding: Encoding) -> String { encoding.isForm ? "[String: String]" : "JSON" }
+    private static func open(_ encoding: Encoding) -> String { encoding == .xml ? "XML" : encoding.isForm ? "[String: String]" : "JSON" }
 
     private mutating func choice(
         _ shape: Shape,
@@ -289,7 +296,7 @@ extension OpenAPI.Generator.Types {
             while name == "other" || members.contains(where: { $0.name == name }) { name += "Value" }
             for member in schemas { held.insert(Held(owner: try self.schemas.resolved(member), key: tag)) }
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
-            members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, tag: tag))
+            members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, schema: schema, tag: tag))
         }
         var kinds: [JSON_Schema.Kind?] = []
         for schema in tags == nil ? schemas : [] { kinds.append(try self.schemas.kind(schema)) }
@@ -303,14 +310,15 @@ extension OpenAPI.Generator.Types {
             while members.contains(where: { $0.name == name }) { name += "Value" }
             let type = try type(schema, named: plain, in: full, encoding, &body, &used)
             let (test, weight) = try test(schema, told: discriminator)
-            members.append(Member(name: name, type: type, test: test, weight: weight))
+            members.append(Member(name: name, type: type, test: test, weight: weight, schema: schema))
         }
         var text = "    public \(encoding.isForm ? "indirect " : "")enum \(name): \(encoding.conformances) {\n"
         for member in members {
             text += "        \(encoding.isForm ? "" : "indirect ")case \(Name.escaped(member.name))(\(member.type))\n"
         }
-        if !encoding.isForm { text += "        case other(JSON)\n" }
-        hoist([encoding.isForm ? forms(members, encoding) : alternatives(members)] + body, into: full)
+        if !encoding.isForm { text += "        case other(\(Self.open(encoding)))\n" }
+        let coding = encoding == .xml ? try markup(members) : encoding.isForm ? forms(members, encoding) : alternatives(members)
+        hoist([coding] + body, into: full)
         return text + "    }\n"
     }
 

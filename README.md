@@ -21,7 +21,7 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 `generate` writes two modules, each into the `Generated` folder of its target under `Sources`: `<Namespace> Types` with the named types, and `<Namespace>` with the contracts, their routes and the chain, which exports the first. The vendor's package declares both targets, declares `enum <Namespace>` in the first and its failure type in the second, and offers one product of the second. A profile with `"oneModule": true` writes both into the `<Namespace>` target instead: across two modules, the compiler reads the call types of the contracts as not copyable. Each module is spread over at most 600 files of about equal size. A profile's `"module"` names the second module and its folder where that is not the namespace, as for a namespace another package declares. A schema no operation refers to is written only when `"records"` names it.
 
-Operations that share a method and an address are told apart in the description's path: `/#X-Amz-Target=Shop.GetItem` sends that header with the call, and takes its name from its `operationId`; `/layers?find=Version` sends that query. A GET whose operation has `x-lists: true` is named `list`, also where its reply does not show that it is a list.
+Operations that share a method and an address are told apart in the description's path: `/#X-Amz-Target=Shop.GetItem` sends that header with the call, and takes its name from its `operationId`; `/layers?find=Version` sends that query. A query value that is the operation's `operationId` gives the call its name. A GET whose operation has `x-lists: true` is named `list`, also where its reply does not show that it is a list.
 
 Where a success reply declares headers, or an operation has more than one success status, a call gives the body as any other does, and the same call with `Reply` after its name gives the whole reply:
 
@@ -38,6 +38,25 @@ The contract's own function always gives the whole reply, an `HTTP.Reply.Message
 ### Placeholders
 
 Where GitHub's secret scanner refuses an example key that a vendor prints in its own description, the profile names the place as a JSON pointer in `"placeholders"`, never the value, and `generate` writes `placeholder` there, in the description file itself, before it is committed. It replaces only texts of examples and defaults, refuses a place the generated code depends on, and lists the places in the record; the note of origin beside the file names that they were replaced.
+
+### XML
+
+A body or a reply in XML has a type as one in JSON has, coded by `XML.Coded` of the package `xml`. JSON is taken where the description offers both. A schema that is read in both gives two types; the second has `XML` or `JSON` after its name.
+
+| The schema's `xml` states | The type |
+|---|---|
+| `name`, `prefix`, `namespace` | reads and writes the element or attribute of that name |
+| `attribute` | reads and writes an attribute |
+| an array without `wrapped` | one element for each item, named by the item's `name`, else by the property's |
+| an array with `wrapped` | those elements within one of the property's name |
+| `x-entries`: `{"name": "entry", "key": "key", "value": "value"}` | a dictionary whose entries are elements; without `name` each entry has the property's name |
+| `x-within` on a reply | the outer element in which the reply stands |
+
+A body whose `required` is not `true` is an optional argument, because XML has no empty value as JSON has `{}`. A root without a name (no `name`, and no component that gives one) is a gap. A reply with another root element is refused. Elements the description does not state are not kept.
+
+### Dotted forms
+
+A form whose media type has `"x-style": "dotted"` is written as the AWS Query protocol does: `Tags.member.1.Key=a`. Its lists follow the schema's `xml`, and count from 1. Where the address holds a query that the form's schema states as constants, as in `/?Action=GetCallerIdentity&Version=2011-06-15`, the form carries it and the address does not.
 
 ### Formats
 

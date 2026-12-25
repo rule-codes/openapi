@@ -14,8 +14,14 @@
 
         public var files: Shop.Path.Files { .init(contract: contract) }
 
+        public var grants: Shop.Path.Grants { .init(contract: contract) }
+
         public func order(_ orderId: String) -> Shop.Path.Order { .init(contract: contract, orderId: orderId) }
 
         public func file(_ fileId: String) -> Shop.Path.File { .init(contract: contract, fileId: fileId) }
+
+        public func assumeRole(role: String, tags: [Shop.API.Request.AssumeRole.Tags]? = nil) async throws(Shop.Failure) -> Shop.API.Reply.AssumeRole {
+            try await self.contract.assumeRole(Shop.API.Request.AssumeRole(role: role, tags: tags))
+        }
     }
 #endif

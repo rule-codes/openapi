@@ -241,6 +241,38 @@ extension OpenAPI.Generator.Contracts {
             inputs.append(.init(label: "request", type: type, fields: record.parameters))
             parts.append("HTTP.Body.multipart(\(type).self)")
 
+        case .query(let shape):
+            let record = try types.record(symbol, shape, in: "\(full).\(written.request)", .query)
+            for mark in route.marks { for (_, media) in route.body { types.hold(mark.name, of: try types.schemas.shape(media.schema ?? .boolean(true))) } }
+            written.requests.append(record.text)
+            let type = "\(full).\(written.request).\(symbol)"
+            inputs.append(.init(label: "request", type: type, fields: record.parameters))
+            let marks = route.marks.map { "\(Name.literal($0.name)): \(Name.literal($0.value))" }.joined(separator: ", ")
+            parts.append("HTTP.Body.form(\(type).self, in: .dotted, marks: [\(marks.isEmpty ? ":" : marks)])")
+
+        case .markup(let schema, let media, let isRequired):
+            guard let (tag, _) = try types.root(schema) else {
+                gaps.append(.init(operation: route.key, kind: .body(media)))
+                break
+            }
+            var used: Set<String> = []
+            let holder = "\(full).\(written.request)"
+            let shape = try types.schemas.shape(schema)
+            let type: String
+            if isRequired, !shape.properties.isEmpty {
+                let record = try types.record(symbol, shape, in: holder, .xml)
+                written.requests.append(record.text)
+                type = "\(holder).\(symbol)"
+                inputs.append(.init(label: "request", type: type, fields: record.parameters))
+            } else {
+                type = try types.type(schema, named: isRequired ? "\(symbol) body" : symbol, in: holder, .xml, &written.requests, &used)
+                inputs.append(.init(label: "request", type: isRequired ? type : type + "?", fields: nil))
+            }
+            let names = Self.names(media) ?? ["application", "xml"]
+            let stated = names == ["application", "xml"] ? "" : ", type: \(Name.literal(names[0])), subtype: \(Name.literal(names[1]))"
+            let coded = "HTTP.Body.Coded(HTTP.Body.XML(\(try types.coder(schema, type, .xml)), as: \(tag)\(stated)))"
+            parts.append(isRequired ? coded : "HTTP.Body.Optional(\(coded))")
+
         case .raw(let raw):
             inputs.append(.init(label: "request", type: raw.type, fields: nil))
             parts.append(raw.body)
@@ -276,6 +308,8 @@ extension OpenAPI.Generator.Contracts {
         }
         switch draft.body {
         case .record(_, _, let media), .value(_, let media): written.append(("request", route.body[media]?.schema))
+        case .markup(let schema, _, _): written.append(("request", schema))
+        case .query: written.append(("request", route.body.first { $0.0.contains("urlencoded") }?.1.schema))
 
         case .upload:
             let multipart = route.body.first { $0.0.hasPrefix("multipart/form-data") }
@@ -283,9 +317,9 @@ extension OpenAPI.Generator.Contracts {
 
         case .none, .raw, .media, .other: break
         }
-        if case .value(let schema) = route.reply { written.append(("reply", schema)) }
+        if let schema = route.reply.schema { written.append(("reply", schema)) }
         for status in route.statuses where status.reply != route.reply {
-            if case .value(let schema) = status.reply { written.append(("reply \(status.code)", schema)) }
+            if let schema = status.reply.schema { written.append(("reply \(status.code)", schema)) }
         }
         for (place, schema) in written {
             guard let schema else { continue }
@@ -294,11 +328,15 @@ extension OpenAPI.Generator.Contracts {
     }
 
     private static func json(_ type: String, as media: String) -> String {
-        let name = media.prefix { $0 != ";" }.split(separator: "/").map { $0.filter { !$0.isWhitespace } }
-        guard name.count == 2, name != ["application", "json"], !name.contains(where: { $0.contains("*") }) else {
+        guard let name = names(media), name != ["application", "json"] else {
             return "HTTP.Body.json(\(type).self)"
         }
         return "HTTP.Body.json(\(type).self, type: \(Name.literal(name[0])), subtype: \(Name.literal(name[1])))"
+    }
+
+    private static func names(_ media: String) -> [String]? {
+        let name = media.prefix { $0 != ";" }.split(separator: "/").map { $0.filter { !$0.isWhitespace } }
+        return name.count == 2 && !name.contains { $0.contains("*") } ? name : nil
     }
 
     private mutating func answer(
@@ -359,7 +397,7 @@ extension OpenAPI.Generator.Contracts {
         let body = try body(reply, of: route, symbol, in: "\(full).\(written.reply)", &types, &written, &used)
         if body?.isCoded(outside: profile.namespace) == true { written.codes = true }
         let result = body.map { " -> \($0.output)" } ?? ""
-        guard case .raw = reply else { return .init(result: result, body: nil, coder: nil) }
+        if case .value = reply { return .init(result: result, body: nil, coder: nil) }
         return .init(result: result, body: nil, coder: body)
     }
 
@@ -386,6 +424,14 @@ extension OpenAPI.Generator.Contracts {
         case .value(let schema):
             let type = try types.type(schema, named: name, in: holder, .json, &written.replies, &used)
             return .json(type)
+
+        case .markup(let schema):
+            guard let (tag, outer) = try types.root(schema) else {
+                gaps.append(.init(operation: route.key, kind: .reply("XML without the name of its root")))
+                return nil
+            }
+            let type = try types.type(schema, named: name, in: holder, .xml, &written.replies, &used)
+            return .markup(type, try types.coder(schema, type, .xml), as: tag, within: outer)
         }
     }
 
@@ -424,7 +470,7 @@ extension OpenAPI.Generator.Contracts {
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
         if isSlashed { lines.append("HTTP.Segment(\"\")") }
-        lines += call.route.address.parts
+        lines += call.route.address.parts(marking: call.route.marks)
         lines += call.route.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
         if case .raw(let raw) = call.route.reply, let accept = raw.accept { lines.append(accept) }
         var reply = ""

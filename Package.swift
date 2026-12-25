@@ -54,6 +54,7 @@ let package = Package(
                 .trait(name: "Macros", condition: .when(traits: ["Compiled"])),
             ]
         ),
+        .package(url: "https://github.com/rule-codes/xml", branch: "main"),
         .package(url: "https://github.com/rule-codes/http", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/http-router",
@@ -64,6 +65,7 @@ let package = Package(
                 .trait(name: "Interface", condition: .when(traits: ["Compiled"])),
                 .trait(name: "JSON", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Multipart", condition: .when(traits: ["Compiled"])),
+                .trait(name: "XML", condition: .when(traits: ["Compiled"])),
             ]
         ),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
@@ -138,6 +140,8 @@ let package = Package(
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON IETF RFC 4648", package: "json", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON Macros", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form IETF RFC 4648", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "XML", package: "xml", condition: .when(traits: ["Compiled"])),
             ],
             path: "Tests/Shop Types"
         ),
@@ -156,10 +160,12 @@ let package = Package(
                 .product(name: "HTTP Router JSON", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Multipart", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router XML", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
                 .product(name: "Interface", package: "interface", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON Macros", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "XML", package: "xml", condition: .when(traits: ["Compiled"])),
             ],
             path: "Tests/Shop"
         ),
@@ -174,6 +180,7 @@ let package = Package(
                 .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Multipart", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router XML", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 4648", package: "ietf-rfc-4648", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),

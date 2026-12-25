@@ -21,17 +21,18 @@ extension OpenAPI.Generator.Types {
         let all = try fields(shape, in: full, encoding, joined, &body)
         let defaulted = { (field: OpenAPI.Generator.Types.Field) in field.isRest || field.prefix != nil }
         let fields = all.filter { !$0.optional && !defaulted($0) } + all.filter(\.optional) + all.filter(defaulted)
-        var text = "    \(encoding.attribute)\n"
+        var text = encoding.attribute.map { "    \($0)\n" } ?? ""
         text += "    public struct \(name): \(encoding.conformances) {\n"
         for field in fields {
-            if field.isRest {
+            if encoding.isWritten {
+            } else if field.isRest {
                 text += encoding.isForm ? "        @Remaining\n" : "        @Rest\n"
             } else if let prefix = field.prefix {
                 text += "        @Prefixed(\(Name.literal(prefix)))\n"
             } else if Name.snake(field.name) != field.key {
                 text += "        @Named(\(Name.literal(field.key)))\n"
             }
-            if let constant = field.constant, !shape.required.contains(field.key) {
+            if !encoding.isWritten, let constant = field.constant, !shape.required.contains(field.key) {
                 text += "        @Absent(\(field.type).\(constant))\n"
             }
             let binding = field.constant == nil ? "var" : "let"
@@ -50,7 +51,7 @@ extension OpenAPI.Generator.Types {
         text += "        }\n"
         if fields.contains(where: { $0.constant != nil }) { text += Self.reading(fields) }
         text += "    }\n"
-        hoist(body, into: full)
+        hoist((encoding.isWritten ? [try coding(fields, of: shape, encoding)] : []) + body, into: full)
         return Record(text: text, parameters: parameters)
     }
 
@@ -78,7 +79,9 @@ extension OpenAPI.Generator.Types {
                 continue
             }
             var type = try type(schema, named: key, in: full, encoding, &body, &used)
-            if encoding == .json, let owner, try loops.closes(schema, in: owner, &schemas) { type = "\(space).Indirect<\(type)>" }
+            if !encoding.isForm, let owner, try loops.closes(schema, in: owner, &schemas) {
+                type = "\(space).\(encoding == .xml ? "Nested" : "Indirect")<\(type)>"
+            }
             if joined.contains(key), type.hasPrefix("["), !type.hasPrefix("[String: ") {
                 type = "\(space).Joined<\(type.dropFirst().dropLast())>"
             }
@@ -86,7 +89,7 @@ extension OpenAPI.Generator.Types {
             let optional = nullable || !shape.required.contains(key)
             fields.append(Field(key: key, name: name, type: type, optional: optional))
         }
-        if let value = shape.additional, value != .boolean(false) {
+        if !encoding.isWritten, let value = shape.additional, value != .boolean(false) {
             var name = "additional"
             while labels.contains(name) { name += "Value" }
             var element = encoding.isForm ? "String" : "JSON"
@@ -113,7 +116,7 @@ extension OpenAPI.Generator.Types {
         _ body: inout [String],
         _ used: inout Set<String>
     ) throws(OpenAPI.Error) -> (type: String, name: String)? {
-        guard encoding != .reply, let value = try schemas.fixed(key, of: shape), !encoding.isForm || value.string != nil else { return nil }
+        guard encoding != .reply, let value = try schemas.fixed(key, of: shape), encoding == .json || value.string != nil else { return nil }
         let text = value.string ?? "\(value.bool == true)"
         let name = Self.fresh(Name(key).type, in: full, &used)
         declare(name, in: full)
@@ -291,7 +294,7 @@ extension OpenAPI.Generator.Types {
     mutating func enumeration(_ name: String, _ cases: OpenAPI.Map<String>, in holder: String, _ encoding: Encoding) -> String {
         declare(name, in: holder)
         let full = "\(holder).\(name)"
-        guard !encoding.isForm || encoding == .reply else {
+        guard encoding.keepsOther else {
             let lines = cases.map { name, value in
                 "        case \(Name.escaped(name))\(name == value ? "" : " = \(Name.literal(value))")\n"
             }

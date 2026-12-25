@@ -10,6 +10,10 @@ extension OpenAPI.Generator {
 
         case value(JSON_Schema, media: String)
 
+        case query(Shape)
+
+        case markup(JSON_Schema, media: String, isRequired: Bool)
+
         case raw(Raw)
 
         case media
@@ -36,6 +40,7 @@ extension OpenAPI.Generator.Body {
             }
         }
         var fallback: Self?
+        var markup: Self?
         for (type, media) in route.body {
             if type.hasPrefix("multipart/form-data"), let upload = try Self.upload(media, &schemas) {
                 fallback = upload
@@ -45,11 +50,21 @@ extension OpenAPI.Generator.Body {
                 fallback = fallback ?? .raw(raw)
                 continue
             }
+            if OpenAPI.Generator.Raw.isXML(type), let schema = media.schema, try schemas.isMarkup(schema) {
+                markup = markup ?? .markup(schema, media: type, isRequired: route.requiresBody)
+                continue
+            }
             let encoding = Self.encoding(type, media)
             let schema = media.schema ?? .object(JSON_Schema.Object())
             let shape = try schemas.shape(schema)
             if shape.properties.isEmpty, [.get, .delete, .head].contains(route.method) { continue }
             switch encoding {
+            case .query?:
+                var asked = shape
+                for mark in route.marks { asked.properties[mark.name] = nil }
+                self = .query(asked)
+                return
+
             case .form(_)? where shape.properties.isEmpty:
                 self = .none
                 return
@@ -63,7 +78,7 @@ extension OpenAPI.Generator.Body {
                 if case .none = self { self = .other(type) }
             }
         }
-        if let fallback { self = fallback }
+        if let chosen = fallback ?? markup { self = chosen }
     }
 
     private static func isMedia(_ types: [String]) -> Bool {
@@ -100,13 +115,14 @@ extension OpenAPI.Generator.Body {
 
     var isModelled: Bool {
         switch self {
-        case .record, .upload, .value, .raw, .media: true
+        case .record, .upload, .value, .query, .markup, .raw, .media: true
         case .none, .other: false
         }
     }
 
     private static func encoding(_ type: String, _ media: OpenAPI.Media) -> OpenAPI.Generator.Encoding? {
         if type.contains("urlencoded") {
+            if media.extensions["x-style"]?.string == "dotted" { return .query }
             return OpenAPI.Generator.Encoding((media.encoding ?? [:]).map { _, encoding in encoding.style })
         }
         return type.contains("json") ? .json : nil

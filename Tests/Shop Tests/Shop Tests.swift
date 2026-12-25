@@ -5,6 +5,7 @@
     import HTTP_Router
     import HTTP_Router_Interface
     import HTTP_Router_Multipart
+    import HTTP_Router_XML
     import IETF_RFC_4648
     import IETF_RFC_8259
     import IETF_RFC_9110
@@ -75,6 +76,35 @@
             let sent = try Shop.API.router.request(for: .files(.create(.init(file: file, purpose: "batch"))))
             #expect(sent.target.reference == "/v1/files")
             #expect(Self.text(sent).contains("batch"))
+        }
+
+        @Test
+        func `XML holds an attribute, a wrapped list, a flattened list and a grant of its own type`() throws {
+            let parent = Shop.Grant(kind: .group, filter: .size(3))
+            let grant = Shop.Grant(kind: .user, tags: ["a", "b"], parts: [1, 2], seal: .init(bytes: "fo".utf8.map(Byte.init(bitPattern:))), parent: .init(parent))
+            let sent = try Shop.API.router.request(for: .grants(.replace(grant)))
+            let xml = """
+                <?xml version="1.0" encoding="UTF-8"?><Grant xmlns="http://shop.example/doc/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="user">\
+                <TagSet><Tag>a</Tag><Tag>b</Tag></TagSet><Part>1</Part><Part>2</Part><Seal>Zm8=</Seal>\
+                <Parent xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="group"><Filter><Size>3</Size></Filter></Parent></Grant>
+                """
+            #expect(Self.text(sent) == xml)
+            var reply = HTTP.Router.Response(status: .ok)
+            reply.content = sent.content
+            #expect(try Shop.API.Grants.Get.reply.success.parse(&reply) == grant)
+            #expect(try Shop.API.router.request(for: .grants(.replace(nil))).content == nil)
+        }
+
+        @Test
+        func `a call of the Query protocol is a form that names the call, and its reply stands in another element`() throws {
+            let call = Shop.API.Call.assumeRole(.init(role: "r", tags: [.init(key: "a"), .init(key: "b")]))
+            let sent = try Shop.API.router.request(for: call)
+            #expect(sent.target.reference == "/v1")
+            #expect(Self.text(sent) == "Action=AssumeRole&Version=1&Role=r&Tags.member.1.Key=a&Tags.member.2.Key=b")
+            #expect(try Shop.API.router.call(for: sent) == call)
+            var reply = HTTP.Router.Response(status: .ok)
+            reply.content = "<AssumeRoleResponse><AssumeRoleResult><Arn>x</Arn></AssumeRoleResult></AssumeRoleResponse>".utf8.map(Byte.init(bitPattern:))
+            #expect(try Shop.API.AssumeRole.reply.success.parse(&reply).arn == "x")
         }
     }
 #endif

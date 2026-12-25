@@ -16,7 +16,7 @@ extension OpenAPI.Generator.Raw {
 
     init?(reply type: String, format: String?) {
         let essence = Self.essence(type)
-        guard !Self.isXML(essence) else { return nil }
+        guard !Self.isXML(type) else { return nil }
         if essence.hasPrefix("text/") {
             self = .text
         } else if essence == "application/octet-stream" {
@@ -32,7 +32,7 @@ extension OpenAPI.Generator.Raw {
 
     init?(body type: String) {
         let essence = Self.essence(type)
-        guard !Self.isXML(essence), !Self.isModelled(essence) else { return nil }
+        guard !Self.isXML(type), !Self.isModelled(essence) else { return nil }
         if essence == "text/plain" {
             self = .text
         } else if essence == "application/octet-stream" {
@@ -48,8 +48,9 @@ extension OpenAPI.Generator.Raw {
         String(type.prefix { $0 != ";" }.filter { !$0.isWhitespace }).lowercased()
     }
 
-    private static func isXML(_ essence: String) -> Bool {
-        essence.hasSuffix("/xml") || essence.hasSuffix("+xml")
+    static func isXML(_ type: String) -> Bool {
+        let essence = essence(type)
+        return essence.hasSuffix("/xml") || essence.hasSuffix("+xml")
     }
 
     private static func isModelled(_ essence: String) -> Bool {

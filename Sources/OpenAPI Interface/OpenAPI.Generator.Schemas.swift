@@ -38,6 +38,28 @@ extension OpenAPI.Generator.Schemas {
         return schema
     }
 
+    mutating func isMarkup(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let hasName = try markup(schema).name != nil
+        let shape = try shape(schema)
+        guard shape.properties.isEmpty, shape.members.isEmpty, shape.kind != .object, shape.kind != .array else {
+            return hasName || Self.reference(schema) != nil
+        }
+        return hasName
+    }
+
+    func markup(_ schema: JSON_Schema) throws(OpenAPI.Error) -> OpenAPI.Generator.Markup {
+        var objects: [IETF.RFC.`8259`.Object] = []
+        var visited: Set<IETF.RFC.`3986`.URI> = []
+        var next: JSON_Schema? = schema
+        while case .object(let object)? = next {
+            for case .other("xml", let value) in object.keywords { objects += value.object.map { [$0] } ?? [] }
+            next = nil
+            guard let target = Self.reference(.object(object)), visited.insert(target).inserted else { continue }
+            next = try document.schema(target)
+        }
+        return OpenAPI.Generator.Markup(objects)
+    }
+
     mutating func shape(_ schema: JSON_Schema) throws(OpenAPI.Error) -> OpenAPI.Generator.Shape {
         if let target = Self.reference(schema) {
             if let shape = shapes[target] { return shape }

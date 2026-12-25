@@ -29,7 +29,13 @@ extension OpenAPI.Generator.Support {
         let isJSON = has("HTTP.Body.json(") || readsReply || has("HTTP.Reply.JSON")
         let hasHeaders = has("HTTP.Header.Record")
         let hasMedia = has("HTTP.Body.Media")
-        let namesJSON = text.replacing("HTTP.Reply.JSON", with: "").split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains("JSON")
+        let declares = { (module: String, text: String) in
+            text.replacing("HTTP.Reply.\(module)", with: "").replacing("HTTP.Body.\(module)", with: "").replacing("\"\(module)\"", with: "")
+                .split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains(Substring(module))
+        }
+        let namesJSON = declares("JSON", text)
+        let namesXML = ["XML.Coder", "HTTP.Body.XML(", "HTTP.Reply.XML<", "XML.Member("].contains(where: has) || declares("XML", text)
+        let offersXML = has("XML.Coded") || declares("XML", text.replacing("XML.", with: ""))
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),
@@ -50,12 +56,14 @@ extension OpenAPI.Generator.Support {
             ("HTTP_Router_Multipart", true, hasMultipart),
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
             ("IETF_RFC_9110", has("HTTP.Header.Form<"), has("@HTTP.Route<") || has("HTTP.Header.Exact<")),
+            ("HTTP_Router_XML", has("HTTP.Reply.XML<"), has("HTTP.Body.XML(") || has("HTTP.Reply.XML<")),
+            ("XML", offersXML, namesXML),
             ("Interface", true, isContract),
             ("JSON", codes || namesJSON, isJSON || namesJSON),
             ("JSON_Macros", true, has("@Coded(")),
         ]
         let isRead = isJSON || has("@Coded(") || has(".coder")
-        let isForm = has("@Form(") || has("HTTP.Segment.form(") || has(".fields")
+        let isForm = has("@Form(") || has(".markup(of: ") || has("HTTP.Segment.form(") || has(".fields")
         var stated: [String: Bool] = [:]
         for format in OpenAPI.Generator.Format.allCases where has(format.type) {
             guard let modules = format.modules else { continue }
@@ -86,7 +94,7 @@ extension OpenAPI.Generator.Support {
             written.append(text)
         }
         let text = ([named].filter { !$0.isEmpty } + parts).joined(separator: "\n")
-        let modules = ["Coder", "Form", "JSON"].filter { text.contains("\($0).") }
+        let modules = ["Coder", "Form", "JSON", "XML"].filter { text.contains("\($0).") }
         guard !modules.isEmpty else { return text }
         return modules.map { "public import \($0)\n" }.joined() + "\n" + text
     }
