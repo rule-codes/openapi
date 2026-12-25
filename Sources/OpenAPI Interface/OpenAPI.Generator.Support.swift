@@ -38,14 +38,14 @@ extension OpenAPI.Generator.Support {
             (
                 "HTTP_Router", hasMultipart || hasHeaders || hasMedia,
                 hasMultipart || hasHeaders || hasMedia || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<")
-                    || has("HTTP.Target.Origin(")
+                    || has("HTTP.Target.Origin(") || has("HTTP.Header.Exact<")
             ),
             ("HTTP_Router_Form", hasHeaders, hasHeaders || has("HTTP.Body.form(") || has("HTTP.Query.form(")),
             ("HTTP_Router_Interface", true, isContract),
             ("HTTP_Router_JSON", readsReply, isJSON),
             ("HTTP_Router_Multipart", true, hasMultipart),
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
-            ("IETF_RFC_9110", false, has("@HTTP.Route<")),
+            ("IETF_RFC_9110", false, has("@HTTP.Route<") || has("HTTP.Header.Exact<")),
             ("Interface", true, isContract),
             ("JSON", codes || namesJSON, isJSON || namesJSON),
             ("JSON_Macros", true, has("@Coded(")),

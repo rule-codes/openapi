@@ -83,7 +83,7 @@ extension OpenAPI.Generator.Coverage.Route {
             records.append(String(type))
         } else if part.hasPrefix("HTTP.Header.Fields"), let prefix = Self.strings(in: part).first {
             fields.append(prefix + "*")
-        } else if part.hasPrefix("HTTP.Header."), let name = Self.strings(in: part).first {
+        } else if part.hasPrefix("HTTP.Header."), !part.hasPrefix("HTTP.Header.Exact<"), let name = Self.strings(in: part).first {
             fields.append(name)
         }
         if part.hasPrefix("."), let method = OpenAPI.Method(rawValue: String(part.dropFirst())) {

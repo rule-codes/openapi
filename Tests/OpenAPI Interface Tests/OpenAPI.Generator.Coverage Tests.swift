@@ -69,7 +69,7 @@ extension `OpenAPI.Generator.Coverage Tests` {
     func `a body and a reply without a model are listed`() throws {
         let output = try Shop.output(
             paths: """
-                {"/files": {"post": {"requestBody": {"content": {"image/png": {}}},
+                {"/files": {"post": {"requestBody": {"content": {"application/xml": {}}},
                                      "responses": {"200": {"description": "", "content": {"application/xml": {}}}}}}}
                 """
         )
@@ -77,7 +77,7 @@ extension `OpenAPI.Generator.Coverage Tests` {
         #expect(!coverage.isComplete)
         #expect(
             coverage.description == """
-                body without a model: POST /files (image/png)
+                body without a model: POST /files (application/xml)
                 reply without a model: POST /files (application/xml)
                 """
         )

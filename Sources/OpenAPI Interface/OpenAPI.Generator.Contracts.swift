@@ -293,13 +293,14 @@ extension OpenAPI.Generator.Contracts {
             )
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
+        if case .raw(let raw) = call.route.reply, let accept = raw.accept { lines.append(accept) }
         var reply = ""
         if case .raw(let raw) = call.route.reply {
             let failure = "\(profile.namespace).Failure"
             reply = """
 
                     public static var reply: HTTP.Reply.Answer<\(raw.reply), \(failure).Refusal> {
-                        .init(\(raw.reply)(), or: \(failure).refusal)
+                        .init(\(raw.answer), or: \(failure).refusal)
                     }
 
                 """

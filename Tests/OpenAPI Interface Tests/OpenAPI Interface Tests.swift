@@ -156,12 +156,12 @@ extension `OpenAPI Interface Tests` {
     func `a body or a reply without a model is named as a gap`() throws {
         let output = try Self.output(
             paths: """
-                {"/files": {"post": {"requestBody": {"content": {"image/png": {}}},
+                {"/files": {"post": {"requestBody": {"content": {"application/xml": {}}},
                                      "responses": {"200": {"description": "", "content": {"application/xml": {}}}}}}}
                 """
         )
         #expect(output.gaps.map(\.operation) == ["POST /files", "POST /files"])
-        #expect(output.gaps.map(\.kind) == [.body("image/png"), .reply("application/xml")])
+        #expect(output.gaps.map(\.kind) == [.body("application/xml"), .reply("application/xml")])
     }
 
     @Test(arguments: [
@@ -179,10 +179,37 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("public import HTTP_Router_Reply\n"))
     }
 
+    @Test
+    func `a reply of another media type is bytes, asked for by that type`() throws {
+        let operation = #"{"responses": {"200": {"description": "", "content": {"application/vnd.ipld.car": {}}}}}"#
+        let output = try Self.output(paths: #"{"/orders": {"get": \#(operation)}}"#)
+        let text = try #require(output.contracts["API.Orders"])
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("func get() async throws(Shop.Failure) -> [Byte]\n"))
+        #expect(
+            text.contains(
+                #"        HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: "application/vnd.ipld.car"))"#
+            )
+        )
+        #expect(text.contains(#".init(HTTP.Reply.Octets(type: "application", subtype: "vnd.ipld.car"), or:"#))
+    }
+
+    @Test(arguments: ["application/xml", "text/xml", "image/svg+xml"])
+    func `a body and a reply in XML are named as gaps, since bytes would hide their structure`(media: String) throws {
+        let body = #"{"requestBody": {"content": {"\#(media)": {}}}, "responses": {"200": {"description": "", "content": {"\#(media)": {}}}}}"#
+        let output = try Self.output(paths: #"{"/orders": {"post": \#(body)}}"#)
+        #expect(output.gaps.map(\.kind) == [.body(media), .reply(media)])
+    }
+
     @Test(arguments: [
         (media: "text/plain", type: "String", coder: "HTTP.Body.Coded(HTTP.Body.Text())"),
         (media: "application/octet-stream", type: "[Byte]", coder: "HTTP.Body.Coded(HTTP.Body.Octets())"),
-        (media: "application/x-tar", type: "[Byte]", coder: "HTTP.Body.Coded(HTTP.Body.Octets.tar)"),
+        (media: "application/x-tar", type: "[Byte]", coder: #"HTTP.Body.Coded(HTTP.Body.Octets(type: "application", subtype: "x-tar"))"#),
+        (
+            media: "video/mp4",
+            type: "[Byte]",
+            coder: #"HTTP.Body.Coded(HTTP.Body.Octets(type: "video", subtype: "mp4"))"#
+        ),
     ])
     func `a body that is text or a file is sent as it is`(media: String, type: String, coder: String) throws {
         let operation = #"{"requestBody": {"content": {"\#(media)": {"schema": {"type": "string"}}}}, "responses": {}}"#
