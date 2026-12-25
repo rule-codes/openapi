@@ -750,7 +750,7 @@ extension `OpenAPI Interface Tests` {
 
 extension `OpenAPI Interface Tests` {
 
-    private static func all(_ output: OpenAPI.Generator.Output) -> [String] {
+    static func all(_ output: OpenAPI.Generator.Output) -> [String] {
         output.types.map(\.element) + output.contracts.map(\.element)
     }
 

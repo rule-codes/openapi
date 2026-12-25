@@ -8,11 +8,15 @@ extension OpenAPI.Generator {
 
         var required: [String] = []
 
+        var origins: [String: [JSON_Schema]] = [:]
+
         var values: [IETF.RFC.`8259`.Value]?
 
         var any: [JSON_Schema]?
 
         var one: [JSON_Schema]?
+
+        var others: [[JSON_Schema]] = []
 
         var items: JSON_Schema?
 
@@ -39,7 +43,13 @@ extension OpenAPI.Generator.Shape {
             switch keyword {
             case .type(.one(let kind)): kinds = [kind]
             case .type(.any(let kinds)): self.kinds = kinds
-            case .properties(let members): for member in members { properties[member.name] = member.schema }
+
+            case .properties(let members):
+                for member in members {
+                    properties[member.name] = member.schema
+                    origins[member.name] = [schema]
+                }
+
             case .required(let names): required = names
             case .enum(let values): self.values = values
             case .const(let value): values = [value]
@@ -73,12 +83,17 @@ extension OpenAPI.Generator.Shape {
         return one ?? []
     }
 
+    var groups: [[JSON_Schema]] { ([any ?? [], one ?? []] + others).filter { !$0.isEmpty } }
+
     var allowsNull: Bool { nullable || (kinds?.count ?? 0) > 1 && kinds?.contains(.null) == true }
 
     mutating func add(_ part: Self) {
         for (name, schema) in part.properties { properties[name] = schema }
         required += part.required
-        if any == nil, !part.members.isEmpty { any = part.members }
+        for (name, schemas) in part.origins { origins[name, default: []] += schemas }
+        var groups = part.groups[...]
+        if members.isEmpty, let first = groups.popFirst() { any = first }
+        others += groups
         if let kinds = part.kinds, kinds != [.object] { self.kinds = kinds }
         if additional == nil { additional = part.additional }
     }

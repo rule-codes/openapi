@@ -6,6 +6,8 @@ extension OpenAPI.Generator {
 
         private var shapes: [IETF.RFC.`3986`.URI: Shape] = [:]
 
+        private var shaping: Set<IETF.RFC.`3986`.URI> = []
+
         init(_ document: OpenAPI.Document) {
             self.document = document
         }
@@ -39,15 +41,77 @@ extension OpenAPI.Generator.Schemas {
     mutating func shape(_ schema: JSON_Schema) throws(OpenAPI.Error) -> OpenAPI.Generator.Shape {
         if let target = Self.reference(schema) {
             if let shape = shapes[target] { return shape }
+            guard shaping.insert(target).inserted else { return OpenAPI.Generator.Shape(try resolved(schema)) }
+            defer { shaping.remove(target) }
             let shape = try shape(try resolved(schema))
             shapes[target] = shape
             return shape
         }
         var shape = OpenAPI.Generator.Shape(schema)
-        guard let parts = Self.parts(schema) else { return shape }
-        if shape.kinds == nil { shape.kinds = [.object] }
-        for part in parts { shape.add(try self.shape(part)) }
+        if let parts = Self.parts(schema) {
+            if shape.kinds == nil { shape.kinds = [.object] }
+            for part in parts { shape.add(try self.shape(part)) }
+        }
+        if !shape.properties.isEmpty || shape.groups.count > 1 { try fold(&shape, within: []) }
         return shape
+    }
+
+    private mutating func fold(
+        _ shape: inout OpenAPI.Generator.Shape,
+        within seen: Set<IETF.RFC.`3986`.URI>
+    ) throws(OpenAPI.Error) {
+        for group in shape.groups {
+            var objects: [OpenAPI.Generator.Shape] = []
+            for member in group {
+                var seen = seen
+                if let target = Self.reference(member), !seen.insert(target).inserted { continue }
+                var object = try self.shape(member)
+                if object.properties.isEmpty { try fold(&object, within: seen) }
+                if !object.properties.isEmpty { objects.append(object) }
+            }
+            var added: OpenAPI.Map<JSON_Schema> = [:]
+            var nullable: Set<String> = []
+            for object in objects {
+                for (name, property) in object.properties {
+                    shape.origins[name, default: []] += object.origins[name] ?? []
+                    if try self.nullable(property) { nullable.insert(name) }
+                    guard shape.properties[name] == nil else { continue }
+                    if let held = added[name] {
+                        added[name] = try merged(held, property)
+                    } else {
+                        added[name] = property
+                    }
+                }
+            }
+            for (name, property) in added {
+                shape.properties[name] = property
+                if !nullable.contains(name), objects.allSatisfy({ $0.required.contains(name) }) {
+                    shape.required.append(name)
+                }
+            }
+        }
+    }
+
+    private mutating func merged(_ one: JSON_Schema, _ other: JSON_Schema) throws(OpenAPI.Error) -> JSON_Schema {
+        guard one != other else { return one }
+        let (first, second) = (try shape(one), try shape(other))
+        switch (first.kind, second.kind) {
+        case (.string, .string) where first.stated == second.stated:
+            if first.stated != nil { return one }
+            guard let values = first.values, let more = second.values else {
+                return .object(JSON_Schema.Object([.type(.one(.string))]))
+            }
+            let all = values + more.filter { !values.contains($0) }
+            return .object(JSON_Schema.Object([.type(.one(.string)), .enum(all)]))
+
+        case (.integer, .integer), (.number, .number), (.boolean, .boolean):
+            return one
+
+        default:
+            guard case .object(let object) = one, object.keywords.count == 1, case .anyOf(let members) = object.keywords[0]
+            else { return .object(JSON_Schema.Object([.anyOf([one, other])])) }
+            return members.contains(other) ? one : .object(JSON_Schema.Object([.anyOf(members + [other])]))
+        }
     }
 
     mutating func kind(_ schema: JSON_Schema) throws(OpenAPI.Error) -> JSON_Schema.Kind? { try shape(schema).kind }

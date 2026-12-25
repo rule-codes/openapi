@@ -56,6 +56,7 @@ extension OpenAPI.Generator.Types {
         var labels: Set<String> = []
         var used: Set<String> = []
         for (key, schema) in shape.properties {
+            hold(key, of: shape)
             var name = Name(key).property
             while labels.contains(name) { name += "Value" }
             labels.insert(name)
@@ -94,7 +95,10 @@ extension OpenAPI.Generator.Types {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
         var rest = shape
-        for file in files { rest.properties[file.name] = nil }
+        for file in files {
+            hold(file.name, of: shape)
+            rest.properties[file.name] = nil
+        }
         let filedNames = Set(files.map(\.name))
         rest.required.removeAll(where: filedNames.contains)
         let values = try record("Values", rest, in: full, encoding)

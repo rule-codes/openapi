@@ -14,6 +14,8 @@ extension OpenAPI.Generator {
 
         private(set) var refusals: [OpenAPI.Generator.Refusal]
 
+        var held: Set<Held> = []
+
         var loops: Loops
 
         private(set) var written: OpenAPI.Map<String> = [:]
@@ -285,6 +287,7 @@ extension OpenAPI.Generator.Types {
         for (tag, schema) in tags ?? [:] {
             var name = Name(tag == tag.uppercased() ? tag.lowercased() : tag).property
             while name == "other" || members.contains(where: { $0.name == name }) { name += "Value" }
+            for member in schemas { held.insert(Held(owner: try self.schemas.resolved(member), key: tag)) }
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
             members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, tag: tag))
         }

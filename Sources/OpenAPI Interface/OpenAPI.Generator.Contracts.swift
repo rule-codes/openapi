@@ -12,6 +12,8 @@ extension OpenAPI.Generator {
 
         private(set) var refusals: [Refusal] = []
 
+        private(set) var roots: [OpenAPI.Generator.Types.Root] = []
+
         private(set) var coding: Set<String> = []
 
         init(_ profile: Profile) {
@@ -256,6 +258,7 @@ extension OpenAPI.Generator.Contracts {
             }
         }
         let result = try result(route, symbol, in: full, &types, &written)
+        root(draft)
         let call = OpenAPI.Generator.Call(route: route, name: draft.name, parameters: parameters, inputs: inputs, result: result)
         calls.append(call)
         written.requirements.append(
@@ -263,6 +266,28 @@ extension OpenAPI.Generator.Contracts {
         )
         let operation = call.name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol)"
         written.routes.append(self.route(call, operation, parts))
+    }
+
+    private mutating func root(_ draft: Draft) {
+        let route = draft.route
+        var written: [(place: String, schema: JSON_Schema?)] = []
+        for parameter in route.parameters where parameter.place == .query {
+            written.append(("query.\(parameter.name)", parameter.schema))
+        }
+        switch draft.body {
+        case .record(_, _, let media), .value(_, let media): written.append(("request", route.body[media]?.schema))
+
+        case .upload:
+            let multipart = route.body.first { $0.0.hasPrefix("multipart/form-data") }
+            written.append(("request", multipart?.1.schema))
+
+        case .none, .raw, .media, .other: break
+        }
+        if case .value(let schema) = route.reply { written.append(("reply", schema)) }
+        for (place, schema) in written {
+            guard let schema else { continue }
+            roots.append(.init(operation: route.key, place: place, schema: schema))
+        }
     }
 
     private static func json(_ type: String, as media: String) -> String {

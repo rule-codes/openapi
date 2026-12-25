@@ -40,6 +40,12 @@ extension OpenAPI.Generator {
         for (name, text) in contracts.files { own[name] = Support.file(text, codes: contracts.coding.contains(name)) }
         for (name, text) in chain.files { own[name] = Support.file(text) }
         for (name, text) in try types.named() { shared[name] = Support.file(text) }
+        let records = profile.records.compactMap { name in
+            types.schemas.document.components?.schemas?[name].map { schema in
+                Types.Root(operation: name, place: "record", schema: schema)
+            }
+        }
+        let unheld = try types.unheld(below: contracts.roots + records)
         var record = Record(calls: chain.names, types: types.written, nested: types.nestedNames)
         var bases = OpenAPI.Map<String>()
         var fixed = OpenAPI.Map<String>()
@@ -71,7 +77,7 @@ extension OpenAPI.Generator {
             types: shared,
             contracts: own,
             record: record,
-            gaps: contracts.gaps,
+            gaps: contracts.gaps + unheld,
             bases: bases,
             fixed: fixed,
             described: described.map(\.key),
