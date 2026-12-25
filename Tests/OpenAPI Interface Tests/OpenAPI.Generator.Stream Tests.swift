@@ -1,0 +1,172 @@
+import OpenAPI_Interface
+import Testing
+
+@Suite struct `OpenAPI.Generator.Stream Tests` {}
+
+extension `OpenAPI.Generator.Stream Tests` {
+
+    typealias Shop = `OpenAPI Interface Tests`
+
+    static let schemas = """
+        {"Part": {"type": "object", "properties": {"text": {"type": "string"}, "done": {"type": "boolean"}}},
+         "Whole": {"type": "object", "properties": {"text": {"type": "string"}}}}
+        """
+
+    static func post(_ content: String, stream: String? = #"{"type": "boolean"}"#) -> String {
+        let property = stream.map { #", "stream": \#($0)"# } ?? ""
+        return #"""
+            {"post": {"requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["question", "stream"],
+              "properties": {"question": {"type": "string"}\#(property)}}}}},
+              "responses": {"200": {"description": "", "content": {\#(content)}}}}}
+            """#
+    }
+
+    static func media(_ type: String, _ schema: String) -> String { #""\#(type)": {"schema": \#(schema)}"# }
+
+    static let whole = media("application/json", ##"{"$ref": "#/components/schemas/Whole"}"##)
+
+    static let part = ##"{"$ref": "#/components/schemas/Part"}"##
+
+    static func output(
+        _ paths: String,
+        _ streams: OpenAPI.Map<OpenAPI.Generator.Profile.Stream> = [:]
+    ) throws -> OpenAPI.Generator.Output {
+        try Shop.output(paths: paths, schemas: schemas, profile: .init(namespace: "Shop", streams: streams))
+    }
+
+    static func text(_ output: OpenAPI.Generator.Output) -> String {
+        (output.types.map(\.element) + output.contracts.map(\.element)).joined()
+    }
+
+    static func refusals(_ streams: OpenAPI.Map<OpenAPI.Generator.Profile.Stream>) -> [String] {
+        let error = #expect(throws: OpenAPI.Generator.Error.self) { try output(#"{"/chat": \#(post(whole))}"#, streams) }
+        guard case .profile(let refusals)? = error else { return [] }
+        return refusals.map(\.description)
+    }
+}
+
+extension `OpenAPI.Generator.Stream Tests` {
+
+    @Test(arguments: [("text/event-stream", "events"), ("application/x-ndjson", "lines"), ("application/jsonl", "lines")])
+    func `a reply the description also offers as a stream is a second call`(type: String, kind: String) throws {
+        let output = try Self.output(#"{"/chat": \#(Self.post(Self.media(type, Self.part) + ", " + Self.whole))}"#)
+        let text = Self.text(output)
+
+        #expect(output.record.operations["POST /chat"] == "chat.create(_:)")
+        #expect(output.record.operations["POST /chat (stream)"] == "chat.createStream(_:)")
+        #expect(output.record.calls["POST /chat (stream)"] == "chat.createStream")
+        #expect(text.contains("func createStream(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("func create(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> Shop.Whole"))
+        #expect(text.contains("extension Shop.API.Chat.CreateStream: HTTP.Streaming {"))
+        #expect(text.contains("public static var stream: HTTP.Reply.Stream { .init(.\(kind)) }"))
+        #expect(text.contains(#"(.accept, .init(unchecked: "\#(type)"))"#))
+        #expect(text.contains("public struct Part:"))
+        #expect(output.gaps.isEmpty)
+    }
+
+    @Test
+    func `the switch is sent by each call and is no field of the request`() throws {
+        let output = try Self.output(#"{"/chat": \#(Self.post(Self.media("text/event-stream", Self.part) + ", " + Self.whole))}"#)
+        let text = Self.text(output)
+
+        #expect(text.contains(#"HTTP.Body.json(Shop.API.Chat.Request.Create.self, marking: "stream", as: true)"#))
+        #expect(text.contains(#"HTTP.Body.json(Shop.API.Chat.Request.Create.self, marking: "stream", as: false)"#))
+        #expect(!text.contains("public var stream"))
+        #expect(text.contains("public func create(question: String) async"))
+        #expect(text.contains("public func createStream(question: String) async"))
+    }
+
+    @Test
+    func `a profile states a stream that the description tells in prose`() throws {
+        let value = try IETF.RFC.`8259`.Decode.parse(
+            #"""
+            {"namespace": "Shop", "streams": {"POST /chat": {"kind": "lines", "part": "Part", "end": {"done": true}, "switch": "stream"}}}
+            """#.utf8.map { Byte($0) }
+        )
+        let output = try Shop.output(paths: #"{"/chat": \#(Self.post(Self.whole))}"#, schemas: Self.schemas, profile: .init(value))
+        let text = Self.text(output)
+
+        #expect(text.contains(#"HTTP.Reply.Stream { .init(.lines, end: .part("done", [true])) }"#))
+        #expect(text.contains("HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("application/x-ndjson"))
+    }
+
+    @Test
+    func `a profile states the word that ends a stream, and a switch with a word of its own`() throws {
+        let content = Self.media("text/event-stream", Self.part) + ", " + Self.whole
+        let output = try Self.output(
+            #"{"/chat": \#(Self.post(content, stream: #"{"type": "string", "enum": ["sse", "audio"]}"#))}"#,
+            ["POST /chat": .init(end: .word("[DONE]"), mark: .init("stream", value: "sse"))]
+        )
+        let text = Self.text(output)
+
+        #expect(text.contains(#".init(.events, end: .word("[DONE]"))"#))
+        #expect(text.contains(#"HTTP.Body.json(Shop.API.Chat.Request.Create.self, marking: "stream", as: "sse")"#))
+        #expect(text.contains("HTTP.Body.json(Shop.API.Chat.Request.Create.self)\n"))
+    }
+
+    @Test
+    func `a stream without a type is a gap, until the profile gives it one or leaves it out`() throws {
+        let paths = #"{"/chat": \#(Self.post(Self.media("text/event-stream", #"{"type": "string"}"#) + ", " + Self.whole))}"#
+        let untyped = try Self.output(paths)
+        #expect(untyped.gaps.map(\.description) == ["stream without a type: POST /chat (text/event-stream)"])
+        #expect(!Self.text(untyped).contains("HTTP.Stream<"))
+        #expect(try Self.output(paths, ["POST /chat": .init(part: "Part")]).gaps.isEmpty)
+        #expect(try Self.output(paths, ["POST /chat": .init(isOmitted: true)]).gaps.isEmpty)
+    }
+
+    @Test
+    func `a reply that is only a stream is the call itself`() throws {
+        let content = Self.media("text/event-stream", Self.part)
+        let output = try Self.output(#"{"/alerts": {"get": {"responses": {"200": {"description": "", "content": {\#(content)}}}}}}"#)
+
+        #expect(output.record.operations.map(\.element) == ["alerts.get()"])
+        #expect(Self.text(output).contains("func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).description.isEmpty)
+    }
+
+    @Test
+    func `coverage lists a stream that the sources do not hold`() throws {
+        let content = Self.media("text/event-stream", Self.part) + ", " + Self.whole
+        let output = try Self.output(#"{"/chat": \#(Self.post(content))}"#)
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).description.isEmpty)
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.modules().flatMap { $0.files.map(\.element) }).isComplete)
+
+        let older = try Self.output(#"{"/chat": \#(Self.post(Self.whole))}"#)
+        let coverage = OpenAPI.Generator.Coverage(output, sources: older.contracts.map(\.element))
+        #expect(coverage.missing == ["POST /chat (stream)"])
+    }
+
+    @Test
+    func `a stated stream that cannot be written is refused`() {
+        #expect(Self.refusals(["POST /chats": .init(kind: .lines, part: "Part")]) == ["streams POST /chats: nothing the generator writes has this entry"])
+        #expect(Self.refusals(["POST /chat": .init(kind: .lines, part: "Nope")]) == ["streams POST /chat: nothing the generator writes has this entry"])
+        #expect(
+            Self.refusals(["POST /chat": .init(part: "Part")])
+                == ["streams POST /chat: the description offers no typed stream here, so the profile states its kind and its part"]
+        )
+        #expect(
+            Self.refusals(["POST /chat": .init(kind: .lines, part: "Part", mark: .init("flow"))])
+                == ["streams POST /chat: nothing the generator writes has this entry"]
+        )
+    }
+
+    @Test
+    func `a profile names the streamed call`() throws {
+        let paths = #"{"/chat": \#(Self.post(Self.media("text/event-stream", Self.part) + ", " + Self.whole))}"#
+        let key = "POST /chat (stream)"
+        let output = try Shop.output(paths: paths, schemas: Self.schemas, profile: .init(namespace: "Shop", operations: [key: "follow"]))
+        #expect(output.record.operations[key] == "chat.follow(_:)")
+        #expect(output.record.calls[key] == "chat.follow")
+        #expect(throws: OpenAPI.Generator.Error.self) {
+            try Shop.output(paths: paths, schemas: Self.schemas, profile: .init(namespace: "Shop", operations: [key: "not a name"]))
+        }
+    }
+
+    @Test
+    func `an operation without a stream is written as before`() throws {
+        let output = try Self.output(#"{"/chat": \#(Self.post(Self.whole))}"#)
+        #expect(Self.text(output).contains("public func create(question: String, stream: Bool)"))
+        #expect(output.record.operations.count == 1)
+    }
+}

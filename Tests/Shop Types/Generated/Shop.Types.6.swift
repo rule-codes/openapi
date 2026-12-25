@@ -1,113 +1,33 @@
 #if Compiled
-    import Form_IETF_RFC_4648
-    public import IETF_RFC_4648
-    public import XML
+    public import JSON
 
     extension Shop {
-        public struct Grant: Hashable, Sendable, XML.Coded {
-            public var kind: Shop.Grant.Kind
-            public var tags: [String]?
-            public var parts: [Int64]?
-            public var seal: IETF.RFC.`4648`.Base64.Bytes?
-            public var filter: Shop.Grant.Filter?
-            public var parent: Shop.Nested<Shop.Grant>?
-
-            public init(
-                kind: Shop.Grant.Kind,
-                tags: [String]? = nil,
-                parts: [Int64]? = nil,
-                seal: IETF.RFC.`4648`.Base64.Bytes? = nil,
-                filter: Shop.Grant.Filter? = nil,
-                parent: Shop.Nested<Shop.Grant>? = nil
-            ) {
-                self.kind = kind
-                self.tags = tags
-                self.parts = parts
-                self.seal = seal
-                self.filter = filter
-                self.parent = parent
-            }
+        public enum Event: Hashable, Sendable, JSON.Coded {
+            indirect case order(Shop.Order)
+            indirect case buyer(Shop.Buyer)
+            indirect case attachment(Shop.Attachment)
+            case other(JSON)
         }
     }
 
-    extension Shop.Grant.Kind {
-        public init(rawValue: String) {
-            self =
-                switch rawValue {
-                case "user": .user
-                case "group": .group
-                default: .other(rawValue)
-                }
-        }
-
-        public var rawValue: String { description }
-
-        public var description: String {
-            switch self {
-            case .user: "user"
-            case .group: "group"
-            case .other(let value): value
-            }
-        }
-    }
-
-    extension Shop.Grant.Filter {
-        public static var markup: XML.Coder<Self> {
+    extension Shop.Event {
+        public static var coder: Shop.Alternatives<Self> {
             .init(
-                read: { (xml: XML) throws(XML.Error) in
-                    if let value = try XML.Member("Prefix", String.markup).optional(in: xml) { return .prefix(value) }
-                    if let value = try XML.Member("Size", Int64.markup).optional(in: xml) { return .size(value) }
-                    return .other(xml)
+                read: { (json: JSON) throws(JSON.Error) in
+                    if json.isObject && json["object"] == .string("order") { return .order(try Shop.Order.coder.parse(json: json)) }
+                    if json.isObject && json["object"] == .string("buyer") { return .buyer(try Shop.Buyer.coder.parse(json: json)) }
+                    if json.isObject && Shop.has(json, ["name", "content"]) { return .attachment(try Shop.Attachment.coder.parse(json: json)) }
+                    return .other(json)
                 },
-                write: { (value: Self, xml: inout XML) throws(XML.Error) in
+                write: { (value: Self) throws(JSON.Error) in
                     switch value {
-                    case .prefix(let value): try XML.Member("Prefix", String.markup).write(value, into: &xml)
-                    case .size(let value): try XML.Member("Size", Int64.markup).write(value, into: &xml)
-                    case .other(let value): try XML.markup.write(value, &xml)
+                    case .order(let value): try Shop.Order.coder.json(value)
+                    case .buyer(let value): try Shop.Buyer.coder.json(value)
+                    case .attachment(let value): try Shop.Attachment.coder.json(value)
+                    case .other(let value): value
                     }
                 }
             )
-        }
-    }
-
-    extension Shop.Grant {
-        public static var markup: XML.Coder<Self> {
-            .init(
-                read: { (xml: XML) throws(XML.Error) in
-                    Self(
-                        kind: try XML.Member(attribute: XML.Tag("type", prefix: "xsi", namespace: "http://www.w3.org/2001/XMLSchema-instance"), Shop.Grant.Kind.markup).required(in: xml),
-                        tags: try XML.Member("TagSet", XML.Coder.list("Tag", String.markup)).optional(in: xml),
-                        parts: try XML.Member(each: "Part", Int64.markup).optional(in: xml),
-                        seal: try XML.Member("Seal", Shop.markup(of: IETF.RFC.`4648`.Base64.Bytes.self)).optional(in: xml),
-                        filter: try XML.Member("Filter", Shop.Grant.Filter.markup).optional(in: xml),
-                        parent: try XML.Member("Parent", Shop.Nested<Shop.Grant>.markup).optional(in: xml)
-                    )
-                },
-                write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member(attribute: XML.Tag("type", prefix: "xsi", namespace: "http://www.w3.org/2001/XMLSchema-instance"), Shop.Grant.Kind.markup).write(value.kind, into: &xml)
-                    try XML.Member("TagSet", XML.Coder.list("Tag", String.markup)).write(value.tags, into: &xml)
-                    try XML.Member(each: "Part", Int64.markup).write(value.parts, into: &xml)
-                    try XML.Member("Seal", Shop.markup(of: IETF.RFC.`4648`.Base64.Bytes.self)).write(value.seal, into: &xml)
-                    try XML.Member("Filter", Shop.Grant.Filter.markup).write(value.filter, into: &xml)
-                    try XML.Member("Parent", Shop.Nested<Shop.Grant>.markup).write(value.parent, into: &xml)
-                }
-            )
-        }
-    }
-
-    extension Shop.Grant {
-        public enum Kind: Hashable, Sendable, XML.Coded, RawRepresentable, CustomStringConvertible {
-            case user
-            case group
-            case other(String)
-        }
-    }
-
-    extension Shop.Grant {
-        public enum Filter: Hashable, Sendable, XML.Coded {
-            indirect case prefix(String)
-            indirect case size(Int64)
-            case other(XML)
         }
     }
 #endif

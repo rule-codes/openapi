@@ -150,7 +150,7 @@ extension OpenAPI.Generator.Chain {
         var names: Set<String> = []
         var written: [String] = []
         for call in node.calls {
-            let name = names.contains(call.route.name) ? call.name : call.route.name
+            let name = names.contains(call.step) ? call.name : call.step
             names.insert(name)
             written.append(name)
             var place = "API"
@@ -158,7 +158,7 @@ extension OpenAPI.Generator.Chain {
                 place += ".\(Name(word).type)"
                 places.insert(place)
             }
-            self.names[call.route.key] = (trail + [name]).joined(separator: ".")
+            self.names[call.key] = (trail + [name]).joined(separator: ".")
             lines.append(method(call, name, held))
         }
         let steps = node.steps.compactMap(\.name) + node.words.map { Name($0).property }

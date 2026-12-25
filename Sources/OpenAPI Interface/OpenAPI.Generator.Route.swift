@@ -37,6 +37,8 @@ extension OpenAPI.Generator {
         let headers: [OpenAPI.Parameter]
 
         let lists: Bool
+
+        let stream: Stream.Finding
     }
 }
 
@@ -57,6 +59,8 @@ extension OpenAPI.Generator.Route {
         guard name.lowercased() == "content-type", let content = response.content else { return false }
         return content.contains { !$0.0.contains("*") }
     }
+
+    var streamed: Stream? { stream.stream }
 
     var key: String { Self.key(method, path.description + address.suffix) }
 
@@ -95,12 +99,18 @@ extension OpenAPI.Generator.Route {
                     || profile.spelling.splits(path.segments.last { !$0.parts.isEmpty }) && Self.acting(item).count == 1)
         let holds =
             isAction && (below.hasAny(words) || OpenAPI.Generator.Tree.describing.contains { item.operations[$0] != nil })
-        let statuses = try Self.statuses(operation, method, schemas.document)
+        let key = Self.key(method, path.description + address.suffix)
+        let parameters = try Self.parameters(operation, item, schemas.document).filter { !address.fixes($0) }
+        let body = try operation.body.map { body throws(OpenAPI.Error) in try schemas.document.resolve(body, in: \.bodies) }
+        let contents = method == .head ? [] : try Self.successes(operation, schemas.document).compactMap(\.response.content).filter { !$0.isEmpty }
+        let stream = try Stream.find(profile.streams[key], in: contents, parameters, body?.content ?? [:], &schemas)
+        let streamed = stream.stream
+        let statuses = try Self.statuses(operation, method, schemas.document, streams: streamed != nil)
         let reply = Self.reply(statuses)
         let literals = words.compactMap(\.literal)
         let lists = try Self.lists(operation, reply, &schemas)
         let name: String
-        if let given = profile.operations[Self.key(method, path.description + address.suffix)] {
+        if let given = profile.operations[key] {
             name = given
         } else if isNamed || address.header != nil, let identifier = operation.identifier {
             name = OpenAPI.Generator.Name(identifier).property
@@ -113,30 +123,30 @@ extension OpenAPI.Generator.Route {
         } else {
             name = Self.name(method, lists: lists)
         }
-        let told = profile.operations[Self.key(method, path.description + address.suffix)] == nil
+        let told = profile.operations[key] == nil
         let word = told && !isNamed && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
         let origin = (operation.servers ?? item.servers)?.first?.origin
-        let parameters = try Self.parameters(operation, item, schemas.document).filter { !address.fixes($0) }
-        let body = try operation.body.map { body throws(OpenAPI.Error) in try schemas.document.resolve(body, in: \.bodies) }
+        let mark = streamed?.mark
         self.init(
             method: method,
             path: path,
             address: address,
-            fixed: parameters.compactMap(Self.fixed),
+            fixed: parameters.compactMap(Self.fixed) + (mark?.isQuery == true ? mark?.fixedWhole.map { [$0] } ?? [] : []),
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             words: words,
             place: Array(Self.place(words, profile).prefix(literals.count - (isAction && !holds ? 1 : 0))),
             name: name + word,
             isAction: isAction && !holds,
-            parameters: parameters.filter { Self.fixed($0) == nil },
+            parameters: parameters.filter { Self.fixed($0) == nil && !(mark?.isQuery == true && $0.place == .query && $0.name == mark?.name) },
             body: body?.content ?? [:],
             requiresBody: body?.required == true,
             marks: try Self.marks(address, body, &schemas),
             reply: reply,
             statuses: statuses,
             headers: Self.kept(try Self.replied(operation, schemas.document), omitting: profile.omitted),
-            lists: lists
+            lists: lists,
+            stream: stream
         )
     }
 
@@ -256,10 +266,11 @@ extension OpenAPI.Generator.Route {
     private static func statuses(
         _ operation: OpenAPI.Operation,
         _ method: OpenAPI.Method,
-        _ document: OpenAPI.Document
+        _ document: OpenAPI.Document,
+        streams: Bool = false
     ) throws(OpenAPI.Error) -> [Status] {
         try successes(operation, document).map { success throws(OpenAPI.Error) in
-            let reply = method == .head ? Reply.none : try reply(success.response.content ?? [:], document)
+            let reply = method == .head ? Reply.none : try reply(success.response.content ?? [:], document, streams: streams)
             return Status(code: success.code, reply: reply)
         }
     }
@@ -285,8 +296,10 @@ extension OpenAPI.Generator.Route {
 
     private static func reply(
         _ content: OpenAPI.Map<OpenAPI.Media>,
-        _ document: OpenAPI.Document
+        _ document: OpenAPI.Document,
+        streams: Bool
     ) throws(OpenAPI.Error) -> Reply {
+        let content = content.filter { !streams || OpenAPI.Generator.Profile.Stream.Kind(media: $0.name) == nil }
         for (type, media) in content where type.contains("json") {
             return .value(media.schema ?? .object(JSON_Schema.Object()))
         }

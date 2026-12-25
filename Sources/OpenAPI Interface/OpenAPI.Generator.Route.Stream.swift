@@ -1,0 +1,70 @@
+extension OpenAPI.Generator.Route {
+
+    struct Stream {
+
+        let kind: OpenAPI.Generator.Profile.Stream.Kind
+
+        let media: String
+
+        let schema: JSON_Schema
+
+        let end: OpenAPI.Generator.Profile.Stream.End?
+
+        let mark: Mark?
+
+        let isAlone: Bool
+    }
+}
+
+extension OpenAPI.Generator.Route.Stream {
+
+    typealias Name = OpenAPI.Generator.Name
+
+    static let ending = " (stream)"
+
+    static func name(_ whole: String) -> String { whole == "callAsFunction" ? "stream" : whole + "Stream" }
+
+    var accept: String { "HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: \(Name.literal(media))))" }
+
+    var text: String { ".init(.\(kind.rawValue)\(end.map { ", end: \($0.text)" } ?? ""))" }
+}
+
+extension OpenAPI.Generator.Route.Stream {
+
+    static func find(
+        _ stated: OpenAPI.Generator.Profile.Stream?,
+        in contents: [OpenAPI.Map<OpenAPI.Media>],
+        _ parameters: [OpenAPI.Parameter],
+        _ body: OpenAPI.Map<OpenAPI.Media>,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> Finding {
+        typealias Kind = OpenAPI.Generator.Profile.Stream.Kind
+        guard stated?.isOmitted != true else { return .none }
+        let offered = contents.lazy.flatMap { $0 }.compactMap { type, media in Kind(media: type).map { (type, media, $0) } }
+            .first { stated?.kind == nil || ($0.2 == .lines) == (stated?.kind == .lines) }
+        guard stated != nil || offered != nil else { return .none }
+        guard var kind = stated?.kind ?? offered?.2 else { return .refused(.unstated) }
+        var schema = offered?.1.schema
+        if let part = stated?.part {
+            guard schemas.document.components?.schemas?[part] != nil else { return .refused(.unknown) }
+            schema = OpenAPI.Generator.Schemas.named(part)
+        }
+        guard let schema, try schemas.isPart(schema) else {
+            return offered.map { .untyped($0.0) } ?? .refused(.unstated)
+        }
+        if kind == .events, stated?.kind == nil, try schemas.isEvent(schema) { kind = .named }
+        let mark = try Mark(stated?.mark, parameters, body, &schemas)
+        if mark == nil, stated?.mark != nil { return .refused(.unknown) }
+        let isAlone = offered != nil && contents.allSatisfy { $0.names.allSatisfy { Kind(media: $0) != nil } }
+        return .stream(
+            Self(
+                kind: kind,
+                media: offered.map { OpenAPI.Generator.Raw.essence($0.0) } ?? kind.media,
+                schema: schema,
+                end: stated?.end,
+                mark: mark,
+                isAlone: isAlone
+            )
+        )
+    }
+}

@@ -1,34 +1,50 @@
 #if Compiled
-    public import Byte
+    public import Coder
+    public import Form
+    public import Form_IETF_RFC_4122
+    public import Form_Macros
     public import HTTP
+    import HTTP_Router
+    import HTTP_Router_Form
     public import HTTP_Router_Interface
-    public import HTTP_Router_Reply
     import IETF_RFC_9110
+    public import IETF_RFC_9562
     public import Interface
     public import Shop_Types
 
-    extension ShopContracts.API.Files {
+    extension ShopContracts.API {
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct Content: Content.Interface, Sendable {
+        public struct Status: Status.Interface, Sendable {
             public protocol Interface {
-                func get(fileId: String) async throws(Shop.Failure) -> [Byte]
+                func get(_ query: ShopContracts.API.Status.Request.GetQuery) async throws(Shop.Failure)
             }
         }
     }
 
-    extension ShopContracts.API.Files.Content: HTTP.Interface {}
+    extension ShopContracts.API.Status: HTTP.Interface {}
 
-    extension ShopContracts.API.Files.Content.Get: HTTP.Operation {
+    extension ShopContracts.API.Status.Get: HTTP.Acknowledged {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .get
-            "v1/files"
-            \.fileId
-            "content"
+            "v1/status"
+            HTTP.Segment("")
+            HTTP.Query.form(ShopContracts.API.Status.Request.GetQuery.self)
         }
+    }
 
-        public static var reply: HTTP.Reply.Answer<HTTP.Reply.Octets, Shop.Failure.Refusal> {
-            .init(HTTP.Reply.Octets(), or: Shop.Failure.refusal)
+    extension ShopContracts.API.Status {
+        public enum Request {}
+    }
+
+    extension ShopContracts.API.Status.Request {
+        @Form(keys: .snake, arrays: .repeated)
+        public struct GetQuery: Hashable, Sendable, Form.Coded {
+            public var ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>?
+
+            public init(ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) {
+                self.ids = ids
+            }
         }
     }
 #endif

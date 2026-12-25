@@ -12,6 +12,8 @@ extension OpenAPI.Generator.Coverage {
 
         private(set) var isRead = true
 
+        private var isStream = false
+
         private var fields: [String] = []
 
         private var records: [String] = []
@@ -33,13 +35,16 @@ extension OpenAPI.Generator.Coverage.Route {
 
     static func routes(in source: String) -> [Self] {
         var routes: [Self] = []
+        var isStream = false
         var lines = source.split(separator: "\n").makeIterator()
         while let line = lines.next() {
             if let start = line.firstRange(of: answering), let last = routes.indices.last {
                 routes[last].replies += line[start.upperBound...].split(separator: ".self").prefix(1).map(String.init)
             }
+            if line.contains("extension ") { isStream = line.hasSuffix(": HTTP.Streaming {") }
             guard line.contains(opening), line.hasSuffix("{") else { continue }
             var route = Self()
+            route.isStream = isStream
             while let part = lines.next()?.drop(while: \.isWhitespace), part != "}" { route.read(part) }
             if route.method != nil { routes.append(route) }
         }
@@ -138,6 +143,6 @@ extension OpenAPI.Generator.Coverage.Route: CustomStringConvertible {
 
     var description: String {
         "\(method?.rawValue.uppercased() ?? "") \(path.isEmpty ? "/" : path)" + OpenAPI.Generator.Address.suffix(query)
-            + (header.map(OpenAPI.Generator.Address.fragment) ?? "")
+            + (header.map(OpenAPI.Generator.Address.fragment) ?? "") + (isStream ? OpenAPI.Generator.Route.Stream.ending : "")
     }
 }

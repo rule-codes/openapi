@@ -36,6 +36,8 @@ extension OpenAPI.Generator {
 
         public var formatTypes: OpenAPI.Map<FormatType>
 
+        public var streams: OpenAPI.Map<Stream>
+
         public init(
             namespace: String,
             module: String? = nil,
@@ -53,7 +55,8 @@ extension OpenAPI.Generator {
             corrections: IETF.RFC.`8259`.Value? = nil,
             placeholders: [String] = [],
             formats: OpenAPI.Map<OpenAPI.Map<String>> = [:],
-            formatTypes: OpenAPI.Map<FormatType> = [:]
+            formatTypes: OpenAPI.Map<FormatType> = [:],
+            streams: OpenAPI.Map<Stream> = [:]
         ) {
             self.namespace = namespace
             self.module = module
@@ -72,6 +75,7 @@ extension OpenAPI.Generator {
             self.placeholders = placeholders
             self.formats = formats
             self.formatTypes = formatTypes
+            self.streams = streams
         }
     }
 }
@@ -109,6 +113,11 @@ extension OpenAPI.Generator.Profile {
             case "formatTypes":
                 for (format, stated) in try OpenAPI.Map(members: member, at: place) {
                     profile.formatTypes[format] = try FormatType(stated, at: place.appending(format))
+                }
+
+            case "streams":
+                for (operation, stated) in try OpenAPI.Map(members: member, at: place) {
+                    profile.streams[operation] = try Stream(stated, at: place.appending(operation))
                 }
 
             default: throw .unexpected(member, at: place)

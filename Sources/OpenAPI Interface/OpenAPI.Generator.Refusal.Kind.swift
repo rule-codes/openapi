@@ -19,5 +19,7 @@ extension OpenAPI.Generator.Refusal {
         case address = "addresses"
 
         case placeholder = "placeholders"
+
+        case stream = "streams"
     }
 }

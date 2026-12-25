@@ -95,7 +95,7 @@
             for module in modules { counted += try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(module.name)/Generated") }
             try Self.write(OpenAPI.Generator.Output.counted(modules), of: namespace, to: counts, over: counted)
             try save(output.record)
-            print("\(output.record.operations.count) operations and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")
+            print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")
             for gap in output.gaps { print(gap) }
         }
 

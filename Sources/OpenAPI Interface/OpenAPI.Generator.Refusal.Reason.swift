@@ -14,6 +14,8 @@ extension OpenAPI.Generator.Refusal {
 
         case followed = "an address is the last segment of its path, and its operation takes no query"
 
+        case unstated = "the description offers no typed stream here, so the profile states its kind and its part"
+
         case unexampled = "the place is not in an example or a default"
 
         case missing = "the description has no text at this place"

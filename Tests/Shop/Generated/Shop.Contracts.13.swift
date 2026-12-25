@@ -1,23 +1,17 @@
 #if Compiled
-    public import Coder
-    public import Form
-    public import Form_IETF_RFC_4122
-    public import IETF_RFC_9562
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Status: Sendable {
+    extension Shop {
+        public struct Path: Sendable {
             package let contract: ShopContracts.API
+
+            public init(_ api: ShopContracts.API) { contract = api }
         }
     }
 
     extension Shop.Path {
-        public var status: Shop.Path.Status { .init(contract: contract) }
-    }
-
-    extension Shop.Path.Status {
-        public func get(ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) async throws(Shop.Failure) {
-            try await self.contract.status.get(ShopContracts.API.Status.Request.GetQuery(ids: ids))
+        public func assumeRole(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole {
+            try await self.contract.assumeRole(ShopContracts.API.Request.AssumeRole(role: role, tags: tags))
         }
     }
 #endif

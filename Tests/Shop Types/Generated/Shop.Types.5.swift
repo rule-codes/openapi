@@ -1,33 +1,21 @@
 #if Compiled
+    public import IETF_RFC_4648
     public import JSON
+    import JSON_IETF_RFC_4648
+    public import JSON_Macros
 
     extension Shop {
-        public enum Event: Hashable, Sendable, JSON.Coded {
-            indirect case order(Shop.Order)
-            indirect case buyer(Shop.Buyer)
-            indirect case attachment(Shop.Attachment)
-            case other(JSON)
-        }
-    }
+        @Coded(keys: .snake, nulls: .omitted)
+        public struct Attachment: Hashable, Sendable, JSON.Coded {
+            public var name: String
+            public var content: IETF.RFC.`4648`.Base64.Bytes
+            public var kept: Bool?
 
-    extension Shop.Event {
-        public static var coder: Shop.Alternatives<Self> {
-            .init(
-                read: { (json: JSON) throws(JSON.Error) in
-                    if json.isObject && json["object"] == .string("order") { return .order(try Shop.Order.coder.parse(json: json)) }
-                    if json.isObject && json["object"] == .string("buyer") { return .buyer(try Shop.Buyer.coder.parse(json: json)) }
-                    if json.isObject && Shop.has(json, ["name", "content"]) { return .attachment(try Shop.Attachment.coder.parse(json: json)) }
-                    return .other(json)
-                },
-                write: { (value: Self) throws(JSON.Error) in
-                    switch value {
-                    case .order(let value): try Shop.Order.coder.json(value)
-                    case .buyer(let value): try Shop.Buyer.coder.json(value)
-                    case .attachment(let value): try Shop.Attachment.coder.json(value)
-                    case .other(let value): value
-                    }
-                }
-            )
+            public init(name: String, content: IETF.RFC.`4648`.Base64.Bytes, kept: Bool? = nil) {
+                self.name = name
+                self.content = content
+                self.kept = kept
+            }
         }
     }
 #endif

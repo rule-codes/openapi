@@ -7,6 +7,7 @@
     import HTTP_Router_Interface
     import HTTP_Router_Multipart
     import HTTP_Router_Reply
+    import HTTP_Router_Stream
     import HTTP_Router_XML
     import IETF_RFC_4648
     import IETF_RFC_8259
@@ -195,6 +196,63 @@
         func `a named server is a function of what its address leaves open`() {
             #expect(Shop.ownOrigin(shopId: "a") == "https://a.eu.shop.example/v1")
             #expect(Shop.ownOrigin(shopId: "a", region: "us") == "https://a.us.shop.example/v1")
+        }
+
+        @Test
+        func `a streamed call and the whole one differ in the switch and in what they accept`() throws {
+            let calls: [(Shop.API.Call, String, String, String?)] = [
+                (.chat(.createStream(.init(question: "a"))), "/v1/chat", #"{"question":"a","stream":true}"#, "text/event-stream"),
+                (.chat(.create(.init(question: "a"))), "/v1/chat", #"{"question":"a","stream":false}"#, nil),
+                (.orders(.progress(.getStream(orderId: "1", .init(after: "x")))), "/v1/orders/1/progress?stream=true&after=x", "", "application/x-ndjson"),
+                (.orders(.progress(.get(orderId: "1", .init(after: "x")))), "/v1/orders/1/progress?stream=false&after=x", "", nil),
+            ]
+            for (call, target, body, accept) in calls {
+                let sent = try Shop.API.router.request(for: call)
+                #expect(sent.target.reference == target)
+                #expect(Self.text(sent) == body)
+                #expect(sent.headers[.accept].first?.text == accept)
+                #expect(try Shop.API.router.call(for: sent) == call)
+            }
+            let file = HTTP.Body.Multipart.File(name: "a.txt", type: nil, content: "hi".utf8.map(Byte.init(bitPattern:)))
+            for (call, value) in [
+                (Shop.API.Call.files(.transcriptStream(fileId: "1", .init(file: file))), "true"),
+                (.files(.transcript(fileId: "1", .init(file: file))), "false"),
+            ] {
+                let sent = try Shop.API.router.request(for: call)
+                #expect(Self.text(sent).contains("name=\"stream\""))
+                #expect(Self.text(sent).contains("\r\n\r\n\(value)\r\n"))
+                #expect(try Shop.API.router.call(for: sent) == call)
+            }
+        }
+
+        static func shop(replying text: String, as type: String) -> Shop.Path {
+            Shop.Path(
+                Shop.API(sending: { (_: HTTP.Router.Request) async throws(Shop.Failure) in
+                    .init(
+                        status: .ok,
+                        headers: [HTTP.Field(name: .contentType, value: .init(unchecked: type))],
+                        content: text.utf8.map(Byte.init(bitPattern:))
+                    )
+                })
+            )
+        }
+
+        @Test
+        func `the parts of a streamed call are typed, by event, by name and by line`() async throws {
+            var answers: [Shop.Answer] = []
+            let chat = Self.shop(replying: "data: {\"text\":\"a\"}\n\ndata: {\"text\":\"b\"}\n\n", as: "text/event-stream").chat
+            for try await answer in try await chat.createStream(question: "q") { answers.append(answer) }
+            #expect(answers == [.init(text: "a"), .init(text: "b")])
+
+            var alerts: [Shop.API.Alerts.Reply.Get] = []
+            let named = "event: order\ndata: {\"text\":\"a\"}\n\nevent: done\ndata: bye\n\n"
+            for try await alert in try await Self.shop(replying: named, as: "text/event-stream").alerts.get() { alerts.append(alert) }
+            #expect(alerts == [.object(.init(data: .init(text: "a"))), .objectValue(.init(data: "bye"))])
+
+            var lines: [Shop.Answer] = []
+            let progress = Self.shop(replying: "{\"text\":\"a\"}\n{\"text\":\"b\",\"done\":true}\n", as: "application/x-ndjson").order("1").progress
+            for try await line in try await progress.getStream() { lines.append(line) }
+            #expect(lines == [.init(text: "a"), .init(text: "b", done: true)])
         }
     }
 #endif

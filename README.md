@@ -58,6 +58,41 @@ A server of the description that has an `x-name` is a function of the namespace 
 Shop.origin(region: "us")     // "https://api.us.shop.example"
 ```
 
+### Streamed replies
+
+Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl` and their other spellings), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
+
+```swift
+let whole = try await openai.chat.completions.create(messages: messages, model: model)
+for try await part in try await openai.chat.completions.createStream(messages: messages, model: model) {
+    print(part.choices.first?.delta.content ?? "")
+}
+```
+
+An operation whose only reply is a stream keeps its own name. The result is an `HTTP.Stream` of http-router, which says when it throws: at a refusal, a cut, an error in the stream, and a part that does not parse. The request is sent once.
+
+The property `stream` of the request, a flag, is no field of either call: the streamed call sends `true` and the whole one `false`, so a vendor that streams unless told otherwise needs nothing extra. In a query, `false` is sent only where the description's default is `true`.
+
+What the description tells only in prose the profile states in `"streams"`, by operation. Each member may be left out where the description says it:
+
+```json
+{"streams": {
+  "POST /v1/chat/completions": {"kind": "events", "part": "ChatChunk", "end": "[DONE]", "switch": "stream"},
+  "POST /api/chat": {"end": {"done": true}},
+  "POST /responses": {"end": {"type": ["response.completed", "response.failed"]}},
+  "POST /audio/speech": {"switch": {"stream_format": "sse"}},
+  "POST /v1/messages": false
+}}
+```
+
+- `kind`: `events` (server-sent events), `named` (events whose name and data are the members `event` and `data` of the part; taken by itself where the part's schema requires both) or `lines`.
+- `part`: the schema of one part.
+- `end`: the word that ends the stream, or the property and the value (or values) by which the last part is known. A stream that stops before it is cut and throws. Without `end`, the stream ends where the vendor closes it.
+- `switch`: the property that switches the stream on, where it is not `stream`; with a value of its own, the whole call sends nothing.
+- `false`: no streamed call is written.
+
+A stream whose parts have no type is a gap, which `coverage` lists, and so is a streamed call that the sources do not hold, as `POST /chat (stream)`. That key also names the call in `"operations"`. The vendor's package takes the product `HTTP Router Stream` of http-router with the traits `Stream`, `Interface` and `JSON`.
+
 ### Placeholders
 
 Where GitHub's secret scanner refuses an example key that a vendor prints in its own description, the profile names the place as a JSON pointer in `"placeholders"`, never the value, and `generate` writes `placeholder` there, in the description file itself, before it is committed. It replaces only texts of examples and defaults, refuses a place the generated code depends on, and lists the places in the record; the note of origin beside the file names that they were replaced.
@@ -188,6 +223,10 @@ Reads descriptions of OpenAPI 3.0 and 3.1. The names are those of 3.1. A schema 
 - `OpenAPI.Generator.Output.Module` (struct)
 - `OpenAPI.Generator.Profile` (struct)
 - `OpenAPI.Generator.Profile.Spelling` (struct)
+- `OpenAPI.Generator.Profile.Stream` (struct)
+- `OpenAPI.Generator.Profile.Stream.End` (enum)
+- `OpenAPI.Generator.Profile.Stream.Kind` (enum)
+- `OpenAPI.Generator.Profile.Stream.Mark` (struct)
 - `OpenAPI.Generator.Record` (struct)
 - `OpenAPI.Generator.Record.Change` (struct)
 - `OpenAPI.Generator.Refusal` (struct)

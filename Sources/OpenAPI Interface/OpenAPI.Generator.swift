@@ -54,8 +54,15 @@ extension OpenAPI.Generator {
         )
         var bases = OpenAPI.Map<String>()
         var fixed = OpenAPI.Map<String>()
+        var streamed = OpenAPI.Map<String>()
+        var alone: [String] = []
         for call in contracts.calls {
-            record.operations[call.route.key] = call.record
+            record.operations[call.key] = call.record
+            if let stream = call.stream {
+                streamed[call.route.key] = Address.suffix(call.fixed)
+                if stream.isAlone { alone.append(call.route.key) }
+                guard stream.isAlone else { continue }
+            }
             if !call.route.base.segments.isEmpty { bases[call.route.key] = call.route.base.description }
             if !call.route.fixed.isEmpty { fixed[call.route.key] = Address.suffix(call.route.fixed) }
         }
@@ -65,11 +72,14 @@ extension OpenAPI.Generator {
         let unheard = profile.omitted.filter { !headerNames.contains($0.lowercased()) }
         let variables = Set(contracts.calls.flatMap(\.route.variables))
         let unmatched = profile.reserved.filter { !variables.contains($0) }
+        let routed = Set(contracts.calls.map(\.route.key))
+        let unstreamed = profile.streams.names.filter { !routed.contains($0) }
         let unaddressed = profile.addresses.filter { !variables.contains($0) }
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
             + types.refusals + unfit + unheard.map { Refusal(kind: .header, entry: $0, reason: .unknown) }
             + unmatched.map { Refusal(kind: .parameter, entry: $0, reason: .unknown) }
+            + unstreamed.map { Refusal(kind: .stream, entry: $0, reason: .unknown) }
             + unaddressed.map { Refusal(kind: .address, entry: $0, reason: .unknown) }
         var headers = OpenAPI.Map<[String]>()
         var replied = OpenAPI.Map<[String]>()
@@ -91,6 +101,8 @@ extension OpenAPI.Generator {
             described: described.map(\.key),
             headers: headers,
             replied: replied,
+            streamed: streamed,
+            alone: alone,
             reached: chain.reached,
             requests: contracts.requests,
             coding: contracts.coding,

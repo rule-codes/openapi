@@ -19,6 +19,7 @@ extension OpenAPI.Generator {
 extension OpenAPI.Generator.Coverage {
 
     public init(_ output: OpenAPI.Generator.Output, sources: some Swift::Sequence<String>) {
+        typealias Stream = OpenAPI.Generator.Route.Stream
         var written: OpenAPI.Map<String> = [:]
         var unread: [String] = []
         var held: OpenAPI.Map<[String]> = [:]
@@ -40,15 +41,18 @@ extension OpenAPI.Generator.Coverage {
             }
         }
         var described: OpenAPI.Map<String> = [:]
-        for operation in output.described {
+        let streams = output.described.filter { output.streamed[$0] != nil }
+        let wholes = output.described.filter { !output.alone.contains($0) }
+        for (operation, isStream) in wholes.map({ ($0, false) }) + streams.map({ ($0, true) }) {
             var routed = operation
             if let base = output.bases[operation], let space = operation.firstIndex(of: " ") {
                 routed = "\(operation[..<space]) \(base)\(operation[operation.index(after: space)...])"
             }
-            if let fixed = output.fixed[operation] {
+            if let fixed = isStream ? output.streamed[operation] : output.fixed[operation], !fixed.isEmpty {
                 routed += routed.contains("?") ? "&" + fixed.dropFirst() : fixed
             }
-            described[Route.pattern(of: routed)] = operation
+            let isBeside = isStream && !output.alone.contains(operation)
+            described[Route.pattern(of: routed) + (isStream ? Stream.ending : "")] = operation + (isBeside ? Stream.ending : "")
         }
         missing = described.compactMap { pattern, operation in written[pattern] == nil ? operation : nil }
         foreign = written.compactMap { pattern, route in described[pattern] == nil ? route : nil }

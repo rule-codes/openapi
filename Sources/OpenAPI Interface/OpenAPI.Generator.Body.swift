@@ -113,6 +113,21 @@ extension OpenAPI.Generator.Body {
         return .upload(shape, files: files, OpenAPI.Generator.Encoding(styles))
     }
 
+    var shape: OpenAPI.Generator.Shape? {
+        switch self {
+        case .record(let shape, _, _), .upload(let shape, _, _), .query(let shape): shape
+        case .none, .value, .markup, .raw, .media, .other: nil
+        }
+    }
+
+    mutating func remove(_ property: String) {
+        switch self {
+        case .record(let shape, let encoding, let media): self = .record(shape.without(property), encoding, media: media)
+        case .upload(let shape, let files, let encoding): self = .upload(shape.without(property), files: files, encoding)
+        case .none, .value, .query, .markup, .raw, .media, .other: break
+        }
+    }
+
     var isModelled: Bool {
         switch self {
         case .record, .upload, .value, .query, .markup, .raw, .media: true

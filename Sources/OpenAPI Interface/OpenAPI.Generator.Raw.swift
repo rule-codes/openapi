@@ -44,7 +44,7 @@ extension OpenAPI.Generator.Raw {
         }
     }
 
-    private static func essence(_ type: String) -> String {
+    static func essence(_ type: String) -> String {
         String(type.prefix { $0 != ";" }.filter { !$0.isWhitespace }).lowercased()
     }
 

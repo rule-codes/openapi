@@ -98,6 +98,53 @@
         }}}}}
       }
     },
+    "/chat": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["question"], "properties": {
+          "question": {"type": "string"},
+          "stream": {"type": "boolean", "default": false}
+        }}}}},
+        "responses": {"200": {"description": "", "content": {
+          "application/json": {"schema": {"$ref": "#/components/schemas/buyer"}},
+          "text/event-stream": {"schema": {"$ref": "#/components/schemas/answer"}}
+        }}}
+      }
+    },
+    "/orders/{order_id}/progress": {
+      "get": {
+        "parameters": [
+          {"name": "order_id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "stream", "in": "query", "schema": {"type": "boolean", "default": true}},
+          {"name": "after", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"description": "", "content": {
+          "application/json": {"schema": {"$ref": "#/components/schemas/answer"}},
+          "application/x-ndjson": {"schema": {"$ref": "#/components/schemas/answer"}}
+        }}}
+      }
+    },
+    "/alerts": {
+      "get": {
+        "responses": {"200": {"description": "", "content": {"text/event-stream": {"schema": {"oneOf": [
+          {"type": "object", "required": ["event", "data"], "properties": {"event": {"type": "string", "enum": ["order"]}, "data": {"$ref": "#/components/schemas/answer"}}},
+          {"type": "object", "required": ["event", "data"], "properties": {"event": {"type": "string", "enum": ["done"]}, "data": {"type": "string"}}}
+        ]}}}}}
+      }
+    },
+    "/files/{file_id}/transcript": {
+      "post": {
+        "parameters": [{"name": "file_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object", "required": ["file"], "properties": {
+          "file": {"type": "string", "format": "binary"},
+          "language": {"type": "string"},
+          "stream": {"type": ["boolean", "null"]}
+        }}}}},
+        "responses": {"200": {"description": "", "content": {
+          "text/plain": {"schema": {"type": "string"}},
+          "text/event-stream": {"schema": {"$ref": "#/components/schemas/answer"}}
+        }}}
+      }
+    },
     "/files/{file_id}/content": {
       "get": {
         "parameters": [{"name": "file_id", "in": "path", "required": true, "schema": {"type": "string"}}],
@@ -157,6 +204,7 @@
         ]},
         "Parent": {"$ref": "#/components/schemas/grant"}
       }},
+      "answer": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, "done": {"type": "boolean"}}},
       "event": {"anyOf": [{"$ref": "#/components/schemas/order"}, {"$ref": "#/components/schemas/buyer"}, {"$ref": "#/components/schemas/attachment"}]}
     }
   }

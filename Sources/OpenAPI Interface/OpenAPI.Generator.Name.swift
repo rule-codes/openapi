@@ -84,6 +84,8 @@ extension OpenAPI.Generator.Name {
         "\"" + text.replacing("\\", with: "\\\\").replacing("\"", with: "\\\"") + "\""
     }
 
+    static func constant(_ value: IETF.RFC.`8259`.Value) -> String { value.string.map { literal($0) } ?? "\(value.bool == true)" }
+
     static func snake(_ name: String) -> String {
         name.reduce(into: "") { text, character in
             text += character.isUppercase ? "_" + character.lowercased() : String(character)

@@ -2,23 +2,18 @@
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Counter: Sendable {
+        public struct Grants: Sendable {
             package let contract: ShopContracts.API
-            package let counterId: UInt64
         }
     }
 
     extension Shop.Path {
-        public func counter(_ counterId: UInt64) -> Shop.Path.Counter { .init(contract: contract, counterId: counterId) }
+        public var grants: Shop.Path.Grants { .init(contract: contract) }
     }
 
-    extension Shop.Path.Counter {
-        public func update(
-            _ query: ShopContracts.API.Counters.Request.UpdateQuery,
-            _ headers: ShopContracts.API.Counters.Request.UpdateHeaders,
-            _ request: ShopContracts.API.Counters.Request.Update
-        ) async throws(Shop.Failure) -> Shop.Counter {
-            try await self.contract.counters.update(counterId: self.counterId, query, headers, request)
-        }
+    extension Shop.Path.Grants {
+        public func get() async throws(Shop.Failure) -> Shop.Grant { try await self.contract.grants.get() }
+
+        public func replace(_ request: Shop.Grant? = nil) async throws(Shop.Failure) { try await self.contract.grants.replace(request) }
     }
 #endif

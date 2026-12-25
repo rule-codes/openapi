@@ -109,6 +109,13 @@ extension OpenAPI.Generator.Shape {
 
     var allowsNull: Bool { nullable || (kinds?.count ?? 0) > 1 && kinds?.contains(.null) == true }
 
+    func without(_ property: String) -> Self {
+        var shape = self
+        shape.properties[property] = nil
+        shape.required.removeAll { $0 == property }
+        return shape
+    }
+
     mutating func add(_ part: Self) {
         for (name, schema) in part.properties { properties[name] = schema }
         required += part.required

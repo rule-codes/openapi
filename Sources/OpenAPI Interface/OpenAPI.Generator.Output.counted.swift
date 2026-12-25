@@ -8,11 +8,13 @@ extension OpenAPI.Generator.Output {
         }
     }
 
+    private static let answering = [": HTTP.Operation {", ": HTTP.Acknowledged {", ": HTTP.Streaming {"]
+
     private static func routes(in text: String) -> [(name: String, count: Int)] {
         var routes: [(name: String, count: Int)] = []
         var isRoute = false
         for line in text.split(separator: "\n") {
-            if line.hasPrefix("extension "), line.hasSuffix(": HTTP.Operation {") || line.hasSuffix(": HTTP.Acknowledged {") {
+            if line.hasPrefix("extension "), answering.contains(where: line.hasSuffix) {
                 routes.append((line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", 1))
             } else if line.contains(OpenAPI.Generator.Coverage.Route.opening) {
                 isRoute = line.hasSuffix("{")

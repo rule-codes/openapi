@@ -25,6 +25,11 @@ extension OpenAPI.Generator.Schemas {
         return nil
     }
 
+    static func named(_ name: String) -> JSON_Schema {
+        let token = name.replacing("~", with: "~0").replacing("/", with: "~1")
+        return .object(JSON_Schema.Object([.ref(IETF.RFC.`3986`.URI(unchecked: "#/components/schemas/\(token)"))]))
+    }
+
     private static func parts(_ schema: JSON_Schema) -> [JSON_Schema]? {
         guard case .object(let object) = schema else { return nil }
         for case .allOf(let parts) in object.keywords { return parts }
@@ -231,12 +236,33 @@ extension OpenAPI.Generator.Schemas {
         return value
     }
 
-    private func standard(_ schema: JSON_Schema) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value? {
+    func standard(_ schema: JSON_Schema) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value? {
         for schema in [schema, try resolved(schema)] {
             guard case .object(let object) = schema else { continue }
             for case .default(let value) in object.keywords { return value }
         }
         return nil
+    }
+
+    mutating func isFlag(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let shape = try shape(schema)
+        if shape.kind == .boolean { return true }
+        let members = try alternatives(shape).members
+        for member in members where try kind(member) != .boolean { return false }
+        return !members.isEmpty
+    }
+
+    mutating func isPart(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let shape = try shape(schema)
+        return shape.kind != nil && shape.kind != .string || !shape.members.isEmpty
+    }
+
+    mutating func isEvent(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let shape = try shape(schema)
+        guard shape.properties.isEmpty else { return shape.required.contains("event") && shape.required.contains("data") }
+        let members = try alternatives(shape).members
+        for member in members where try !isEvent(member) { return false }
+        return !members.isEmpty
     }
 
     mutating func tags(_ members: [JSON_Schema]) throws(OpenAPI.Error) -> OpenAPI.Map<JSON_Schema>? {

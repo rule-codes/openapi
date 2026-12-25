@@ -41,6 +41,7 @@ extension OpenAPI.Generator.Contracts {
         let query: OpenAPI.Generator.Shape?
         let headers: [OpenAPI.Parameter]
         let body: Body
+        var streamed: String?
     }
 
     private struct Written {
@@ -108,8 +109,10 @@ extension OpenAPI.Generator.Contracts {
         let aliased = drafts.contains { $0.name == "callAsFunction" } ? childTypes.union(["Request"]) : childTypes
         while aliased.contains(written.request) { written.request += "Values" }
         for draft in drafts {
-            let symbol = Self.symbol(draft, among: drafts)
-            try write(draft, symbol, in: full, &types, &written)
+            let names = drafts.map { (name: $0.name, labels: $0.labels) } + drafts.compactMap { draft in draft.streamed.map { (name: $0, labels: draft.labels) } }
+            let symbol = Self.symbol(draft.name, draft.labels, among: names)
+            let streamed = draft.streamed.map { Self.symbol($0, draft.labels, among: names) }
+            try write(draft, symbol, streamed, in: full, &types, &written)
         }
         let holder = ([profile.namespace] + names.dropLast()).joined(separator: ".")
         let name = place.last.map { Name($0).type } ?? "API"
@@ -153,7 +156,11 @@ extension OpenAPI.Generator.Contracts {
         var drafts: [Draft] = []
         for route in tree.routes {
             let query = Self.query(route)
-            let body = try Body(route, &types.schemas)
+            var body = try Body(route, &types.schemas)
+            if let mark = route.streamed?.mark, !mark.isQuery {
+                if let shape = body.shape { types.hold(mark.name, of: shape) }
+                body.remove(mark.name)
+            }
             var labels = route.variables.map { Name($0).property }
             if query != nil { labels.append("query") }
             let headers = Route.headers(route.parameters, omitting: profile.omitted)
@@ -168,19 +175,34 @@ extension OpenAPI.Generator.Contracts {
             } else if isTaken {
                 name += Name(route.variables.last ?? route.words.last?.literal ?? "").type
             }
-            drafts.append(Draft(route: route, name: name, labels: labels, query: query, headers: headers, body: body))
+            var draft = Draft(route: route, name: name, labels: labels, query: query, headers: headers, body: body)
+            switch route.stream {
+            case .none: break
+            case .untyped(let media): gaps.append(.init(operation: route.key, kind: .stream(media)))
+            case .refused(let reason): refusals.append(.init(kind: .stream, entry: route.key, reason: reason))
+            case .stream(let stream) where stream.isAlone: break
+
+            case .stream:
+                let entry = route.key + Route.Stream.ending
+                let given = profile.operations[entry]
+                var streamed = given ?? Route.Stream.name(name)
+                let isTaken = { (name: String) in children.contains(name) || drafts.contains { $0.name == name && $0.labels == labels } }
+                if given != nil, isTaken(streamed) || Name.reserved.contains(streamed) || !Name.isProperty(streamed) {
+                    refusals.append(.init(kind: .operation, entry: entry, reason: Name.isProperty(streamed) ? .taken : .invalid))
+                }
+                while isTaken(streamed) { streamed += "Value" }
+                draft.streamed = streamed
+            }
+            drafts.append(draft)
         }
         return drafts
     }
 
-    private static func symbol(_ draft: Draft, among drafts: [Draft]) -> String {
-        let name = Name.capitalized(draft.name)
-        let same = drafts.filter { $0.name == draft.name }
-        guard same.count > 1, !draft.labels.isEmpty else { return name }
-        let told = (1...draft.labels.count).first { count in
-            same.count { $0.labels.prefix(count) == draft.labels.prefix(count) } == 1
-        }
-        return name + draft.labels.prefix(told ?? draft.labels.count).map(Name.capitalized).joined()
+    private static func symbol(_ name: String, _ labels: [String], among names: [(name: String, labels: [String])]) -> String {
+        let same = names.filter { $0.name == name }
+        guard same.count > 1, !labels.isEmpty else { return Name.capitalized(name) }
+        let told = (1...labels.count).first { count in same.count { $0.labels.prefix(count) == labels.prefix(count) } == 1 }
+        return Name.capitalized(name) + labels.prefix(told ?? labels.count).map(Name.capitalized).joined()
     }
 
     private static func query(_ route: Route) -> OpenAPI.Generator.Shape? {
@@ -214,6 +236,7 @@ extension OpenAPI.Generator.Contracts {
     private mutating func write(
         _ draft: Draft,
         _ symbol: String,
+        _ streamed: String?,
         in full: String,
         _ types: inout Types,
         _ written: inout Written
@@ -321,15 +344,36 @@ extension OpenAPI.Generator.Contracts {
                 refusals.append(.init(kind: .address, entry: name, reason: .followed))
             }
         }
-        let answer = try answer(route, symbol, in: full, &types, &written)
         root(draft)
-        let call = OpenAPI.Generator.Call(route: route, name: draft.name, parameters: parameters, inputs: inputs, answer: answer)
-        calls.append(call)
-        written.requirements.append(
-            "func \(Name.escaped(call.name))(\(call.signature.joined(separator: ", "))) async throws(\(profile.namespace).Failure)\(answer.result)"
-        )
-        let operation = call.name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol)"
-        written.routes.append(self.route(call, operation, parts))
+        let failure = "\(profile.namespace).Failure"
+        let place = written.requirements.endIndex
+        func add(_ name: String, _ symbol: String, _ part: String?, _ answer: OpenAPI.Generator.Answer) {
+            let stream = part == nil ? nil : route.streamed
+            let call = OpenAPI.Generator.Call(
+                route: route,
+                name: name,
+                parameters: parameters,
+                inputs: inputs,
+                answer: answer,
+                stream: stream,
+                given: stream.flatMap { _ in profile.operations[route.key + Route.Stream.ending] }
+            )
+            calls.append(call)
+            written.requirements.insert(
+                "func \(Name.escaped(name))(\(call.signature.joined(separator: ", "))) async throws(\(failure))\(answer.result)",
+                at: place
+            )
+            let operation = name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol)"
+            let parts = parts.map { route.streamed?.mark?.marked($0, streams: part != nil) ?? $0 }
+            written.routes.append(self.route(call, operation, parts, part))
+        }
+        if route.streamed?.isAlone != true { add(draft.name, symbol, nil, try answer(route, symbol, in: full, &types, &written)) }
+        guard let stream = route.streamed else { return }
+        let (name, streamSymbol) = (draft.streamed ?? draft.name, streamed ?? symbol)
+        var used: Set<String> = []
+        let part = try types.type(stream.schema, named: streamSymbol, in: "\(full).\(written.reply)", .json, &written.replies, &used)
+        if !part.hasPrefix("\(profile.namespace).") { written.codes = true }
+        add(name, streamSymbol, part, .stream(part, or: failure))
     }
 
     private mutating func root(_ draft: Draft) {
@@ -350,6 +394,7 @@ extension OpenAPI.Generator.Contracts {
         case .none, .raw, .media, .other: break
         }
         if let schema = route.reply.schema { written.append(("reply", schema)) }
+        if let stream = route.streamed { written.append(("stream", stream.schema)) }
         for status in route.statuses where status.reply != route.reply {
             if let schema = status.reply.schema { written.append(("reply \(status.code)", schema)) }
         }
@@ -467,7 +512,7 @@ extension OpenAPI.Generator.Contracts {
         }
     }
 
-    private mutating func route(_ call: OpenAPI.Generator.Call, _ operation: String, _ parts: [String]) -> String {
+    private mutating func route(_ call: OpenAPI.Generator.Call, _ operation: String, _ parts: [String], _ part: String?) -> String {
         var lines = [".\(call.route.method.rawValue)"]
         var literals = call.route.base.segments.map(\.description)
         var parameters = call.parameters[...]
@@ -504,10 +549,16 @@ extension OpenAPI.Generator.Contracts {
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
         if isSlashed { lines.append("HTTP.Segment(\"\")") }
         lines += call.route.address.parts(marking: call.route.marks)
-        lines += call.route.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
-        if case .raw(let raw) = call.route.reply, let accept = raw.accept { lines.append(accept) }
+        lines += call.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
+        if let stream = call.stream {
+            lines.append(stream.accept)
+        } else if case .raw(let raw) = call.route.reply, let accept = raw.accept {
+            lines.append(accept)
+        }
         var reply = ""
-        if let coder = call.answer.coder {
+        if let stream = call.stream {
+            reply = "\n    public static var stream: HTTP.Reply.Stream { \(stream.text) }\n"
+        } else if let coder = call.answer.coder {
             let failure = "\(profile.namespace).Failure"
             reply = """
 
@@ -518,8 +569,11 @@ extension OpenAPI.Generator.Contracts {
                 """
         }
         let origin = call.route.origin.map { ["HTTP.Target.Origin(\(Name.literal($0)))"] } ?? []
+        let conformance = part != nil ? "HTTP.Streaming" : call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation"
+        let declared = part.map { "    public typealias Part = \($0)\n\n" } ?? ""
         return """
-            extension \(operation): \(call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation") {
+            extension \(operation): \(conformance) {
+            \(declared)\
                 @HTTP.Route<Input>.Builder
                 public static var route: HTTP.Route<Input> {
             \((lines + parts + origin).map { "        \($0)\n" }.joined())    }

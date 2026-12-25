@@ -24,6 +24,10 @@ extension OpenAPI.Generator {
 
         public var replied: OpenAPI.Map<[String]>
 
+        public var streamed: OpenAPI.Map<String>
+
+        public var alone: [String]
+
         var reached: OpenAPI.Map<[String]>
 
         var requests: OpenAPI.Map<String>

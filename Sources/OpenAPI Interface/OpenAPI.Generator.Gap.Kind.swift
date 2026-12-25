@@ -9,5 +9,7 @@ extension OpenAPI.Generator.Gap {
         case reply(String)
 
         case property(String)
+
+        case stream(String)
     }
 }

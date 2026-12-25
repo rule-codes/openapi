@@ -1,19 +1,23 @@
 #if Compiled
-    public import Byte
+    public import Coder
+    public import Form
+    public import Form_IETF_RFC_4122
+    public import IETF_RFC_9562
     public import Shop_Types
 
-    extension Shop.Path.Files.Item {
-        public struct Content: Sendable {
+    extension Shop.Path {
+        public struct Status: Sendable {
             package let contract: ShopContracts.API
-            package let fileId: String
         }
     }
 
-    extension Shop.Path.Files.Item {
-        public var content: Shop.Path.Files.Item.Content { .init(contract: contract, fileId: fileId) }
+    extension Shop.Path {
+        public var status: Shop.Path.Status { .init(contract: contract) }
     }
 
-    extension Shop.Path.Files.Item.Content {
-        public func get() async throws(Shop.Failure) -> [Byte] { try await self.contract.files.content.get(fileId: self.fileId) }
+    extension Shop.Path.Status {
+        public func get(ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) async throws(Shop.Failure) {
+            try await self.contract.status.get(ShopContracts.API.Status.Request.GetQuery(ids: ids))
+        }
     }
 #endif

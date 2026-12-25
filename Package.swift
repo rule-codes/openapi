@@ -66,6 +66,7 @@ let package = Package(
                 .trait(name: "Interface", condition: .when(traits: ["Compiled"])),
                 .trait(name: "JSON", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Multipart", condition: .when(traits: ["Compiled"])),
+                .trait(name: "Stream", condition: .when(traits: ["Compiled"])),
                 .trait(name: "XML", condition: .when(traits: ["Compiled"])),
             ]
         ),
@@ -166,6 +167,7 @@ let package = Package(
                 .product(name: "HTTP Router JSON", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Multipart", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Stream", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router XML", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
                 .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
@@ -193,6 +195,7 @@ let package = Package(
                 .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Multipart", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Stream", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router XML", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 4648", package: "ietf-rfc-4648", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
