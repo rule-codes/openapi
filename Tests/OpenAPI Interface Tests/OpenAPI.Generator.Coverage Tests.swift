@@ -82,4 +82,22 @@ extension `OpenAPI.Generator.Coverage Tests` {
                 """
         )
     }
+
+    @Test
+    func `each method the description has is named when it is left out`() throws {
+        let operation = Shop.operation()
+        let output = try Shop.output(
+            paths: """
+                {"/orders": {"get": \(operation), "put": \(operation), "post": \(operation), "delete": \(operation),
+                             "options": \(operation), "head": \(operation), "patch": \(operation), "trace": \(operation)}}
+                """
+        )
+        #expect(
+            OpenAPI.Generator.Coverage(output, sources: []).missing.sorted() == [
+                "DELETE /orders", "GET /orders", "HEAD /orders", "OPTIONS /orders", "PATCH /orders", "POST /orders",
+                "PUT /orders", "TRACE /orders",
+            ]
+        )
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
+    }
 }

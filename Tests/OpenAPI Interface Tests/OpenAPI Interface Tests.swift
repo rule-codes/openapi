@@ -165,6 +165,7 @@ extension `OpenAPI Interface Tests` {
     @Test(arguments: [
         (media: "text/plain", type: "String", coder: "HTTP.Body.Coded(HTTP.Body.Text())"),
         (media: "application/octet-stream", type: "[Byte]", coder: "HTTP.Body.Coded(HTTP.Body.Octets())"),
+        (media: "application/x-tar", type: "[Byte]", coder: "HTTP.Body.Coded(HTTP.Body.Octets.tar)"),
     ])
     func `a body that is text or a file is sent as it is`(media: String, type: String, coder: String) throws {
         let operation = #"{"requestBody": {"content": {"\#(media)": {"schema": {"type": "string"}}}}, "responses": {}}"#
@@ -173,6 +174,40 @@ extension `OpenAPI Interface Tests` {
         #expect(output.gaps.isEmpty)
         #expect(text.contains("func create(_ request: \(type)) async throws(Shop.Failure)\n"))
         #expect(text.contains("        \(coder)\n"))
+    }
+
+    @Test
+    func `a head, an options and a trace are named by their method, beside a get on one path`() throws {
+        let one = Self.operation(reply: #"{"type": "object", "properties": {"id": {"type": "string"}}}"#)
+        let text = #"{"responses": {"200": {"description": "", "content": {"text/plain": {"schema": {"type": "string"}}}}}}"#
+        let output = try Self.output(
+            paths: """
+                {"/ping": {"get": \(text), "head": \(text), "options": \(text), "trace": \(text)},
+                 "/blobs/{digest}": {"head": \(Self.operation()), "post": \(one)}}
+                """
+        )
+        #expect(output.record.operations["GET /ping"] == "ping.get()")
+        #expect(output.record.operations["HEAD /ping"] == "ping.head()")
+        #expect(output.record.operations["OPTIONS /ping"] == "ping.options()")
+        #expect(output.record.operations["TRACE /ping"] == "ping.trace()")
+        #expect(output.record.operations["HEAD /blobs/{digest}"] == "blobs.head(digest:)")
+        #expect(output.record.operations["POST /blobs/{digest}"] == "blobs.update(digest:)")
+        let contract = try #require(output.files["API.Ping"])
+        #expect(contract.contains("func head() async throws(Shop.Failure)\n"))
+        #expect(contract.contains("extension Shop.API.Ping.Head: HTTP.Acknowledged {"))
+        #expect(contract.contains("        .head\n"))
+        #expect(output.gaps.isEmpty)
+    }
+
+    @Test
+    func `an action stays one beside a head, as the call of the interface of its word`() throws {
+        let output = try Self.output(
+            paths: """
+                {"/orders/{order_id}/cancel": {"post": \(Self.operation()), "options": \(Self.operation())}}
+                """
+        )
+        #expect(output.record.operations["POST /orders/{order_id}/cancel"] == "orders.cancel.callAsFunction(orderId:)")
+        #expect(output.record.operations["OPTIONS /orders/{order_id}/cancel"] == "orders.cancel.options(orderId:)")
     }
 
     @Test

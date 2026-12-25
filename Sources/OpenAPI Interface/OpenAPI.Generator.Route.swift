@@ -57,11 +57,14 @@ extension OpenAPI.Generator.Route {
         _ schemas: inout OpenAPI.Generator.Schemas
     ) throws(OpenAPI.Error) {
         let hasParameter = below.hasParameter(words)
+        let acts = OpenAPI.Generator.Tree.acting.contains(method)
         let isAction =
-            Self.isAction(words, item, hasParameter: hasParameter)
-            || profile.spelling.splits(path.segments.last) && Self.methods(item).count == 1
-        let holds = isAction && below.hasAny(words)
-        let reply = try Self.reply(operation, schemas.document)
+            acts
+            && (Self.isAction(words, item, hasParameter: hasParameter)
+                || profile.spelling.splits(path.segments.last) && Self.acting(item).count == 1)
+        let holds =
+            isAction && (below.hasAny(words) || OpenAPI.Generator.Tree.describing.contains { item.operations[$0] != nil })
+        let reply: Reply = method == .head ? .none : try Self.reply(operation, schemas.document)
         let literals = words.compactMap(\.literal)
         let lists = try Self.lists(reply, &schemas)
         let name: String
@@ -97,11 +100,11 @@ extension OpenAPI.Generator.Route {
 
     private static func isAction(_ words: [Word], _ item: OpenAPI.Item, hasParameter: Bool) -> Bool {
         guard words.count > 1, words[words.endIndex - 1].literal != nil, words[words.endIndex - 2].literal == nil else { return false }
-        return !hasParameter && methods(item) == [.post]
+        return !hasParameter && acting(item) == [.post]
     }
 
-    private static func methods(_ item: OpenAPI.Item) -> [OpenAPI.Method] {
-        OpenAPI.Generator.Tree.methods.filter { item.operations[$0] != nil }
+    private static func acting(_ item: OpenAPI.Item) -> [OpenAPI.Method] {
+        OpenAPI.Generator.Tree.acting.filter { item.operations[$0] != nil }
     }
 
     private static func updates(

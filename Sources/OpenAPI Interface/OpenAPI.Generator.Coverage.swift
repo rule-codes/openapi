@@ -27,7 +27,7 @@ extension OpenAPI.Generator.Coverage {
             }
         }
         var described: OpenAPI.Map<String> = [:]
-        for operation in output.record.operations.names + output.gaps.filter({ $0.kind == .path }).map(\.operation) {
+        for operation in output.described {
             var routed = operation
             if let base = output.bases[operation], let space = operation.firstIndex(of: " ") {
                 routed = "\(operation[..<space]) \(base)\(operation[operation.index(after: space)...])"

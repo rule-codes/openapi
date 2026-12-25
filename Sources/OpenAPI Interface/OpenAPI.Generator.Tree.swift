@@ -57,9 +57,13 @@ extension OpenAPI.Generator.Tree {
         }
     }
 
-    static let methods: [OpenAPI.Method] = [.get, .post, .put, .patch, .delete]
+    static let acting: [OpenAPI.Method] = [.get, .post, .put, .patch, .delete]
 
-    private static func place(of item: OpenAPI.Item, at path: OpenAPI.Path) throws(OpenAPI.Error) -> OpenAPI.Path {
+    static let describing: [OpenAPI.Method] = [.head, .options, .trace]
+
+    static let methods = acting + describing
+
+    static func place(of item: OpenAPI.Item, at path: OpenAPI.Path) throws(OpenAPI.Error) -> OpenAPI.Path {
         guard let value = item.extensions["x-place"] else { return path }
         guard let place = value.string.flatMap({ OpenAPI.Path($0) }) else {
             throw .unexpected(value, at: JSON_Schema.Location(["paths", path.description, "x-place"]))

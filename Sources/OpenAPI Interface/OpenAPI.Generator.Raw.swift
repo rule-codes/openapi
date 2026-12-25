@@ -5,6 +5,8 @@ extension OpenAPI.Generator {
         case text
 
         case octets
+
+        case archive
     }
 }
 
@@ -27,6 +29,8 @@ extension OpenAPI.Generator.Raw {
             self = .text
         } else if type == "application/octet-stream" {
             self = .octets
+        } else if type == "application/x-tar" {
+            self = .archive
         } else {
             return nil
         }
@@ -35,7 +39,7 @@ extension OpenAPI.Generator.Raw {
     var type: String {
         switch self {
         case .text: "String"
-        case .octets: "[Byte]"
+        case .octets, .archive: "[Byte]"
         }
     }
 
@@ -43,13 +47,14 @@ extension OpenAPI.Generator.Raw {
         switch self {
         case .text: "HTTP.Body.Coded(HTTP.Body.Text())"
         case .octets: "HTTP.Body.Coded(HTTP.Body.Octets())"
+        case .archive: "HTTP.Body.Coded(HTTP.Body.Octets.tar)"
         }
     }
 
     var reply: String {
         switch self {
         case .text: "HTTP.Reply.Text"
-        case .octets: "HTTP.Reply.Octets"
+        case .octets, .archive: "HTTP.Reply.Octets"
         }
     }
 }

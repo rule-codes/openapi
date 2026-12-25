@@ -36,7 +36,7 @@ extension OpenAPI.Generator.Body {
             let encoding = Self.encoding(type, media)
             let schema = media.schema ?? .object(JSON_Schema.Object())
             let shape = try schemas.shape(schema)
-            if shape.properties.isEmpty, route.method == .get || route.method == .delete { continue }
+            if shape.properties.isEmpty, [.get, .delete, .head].contains(route.method) { continue }
             switch encoding {
             case .form(_)? where shape.properties.isEmpty:
                 self = .none

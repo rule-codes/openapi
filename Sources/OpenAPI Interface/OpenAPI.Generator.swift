@@ -48,6 +48,18 @@ extension OpenAPI.Generator {
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
             + types.refusals
-        return (Output(files: files, record: record, gaps: contracts.gaps, bases: bases), refusals)
+        let output = Output(files: files, record: record, gaps: contracts.gaps, bases: bases, described: try described())
+        return (output, refusals)
+    }
+    private func described() throws(OpenAPI.Error) -> [String] {
+        var described: [String] = []
+        for (text, item) in document.paths?.items ?? [:] {
+            let path = OpenAPI.Path(text)
+            if let path, !(try Tree.place(of: item, at: path).segments.starts(with: profile.root.segments)) { continue }
+            for method in OpenAPI.Method.allCases where item.operations[method] != nil {
+                described.append(Route.key(method, path?.description ?? text))
+            }
+        }
+        return described
     }
 }

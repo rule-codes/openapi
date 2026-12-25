@@ -9,5 +9,7 @@ extension OpenAPI.Generator {
         public var gaps: [Gap]
 
         public var bases: OpenAPI.Map<String>
+
+        public var described: [String]
     }
 }
