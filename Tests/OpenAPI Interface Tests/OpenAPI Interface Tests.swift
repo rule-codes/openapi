@@ -565,3 +565,99 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("public: values.`public`"))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    static let binaries = #"""
+        {"File": {"type": "object", "required": ["content"], "properties": {
+            "content": {"type": "string", "format": "byte"},
+            "key": {"type": "string", "contentEncoding": "base64url"},
+            "parts": {"type": "array", "items": {"type": "string", "contentEncoding": "base64"}},
+            "seal": {"anyOf": [{"type": "string", "format": "byte"}, {"type": "null"}]},
+            "name": {"type": "string"},
+            "note": {"type": "string", "description": "Base64 text."}}}}
+        """#
+
+    static var files: String {
+        let file = ##"{"$ref": "#/components/schemas/File"}"##
+        return #"""
+            {"/files": {"post": {"requestBody": {"content": {"application/json": {"schema": \#(file)}}},
+                                 "responses": {"200": {"description": "", "content": {"application/json": {"schema": \#(file)}}}}}}}
+            """#
+    }
+
+    @Test
+    func `a text that the description says is Base64 is bytes, however it says so`() throws {
+        let output = try Self.output(paths: Self.files, schemas: Self.binaries)
+        let text = (output.types.map(\.element) + output.contracts.map(\.element)).joined()
+        #expect(text.contains("public var content: IETF.RFC.`4648`.Base64.Bytes\n"))
+        #expect(text.contains("public var key: IETF.RFC.`4648`.Base64.URL.Bytes?\n"))
+        #expect(text.contains("public var parts: [IETF.RFC.`4648`.Base64.Bytes]?\n"))
+        #expect(text.contains("public var seal: IETF.RFC.`4648`.Base64.Bytes?\n"))
+        #expect(text.contains("public var name: String?\n"))
+        #expect(text.contains("public var note: String?\n"))
+        #expect(text.contains("public import IETF_RFC_4648\n"))
+    }
+
+    @Test
+    func `the profile states the format a description tells only in prose`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", formats: ["File": ["note": "byte", "parts": "base64url"]])
+        let output = try Self.output(paths: Self.files, schemas: Self.binaries, profile: profile)
+        let text = (output.types.map(\.element) + output.contracts.map(\.element)).joined()
+        #expect(text.contains("public var note: IETF.RFC.`4648`.Base64.Bytes?\n"))
+        #expect(text.contains("public var parts: [IETF.RFC.`4648`.Base64.URL.Bytes]?\n"))
+    }
+
+    @Test(arguments: [
+        (formats: ["File": ["nothing": "byte"]] as OpenAPI.Map<OpenAPI.Map<String>>, refusal: "formats File.nothing: the description has no such property of this schema"),
+        (formats: ["Gone": ["note": "byte"]] as OpenAPI.Map<OpenAPI.Map<String>>, refusal: "formats Gone.note: the description has no such property of this schema"),
+        (formats: ["File": ["note": "rot13"]] as OpenAPI.Map<OpenAPI.Map<String>>, refusal: "formats File.note: the format is not byte or base64url, or the property holds no text"),
+    ])
+    func `an entry that does not fit the description is refused`(formats: OpenAPI.Map<OpenAPI.Map<String>>, refusal: String) throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", formats: formats)
+        let error = #expect(throws: OpenAPI.Generator.Error.self) {
+            try Self.output(paths: Self.files, schemas: Self.binaries, profile: profile)
+        }
+        guard case .profile(let refusals)? = error else {
+            Issue.record("the profile was not refused")
+            return
+        }
+        #expect(refusals.map(\.description) == [refusal])
+    }
+}
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a parameter that is Base64 is bytes, in a path and in a query`() throws {
+        let output = try Self.output(
+            paths: #"""
+                {"/keys/{key}": {"get": {"parameters": [
+                    {"name": "key", "in": "path", "required": true, "schema": {"type": "string", "contentEncoding": "base64url"}},
+                    {"name": "after", "in": "query", "schema": {"type": "string", "format": "byte"}}],
+                  "responses": {"200": {"description": ""}}}}}
+                """#
+        )
+        let text = (output.types.map(\.element) + output.contracts.map(\.element)).joined()
+        #expect(text.contains("get(key: IETF.RFC.`4648`.Base64.URL.Bytes, _ query:"))
+        #expect(text.contains("HTTP.Segment.form(IETF.RFC.`4648`.Base64.URL.Bytes.self)"))
+        #expect(text.contains("public var after: IETF.RFC.`4648`.Base64.Bytes?\n"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: (output.types.map(\.element) + output.contracts.map(\.element))).isComplete)
+    }
+}
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a property named like the Swift module gives a type that does not hide it`() throws {
+        let output = try Self.output(
+            paths: #"""
+                {"/banks": {"get": \#(Self.operation(reply: ##"{"$ref": "#/components/schemas/Bank"}"##))}}
+                """#,
+            schemas: #"""
+                {"Bank": {"type": "object", "properties": {"swift": {"type": "object", "properties": {"code": {"type": "string"}}}}}}
+                """#
+        )
+        #expect(output.types.map(\.element).joined().contains("public struct SwiftValue: "))
+    }
+}

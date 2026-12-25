@@ -7,5 +7,9 @@ extension OpenAPI.Generator.Refusal {
         case invalid = "the name is not a Swift name in the generator's form"
 
         case taken = "the name is already used at its place"
+
+        case absent = "the description has no such property of this schema"
+
+        case unfit = "the format is not byte or base64url, or the property holds no text"
     }
 }

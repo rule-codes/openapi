@@ -94,6 +94,8 @@ extension OpenAPI.Generator.Coverage.Route {
             path += "/{\(part.dropFirst(2))}"
         } else if let text = Self.argument(of: part, after: "HTTP.Segment(\"") {
             path += "/" + text
+        } else if part.hasPrefix("HTTP.Segment.form(") {
+            path += "/{}"
         } else if part.hasPrefix("HTTP.Segment.Value<") {
             path += "/{}" + (part.firstRange(of: "ending: \"").flatMap { Self.quoted(part[$0.upperBound...]) } ?? "")
         } else if !Self.pathless.contains(where: part.hasPrefix) {

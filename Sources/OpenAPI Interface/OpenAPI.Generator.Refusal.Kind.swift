@@ -11,5 +11,7 @@ extension OpenAPI.Generator.Refusal {
         case value = "values"
 
         case header = "omitted"
+
+        case format = "formats"
     }
 }

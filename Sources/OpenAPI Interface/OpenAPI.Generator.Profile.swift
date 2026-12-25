@@ -24,6 +24,8 @@ extension OpenAPI.Generator {
 
         public var isOneModule: Bool
 
+        public var formats: OpenAPI.Map<OpenAPI.Map<String>>
+
         public init(
             namespace: String,
             root: OpenAPI.Path = OpenAPI.Path([]),
@@ -35,7 +37,8 @@ extension OpenAPI.Generator {
             also: [String] = [],
             omitted: [String] = [],
             corrections: IETF.RFC.`8259`.Value? = nil,
-            isOneModule: Bool = false
+            isOneModule: Bool = false,
+            formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
         ) {
             self.namespace = namespace
             self.root = root
@@ -48,6 +51,7 @@ extension OpenAPI.Generator {
             self.omitted = omitted
             self.corrections = corrections
             self.isOneModule = isOneModule
+            self.formats = formats
         }
     }
 }
@@ -79,6 +83,7 @@ extension OpenAPI.Generator.Profile {
                 guard member.object != nil else { throw .unexpected(member, at: place) }
                 profile.corrections = member
 
+            case "formats": profile.formats = try Self.formats(member, at: place)
             default: throw .unexpected(member, at: place)
             }
         }
@@ -93,6 +98,17 @@ extension OpenAPI.Generator.Profile {
     ) throws(OpenAPI.Error) -> OpenAPI.Path {
         guard let path = OpenAPI.Path(try value.text(at: location)) else { throw .unexpected(value, at: location) }
         return path
+    }
+
+    private static func formats(
+        _ value: IETF.RFC.`8259`.Value,
+        at location: JSON_Schema.Location
+    ) throws(OpenAPI.Error) -> OpenAPI.Map<OpenAPI.Map<String>> {
+        var formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
+        for (schema, properties) in try OpenAPI.Map(members: value, at: location) {
+            formats[schema] = try OpenAPI.Map(texts: properties, at: location.appending(schema))
+        }
+        return formats
     }
 
     private static func values(

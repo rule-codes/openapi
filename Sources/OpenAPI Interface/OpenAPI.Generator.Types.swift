@@ -194,6 +194,7 @@ extension OpenAPI.Generator.Types {
             return "[\(try type(items, named: property, in: holder, encoding, &body, &used))]"
 
         case .string:
+            if let binary = shape.binary { return binary.type }
             return enumeration(shape, named: property, in: holder, encoding, &body, &used)
 
         case .integer: return "Int64"
@@ -220,7 +221,10 @@ extension OpenAPI.Generator.Types {
         }
         if encoding.isForm {
             var texts = true
-            for member in members where try schemas.kind(member) != .string { texts = false }
+            for member in members {
+                let shape = try schemas.shape(member)
+                if shape.kind != .string || shape.binary != nil { texts = false }
+            }
             if texts { return "String" }
         }
         let name = Self.fresh(Name(property).type, in: holder, &used)

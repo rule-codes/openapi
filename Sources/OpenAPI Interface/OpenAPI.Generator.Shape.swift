@@ -22,6 +22,8 @@ extension OpenAPI.Generator {
 
         var prefix: String?
 
+        var encoding: String?
+
         var nullable = false
 
         var expands = false
@@ -42,6 +44,7 @@ extension OpenAPI.Generator.Shape {
             case .enum(let values): self.values = values
             case .const(let value): values = [value]
             case .format(let text): format = text
+            case .contentEncoding(let text): encoding = text
             case .anyOf(let schemas): any = schemas
             case .oneOf(let schemas): one = schemas
             case .items(let schema): items = schema
@@ -57,6 +60,11 @@ extension OpenAPI.Generator.Shape {
         if let kinds { return kinds.first { $0 != .null } ?? .null }
         if !properties.isEmpty { return .object }
         return values?.allSatisfy { $0.string != nil } == true ? .string : nil
+    }
+
+    var binary: OpenAPI.Generator.Base64? {
+        if let encoding { return OpenAPI.Generator.Base64(encoding) }
+        return format.flatMap(OpenAPI.Generator.Base64.init)
     }
 
     var members: [JSON_Schema] {

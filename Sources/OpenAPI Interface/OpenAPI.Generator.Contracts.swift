@@ -177,8 +177,9 @@ extension OpenAPI.Generator.Contracts {
         )
         for name in route.variables {
             let schema = paths[name]?.schema
-            let kind = try schema.flatMap { schema throws(OpenAPI.Error) in try types.schemas.kind(schema) }
-            parameters.append(.init(label: Name.escaped(Name(name).property), type: Self.scalar(kind)))
+            let shape = try schema.map { schema throws(OpenAPI.Error) in try types.schemas.shape(schema) }
+            let type = shape?.binary?.type ?? Self.scalar(shape?.kind)
+            parameters.append(.init(label: Name.escaped(Name(name).property), type: type))
         }
         var inputs: [OpenAPI.Generator.Call.Input] = []
         var parts: [String] = []
@@ -287,10 +288,14 @@ extension OpenAPI.Generator.Contracts {
             if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
             literals = []
             let ending = segment.parts.dropFirst().map(\.description).joined()
-            lines.append(
-                ending.isEmpty
-                    ? "\\.\(parameter.label)" : "HTTP.Segment.Value<\(parameter.type)>(ending: \(Name.literal(ending)))"
-            )
+            if OpenAPI.Generator.Base64.allCases.contains(where: { $0.type == parameter.type }) {
+                lines.append("HTTP.Segment.form(\(parameter.type).self)")
+            } else {
+                lines.append(
+                    ending.isEmpty
+                        ? "\\.\(parameter.label)" : "HTTP.Segment.Value<\(parameter.type)>(ending: \(Name.literal(ending)))"
+                )
+            }
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
         if case .raw(let raw) = call.route.reply, let accept = raw.accept { lines.append(accept) }

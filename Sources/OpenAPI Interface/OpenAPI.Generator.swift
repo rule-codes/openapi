@@ -27,6 +27,7 @@ extension OpenAPI.Generator {
     }
 
     private func written() throws(OpenAPI.Error) -> (Output, [Refusal]) {
+        let (document, unfit) = Formats(profile).applied(to: document)
         var types = Types(document: document, profile: profile)
         var contracts = Contracts(profile)
         try contracts.write(with: &types)
@@ -51,7 +52,7 @@ extension OpenAPI.Generator {
         let unheard = profile.omitted.filter { !headerNames.contains($0.lowercased()) }
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
-            + types.refusals + unheard.map { Refusal(kind: .header, entry: $0, reason: .unknown) }
+            + types.refusals + unfit + unheard.map { Refusal(kind: .header, entry: $0, reason: .unknown) }
         var headers = OpenAPI.Map<[String]>()
         for operation in described {
             let names = Route.headers(operation.headers, omitting: profile.omitted).map(\.name)

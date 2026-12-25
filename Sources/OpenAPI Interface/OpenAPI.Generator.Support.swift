@@ -40,11 +40,14 @@ extension OpenAPI.Generator.Support {
                 hasMultipart || hasHeaders || hasMedia || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<")
                     || has("HTTP.Target.Origin(") || has("HTTP.Header.Exact<")
             ),
-            ("HTTP_Router_Form", hasHeaders, hasHeaders || has("HTTP.Body.form(") || has("HTTP.Query.form(")),
+            ("HTTP_Router_Form", hasHeaders, hasHeaders || has("HTTP.Body.form(") || has("HTTP.Query.form(") || has("HTTP.Segment.form(")),
             ("HTTP_Router_Interface", true, isContract),
             ("HTTP_Router_JSON", readsReply, isJSON),
             ("HTTP_Router_Multipart", true, hasMultipart),
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
+            ("IETF_RFC_4648", true, has(OpenAPI.Generator.Base64.module)),
+            ("Form_IETF_RFC_4648", false, has(OpenAPI.Generator.Base64.module) && has("@Form(")),
+            ("JSON_IETF_RFC_4648", false, has(OpenAPI.Generator.Base64.module) && has("@Coded(")),
             ("IETF_RFC_9110", false, has("@HTTP.Route<") || has("HTTP.Header.Exact<")),
             ("Interface", true, isContract),
             ("JSON", codes || namesJSON, isJSON || namesJSON),
