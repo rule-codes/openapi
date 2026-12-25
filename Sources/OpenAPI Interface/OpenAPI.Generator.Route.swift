@@ -96,7 +96,7 @@ extension OpenAPI.Generator.Route {
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             words: words,
-            place: isAction && !holds ? literals.dropLast() : literals,
+            place: (isAction && !holds ? literals.dropLast() : literals).map(Self.member),
             name: name,
             isAction: isAction && !holds,
             parameters: try Self.parameters(operation, item, schemas.document),
@@ -106,6 +106,12 @@ extension OpenAPI.Generator.Route {
             reply: reply,
             lists: lists
         )
+    }
+
+    /// The word under which a path word becomes a member of a contract: one that `@Interface`
+    /// declares for itself is told apart from it, as such an operation's name is.
+    private static func member(_ word: String) -> String {
+        OpenAPI.Generator.Name.reserved.contains(OpenAPI.Generator.Name(word).property) ? "\(word) value" : word
     }
 
     private static func isAction(_ words: [Word], _ item: OpenAPI.Item, hasParameter: Bool) -> Bool {

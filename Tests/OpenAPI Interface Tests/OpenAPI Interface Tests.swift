@@ -672,3 +672,20 @@ extension `OpenAPI Interface Tests` {
         #expect(support.contains("case object(Shop.Indirect<Value>)\n"))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    private static func all(_ output: OpenAPI.Generator.Output) -> [String] {
+        output.types.map(\.element) + output.contracts.map(\.element)
+    }
+
+    @Test
+    func `a path word that @Interface declares for itself is told apart from it`() throws {
+        let output = try Self.output(paths: #"{"/safety/cases/{id}": {"get": \#(Self.operation())}}"#)
+        #expect(output.record.operations["GET /safety/cases/{id}"] == "safety.casesValue.get(id:)")
+        let text = Self.all(output).joined()
+        #expect(text.contains("var casesValue: Shop.API.Safety.CasesValue { get }"))
+        #expect(text.contains("\"safety/cases\""))
+        #expect(OpenAPI.Generator.Coverage(output, sources: Self.all(output)).isComplete)
+    }
+}
