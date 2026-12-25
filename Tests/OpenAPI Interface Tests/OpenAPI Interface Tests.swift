@@ -661,3 +661,14 @@ extension `OpenAPI Interface Tests` {
         #expect(output.types.map(\.element).joined().contains("public struct SwiftValue: "))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `the support types hold their value without an indirect case, which crashes the compiler`() throws {
+        let support = try #require(try Self.output(paths: "{}").types["Support"])
+        #expect(!support.contains("    indirect case "))
+        #expect(support.contains("public struct Indirect<Value: Hashable & Sendable & JSON.Coded>"))
+        #expect(support.contains("case object(Shop.Indirect<Value>)\n"))
+    }
+}
