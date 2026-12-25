@@ -148,3 +148,14 @@ extension `OpenAPI.Generator.Header Tests` {
         #expect(coverage.missing.isEmpty)
     }
 }
+
+extension `OpenAPI.Generator.Header Tests` {
+
+    @Test
+    func `a namespace with a dot imports its types by the module's name`() throws {
+        let output = try `OpenAPI Interface Tests`.output(paths: "{}", profile: .init(namespace: "Shop.Queue"))
+        let contracts = try #require(output.modules().last)
+
+        #expect(contracts.files["Exports"] == "@_exported public import Shop_Queue_Types\n")
+    }
+}
