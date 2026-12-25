@@ -74,10 +74,10 @@ extension OpenAPI.Generator.Route {
         let hasParameter = below.hasParameter(words)
         let acts = OpenAPI.Generator.Tree.acting.contains(method)
         let isAction =
-            profile.spelling.acts(path.segments.last)
+            profile.spelling.acts(path.segments.last { !$0.parts.isEmpty })
             || acts && address.header == nil
                 && (Self.isAction(words, item, hasParameter: hasParameter)
-                    || profile.spelling.splits(path.segments.last) && Self.acting(item).count == 1)
+                    || profile.spelling.splits(path.segments.last { !$0.parts.isEmpty }) && Self.acting(item).count == 1)
         let holds =
             isAction && (below.hasAny(words) || OpenAPI.Generator.Tree.describing.contains { item.operations[$0] != nil })
         let reply: Reply = method == .head ? .none : try Self.reply(operation, schemas.document)

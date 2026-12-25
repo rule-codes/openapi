@@ -298,7 +298,8 @@ extension OpenAPI.Generator.Contracts {
         let marked = call.route.parameters.filter { $0.place == .path && $0.reserved == true }.map(\.name)
         let reserved = Set(marked).union(profile.reserved)
         let segments = call.route.path.segments
-        for (index, segment) in segments.enumerated() {
+        let isSlashed = segments.last?.parts.isEmpty == true
+        for (index, segment) in (isSlashed ? segments.dropLast() : segments[...]).enumerated() {
             guard case .parameter(let variable)? = segment.parts.first, let parameter = parameters.popFirst() else {
                 literals.append(segment.description)
                 continue
@@ -324,6 +325,7 @@ extension OpenAPI.Generator.Contracts {
             }
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
+        if isSlashed { lines.append("HTTP.Segment(\"\")") }
         lines += call.route.address.parts
         lines += call.route.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
         if case .raw(let raw) = call.route.reply, let accept = raw.accept { lines.append(accept) }

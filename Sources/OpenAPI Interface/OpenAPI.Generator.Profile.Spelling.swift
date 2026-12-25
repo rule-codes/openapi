@@ -33,6 +33,7 @@ extension OpenAPI.Generator.Profile.Spelling {
     }
 
     func words(_ segments: ArraySlice<OpenAPI.Path.Segment>) -> [OpenAPI.Generator.Route.Word]? {
+        let segments = segments.last?.parts.isEmpty == true ? segments.dropLast() : segments
         var words: [OpenAPI.Generator.Route.Word] = []
         for (index, segment) in zip(segments.indices, segments) {
             let isLast = index == segments.indices.last

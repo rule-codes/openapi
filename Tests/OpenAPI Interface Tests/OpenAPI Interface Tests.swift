@@ -418,6 +418,20 @@ extension `OpenAPI Interface Tests` {
         #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
     }
 
+    @Test(arguments: [
+        (path: "/orders/", literal: #""orders""#),
+        (path: "/orders/{id}/", literal: #"\.id"#),
+        (path: "/orders/{id}/lines/", literal: #""lines""#),
+    ])
+    func `a path that ends in a slash keeps it, and coverage reads it so`(path: String, literal: String) throws {
+        let parameter = path.contains("{") ? #""parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "# : ""
+        let output = try Self.output(paths: #"{"\#(path)": {"get": \#(Self.operation(reply: #"{"type": "string"}"#, parameter))}}"#)
+        #expect(output.gaps.isEmpty)
+        let written = output.contracts.map(\.element).joined()
+        #expect(written.contains("\(literal)\n        HTTP.Segment(\"\")\n"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
+    }
+
     @Test
     func `a fixed value an object may leave out does not tell a member of a union apart`() throws {
         let reply = ##"{"anyOf": [{"$ref": "#/components/schemas/Paid"}, {"$ref": "#/components/schemas/Open"}]}"##
