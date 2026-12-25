@@ -50,7 +50,7 @@
                     name: .long(.literal("output")),
                     placeholder: "folder",
                     help: .init(
-                        abstract: "The folder that holds the generated files and nothing else (default: Sources/<namespace>/Generated)."
+                        abstract: "The folder of the package's targets; each gets a Generated folder (default: Sources)."
                     )
                 )
             }
@@ -60,17 +60,20 @@
             let generator = try places.generator()
             let output = try generator.written()
             let namespace = generator.profile.namespace
-            let folder = self.output.isEmpty ? "Sources/\(namespace)/Generated" : self.output
-            let old = try OpenAPI.Generator.Command.Places.files(in: folder)
+            let sources = self.output.isEmpty ? "Sources" : self.output
+            let modules = output.modules()
+            let folders = modules.map { "\(sources)/\($0.name)/Generated" }
+            var old: [File] = []
+            for folder in folders { old += try OpenAPI.Generator.Command.Places.files(in: folder) }
             if let earlier = try earlier() {
                 let changes = output.record.changes(since: earlier)
                 guard changes.isEmpty else { throw .changes(changes, record: record) }
             } else if !old.isEmpty {
-                throw .occupied(folder, record: record)
+                throw .occupied(sources, record: record)
             }
-            try Self.write(output, of: namespace, to: folder, over: old)
+            try Self.write(modules, of: namespace, to: sources, over: old)
             try save(output.record)
-            print("\(output.record.operations.count) operations and \(output.record.types.count) types in \(output.files.count) files")
+            print("\(output.record.operations.count) operations and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")
             for gap in output.gaps { print(gap) }
         }
 
@@ -98,23 +101,26 @@
         }
 
         private static func write(
-            _ output: OpenAPI.Generator.Output,
+            _ modules: [OpenAPI.Generator.Output.Module],
             of namespace: String,
-            to folder: String,
+            to sources: String,
             over old: [File]
         ) throws(OpenAPI.Generator.Command.Error) {
             do {
-                try File.Directory(try File.Path(folder)).create.recursive()
                 var stale: Set<File> = Set(old)
-                for (name, text) in output.files {
-                    let path = "\(folder)/\(namespace).\(name).swift"
-                    let file = File(try File.Path(path))
-                    stale.remove(file)
-                    if try file.read.existing() != [Byte](utf8: text) { try file.write.atomic(text) }
+                for module in modules {
+                    let folder = "\(sources)/\(module.name)/Generated"
+                    try File.Directory(try File.Path(folder)).create.recursive()
+                    for (name, text) in module.files {
+                        let path = "\(folder)/\(namespace).\(name).swift"
+                        let file = File(try File.Path(path))
+                        stale.remove(file)
+                        if try file.read.existing() != [Byte](utf8: text) { try file.write.atomic(text) }
+                    }
                 }
                 for file in stale { try file.delete() }
             } catch {
-                throw .file(folder, error)
+                throw .file(sources, error)
             }
         }
     }

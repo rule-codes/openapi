@@ -2,7 +2,11 @@ extension OpenAPI.Generator {
 
     public struct Output: Sendable, Hashable {
 
-        public var files: OpenAPI.Map<String>
+        public var namespace: String
+
+        public var types: OpenAPI.Map<String>
+
+        public var contracts: OpenAPI.Map<String>
 
         public var record: Record
 

@@ -33,7 +33,7 @@ extension `OpenAPI.Generator.Coverage Tests` {
     @Test
     func `the generated files cover all that has words`() throws {
         let output = try Self.output()
-        let coverage = OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element))
+        let coverage = OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element))
         #expect(coverage.missing == ["GET /orders/{order_id}.pdf"])
         #expect(coverage.gaps == output.gaps)
         #expect(coverage.foreign.isEmpty)
@@ -61,7 +61,7 @@ extension `OpenAPI.Generator.Coverage Tests` {
     @Test
     func `a package is complete when it has each operation and each has its models`() throws {
         let output = try Shop.output(paths: #"{"/orders": {"get": \#(Shop.operation())}}"#)
-        #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
         #expect(OpenAPI.Generator.Coverage(output, sources: []).description == "missing: GET /orders")
     }
 
@@ -73,7 +73,7 @@ extension `OpenAPI.Generator.Coverage Tests` {
                                      "responses": {"200": {"description": "", "content": {"application/xml": {}}}}}}}
                 """
         )
-        let coverage = OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element))
+        let coverage = OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element))
         #expect(!coverage.isComplete)
         #expect(
             coverage.description == """
@@ -98,6 +98,6 @@ extension `OpenAPI.Generator.Coverage Tests` {
                 "PUT /orders", "TRACE /orders",
             ]
         )
-        #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
     }
 }

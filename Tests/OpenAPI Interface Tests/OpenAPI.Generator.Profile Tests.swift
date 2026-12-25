@@ -105,11 +105,11 @@ extension `OpenAPI.Generator.Profile Tests` {
         #expect(output.record.operations == ["GET /orders/{id}": "orders.fetch(id:)"])
         #expect(output.record.calls == ["GET /orders/{id}": "order(_:).fetch"])
         #expect(output.record.types == ["order": "Purchase"])
-        let contract = try #require(output.files["API.Orders"])
+        let contract = try #require(output.contracts["API.Orders"])
         #expect(contract.contains("func fetch(id: String) async throws(Shop.Failure) -> Shop.Purchase\n"))
-        #expect(output.files["Path"]?.contains("public func order(_ id: String) -> Shop.Path.Order {") == true)
-        #expect(output.files["Path.Order"]?.contains("{ try await self.contract.orders.fetch(id: self.id) }") == true)
-        #expect(output.files["Types.Purchase"]?.contains("    public struct Purchase: ") == true)
+        #expect(output.contracts["Path"]?.contains("public func order(_ id: String) -> Shop.Path.Order {") == true)
+        #expect(output.contracts["Path.Order"]?.contains("{ try await self.contract.orders.fetch(id: self.id) }") == true)
+        #expect(output.types["Types.Purchase"]?.contains("    public struct Purchase: ") == true)
     }
 
     @Test(arguments: [
@@ -149,7 +149,7 @@ extension `OpenAPI.Generator.Profile Tests` {
         )
         #expect(output.record.operations == ["POST /chat.postMessage": "chat.postMessage()", "GET /users.list": "users.list()"])
         #expect(output.record.calls == ["POST /chat.postMessage": "chat.postMessage", "GET /users.list": "users.list"])
-        #expect(output.files["API.Chat"]?.contains("        .post\n        \"chat.postMessage\"\n") == true)
+        #expect(output.contracts["API.Chat"]?.contains("        .post\n        \"chat.postMessage\"\n") == true)
     }
 
     @Test
@@ -165,10 +165,10 @@ extension `OpenAPI.Generator.Profile Tests` {
                 "GET /calls/{sid}.json": "calls.get(sid:)",
             ]
         )
-        #expect(output.files["API.Calls"]?.contains("        .get\n        \"calls.json\"\n") == true)
+        #expect(output.contracts["API.Calls"]?.contains("        .get\n        \"calls.json\"\n") == true)
         let member = "        \"calls\"\n        HTTP.Segment.Value<String>(ending: \".json\")\n"
-        #expect(output.files["API.Calls"]?.contains(member) == true)
-        #expect(output.files["API.Calls.Events"]?.contains("        \"calls\"\n        \\.sid\n        \"events.json\"\n") == true)
+        #expect(output.contracts["API.Calls"]?.contains(member) == true)
+        #expect(output.contracts["API.Calls.Events"]?.contains("        \"calls\"\n        \\.sid\n        \"events.json\"\n") == true)
         #expect(try Shop.output(paths: paths).gaps.map(\.operation) == ["GET /calls/{sid}.json"])
     }
 
@@ -186,7 +186,7 @@ extension `OpenAPI.Generator.Profile Tests` {
                 values: ["labeled": ["event": ["labeled"]], "unlabeled": ["event": ["unlabeled", "label_removed"]]]
             )
         )
-        let text = try #require(output.files["Types.Event"])
+        let text = try #require(output.types["Types.Event"])
         #expect(
             text.contains(
                 """

@@ -32,12 +32,13 @@ extension OpenAPI.Generator {
         try contracts.write(with: &types)
         var chain = Chain(profile)
         chain.write(contracts.calls)
-        var files = OpenAPI.Map<String>()
+        var shared: OpenAPI.Map<String> = [:]
+        var own: OpenAPI.Map<String> = [:]
         let origins = Set(contracts.calls.compactMap(\.route.origin)).sorted()
-        files["Support"] = Support(profile, origins: origins).text
-        for (name, text) in contracts.files { files[name] = Support.file(text, codes: contracts.coding.contains(name)) }
-        for (name, text) in chain.files { files[name] = Support.file(text) }
-        for (name, text) in try types.named() { files[name] = Support.file(text) }
+        shared["Support"] = Support(profile, origins: origins).text
+        for (name, text) in contracts.files { own[name] = Support.file(text, codes: contracts.coding.contains(name)) }
+        for (name, text) in chain.files { own[name] = Support.file(text) }
+        for (name, text) in try types.named() { shared[name] = Support.file(text) }
         var record = Record(calls: chain.names, types: types.written, nested: types.nestedNames)
         var bases = OpenAPI.Map<String>()
         for call in contracts.calls {
@@ -48,7 +49,15 @@ extension OpenAPI.Generator {
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
             + types.refusals
-        let output = Output(files: files, record: record, gaps: contracts.gaps, bases: bases, described: try described())
+        let output = Output(
+            namespace: profile.namespace,
+            types: shared,
+            contracts: own,
+            record: record,
+            gaps: contracts.gaps,
+            bases: bases,
+            described: try described()
+        )
         return (output, refusals)
     }
     private func described() throws(OpenAPI.Error) -> [String] {

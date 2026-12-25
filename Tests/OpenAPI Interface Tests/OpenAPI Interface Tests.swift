@@ -1,5 +1,6 @@
-import OpenAPI_Interface
 import Testing
+
+@testable import OpenAPI_Interface
 
 @Suite struct `OpenAPI Interface Tests` {}
 
@@ -57,7 +58,7 @@ extension `OpenAPI Interface Tests` {
             """
         let output = try Self.output(paths: #"{"/lists": {"post": \#(post)}}"#)
         var text = ""
-        for (_, file) in output.files { text += file }
+        for (_, file) in output.contracts { text += file }
 
         #expect(text.contains("public init(private: Bool? = nil)"))
         #expect(text.contains("(private: `private`)"))
@@ -74,7 +75,7 @@ extension `OpenAPI Interface Tests` {
             """
         let output = try Self.output(paths: #"{"/posts": {"get": \#(get)}}"#)
         var text = ""
-        for (_, file) in output.files { text += file }
+        for (_, file) in output.contracts { text += file }
 
         #expect(text.contains("public var fields: Shop.Joined<String>?"))
         #expect(text.contains("public var ids: [String]?"))
@@ -97,7 +98,7 @@ extension `OpenAPI Interface Tests` {
             profile: .init(namespace: "Shop", root: try #require(OpenAPI.Path("/v1")))
         )
         #expect(output.record.operations.names == ["GET /v1/orders/{id}"])
-        let text = try #require(output.files["API.Orders"])
+        let text = try #require(output.contracts["API.Orders"])
         #expect(
             text.hasSuffix(
                 """
@@ -130,9 +131,9 @@ extension `OpenAPI Interface Tests` {
     func `a step of the chain is named by its parameter, or is the call of its word`() throws {
         let get = Self.operation()
         let output = try Self.output(paths: #"{"/orders/{order_id}": {"get": \#(get)}, "/items/{id}": {"get": \#(get)}}"#)
-        let path = try #require(output.files["Path"])
+        let path = try #require(output.contracts["Path"])
         #expect(path.contains("public func order(_ orderId: String) -> Shop.Path.Order {"))
-        let items = try #require(output.files["Path.Items"])
+        let items = try #require(output.contracts["Path.Items"])
         #expect(items.contains("public func callAsFunction(_ id: String) -> Shop.Path.Items.Item {"))
         #expect(items.contains("{ try await self.contract.items.get(id: self.id) }"))
     }
@@ -147,7 +148,7 @@ extension `OpenAPI Interface Tests` {
     func `a query writes its lists as the description says`(style: String, attribute: String) throws {
         let parameter = #"{"name": "tag", "in": "query", "schema": {"type": "array", "items": {"type": "string"}}\#(style)}"#
         let output = try Self.output(paths: #"{"/orders": {"get": \#(Self.operation(#""parameters": [\#(parameter)], "#))}}"#)
-        let text = try #require(output.files["API.Orders"])
+        let text = try #require(output.contracts["API.Orders"])
         #expect(text.contains("    \(attribute)\n    public struct GetQuery: Hashable, Sendable, Form.Coded {\n        public var tag: [String]?\n"))
     }
 
@@ -171,7 +172,7 @@ extension `OpenAPI Interface Tests` {
     func `a reply that is text or a file is read as it is`(media: String, type: String, coder: String) throws {
         let operation = #"{"responses": {"200": {"description": "", "content": {"\#(media)": {}}}}}"#
         let output = try Self.output(paths: #"{"/orders": {"get": \#(operation)}}"#)
-        let text = try #require(output.files["API.Orders"])
+        let text = try #require(output.contracts["API.Orders"])
         #expect(output.gaps.isEmpty)
         #expect(text.contains("func get() async throws(Shop.Failure) -> \(type)\n"))
         #expect(text.contains("public static var reply: HTTP.Reply.Answer<\(coder), Shop.Failure.Refusal> {"))
@@ -186,7 +187,7 @@ extension `OpenAPI Interface Tests` {
     func `a body that is text or a file is sent as it is`(media: String, type: String, coder: String) throws {
         let operation = #"{"requestBody": {"content": {"\#(media)": {"schema": {"type": "string"}}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/orders": {"post": \#(operation)}}"#)
-        let text = try #require(output.files["API.Orders"])
+        let text = try #require(output.contracts["API.Orders"])
         #expect(output.gaps.isEmpty)
         #expect(text.contains("func create(_ request: \(type)) async throws(Shop.Failure)\n"))
         #expect(text.contains("        \(coder)\n"))
@@ -208,7 +209,7 @@ extension `OpenAPI Interface Tests` {
         #expect(output.record.operations["TRACE /ping"] == "ping.trace()")
         #expect(output.record.operations["HEAD /blobs/{digest}"] == "blobs.head(digest:)")
         #expect(output.record.operations["POST /blobs/{digest}"] == "blobs.update(digest:)")
-        let contract = try #require(output.files["API.Ping"])
+        let contract = try #require(output.contracts["API.Ping"])
         #expect(contract.contains("func head() async throws(Shop.Failure)\n"))
         #expect(contract.contains("extension Shop.API.Ping.Head: HTTP.Acknowledged {"))
         #expect(contract.contains("        .head\n"))
@@ -235,7 +236,7 @@ extension `OpenAPI Interface Tests` {
             """
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
-        let text = try #require(output.files["API.Files"])
+        let text = try #require(output.contracts["API.Files"])
         #expect(output.gaps.isEmpty)
         #expect(text.contains("public struct Create: Hashable, Sendable, HTTP.Body.Multipart.Upload {"))
         #expect(text.contains("public init(file: HTTP.Body.Multipart.File, purpose: String, expand: [String]? = nil) {"))
@@ -251,7 +252,7 @@ extension `OpenAPI Interface Tests` {
         let schema = #"{"type": "object", "properties": {"attachment": {"type": "array", "items": {"type": "string", "format": "binary"}}}}"#
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
-        let text = try #require(output.files["API.Files"])
+        let text = try #require(output.contracts["API.Files"])
         #expect(output.gaps.isEmpty)
         #expect(text.contains("public init(attachment: [HTTP.Body.Multipart.File] = []) {"))
         #expect(text.contains("self.init(attachment: files[\"attachment\"] ?? [])"))
@@ -263,7 +264,7 @@ extension `OpenAPI Interface Tests` {
         let schema = #"{"type": "object", "properties": {"purpose": {"type": "string"}}}"#
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
-        let text = try #require(output.files["API.Files"])
+        let text = try #require(output.contracts["API.Files"])
         #expect(text.contains("let parts: [String: [HTTP.Body.Multipart.File]] = [:]"))
     }
 
@@ -275,7 +276,7 @@ extension `OpenAPI Interface Tests` {
             """
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/mail": {"post": \#(operation)}}"#)
-        let text = try #require(output.files["API.Mail"])
+        let text = try #require(output.contracts["API.Mail"])
         #expect(text.contains("@Prefixed(\"h:\")\n"))
         #expect(text.contains("public var headers: [String: String]\n"))
         #expect(text.contains("headers: [String: String] = [:]"))
@@ -285,7 +286,7 @@ extension `OpenAPI Interface Tests` {
     func `the types of a request are held beside a path word that is named request`() throws {
         let body = #"{"requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"id": {"type": "string"}}}}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/ips": {"post": \#(body)}, "/ips/request": {"post": \#(Self.operation())}}"#)
-        let text = try #require(output.files["API.Ips"])
+        let text = try #require(output.contracts["API.Ips"])
         #expect(text.contains("public enum RequestValues {}"))
         #expect(text.contains("HTTP.Body.json(Shop.API.Ips.RequestValues."))
     }
@@ -300,8 +301,8 @@ extension `OpenAPI Interface Tests` {
                 """##
         )
         #expect(output.record.types.names == ["order", "buyer"])
-        #expect(output.files["Types.Order"]?.contains("public var buyer: Shop.Buyer?\n") == true)
-        #expect(output.files["Types.Buyer"]?.contains("public var last: Shop.Indirect<Shop.Order>?\n") == true)
+        #expect(output.types["Types.Order"]?.contains("public var buyer: Shop.Buyer?\n") == true)
+        #expect(output.types["Types.Buyer"]?.contains("public var last: Shop.Indirect<Shop.Order>?\n") == true)
     }
 
     @Test
@@ -309,7 +310,7 @@ extension `OpenAPI Interface Tests` {
         let state = #"{"type": "object", "properties": {"state": {"type": "string", "enum": ["open", "in"]}}}"#
         let query = #""parameters": [{"name": "state", "in": "query", "schema": {"type": "string", "enum": ["open", "in"]}}], "#
         let output = try Self.output(paths: #"{"/orders": {"get": \#(Self.operation(reply: state, query))}}"#)
-        let text = try #require(output.files["API.Orders"])
+        let text = try #require(output.contracts["API.Orders"])
         #expect(text.contains("    public enum State: String, Hashable, Sendable, Form.Coded {\n        case open\n        case `in`\n    }\n"))
         #expect(text.contains("        case open\n        case `in`\n        case other(String)\n"))
     }
@@ -331,8 +332,8 @@ extension `OpenAPI Interface Tests` {
             """
         let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
         let output = try OpenAPI.Generator(document, profile: .init(namespace: "Shop")).output()
-        #expect(output.files["API.Orders"]?.contains("\"\(route)\"") == true)
-        #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
+        #expect(output.contracts["API.Orders"]?.contains("\"\(route)\"") == true)
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
     }
 
     @Test
@@ -346,7 +347,7 @@ extension `OpenAPI Interface Tests` {
                  "Open": {"type": "object", "required": ["state"], "properties": {"state": {"type": "string", "const": "open"}}}}
                 """#
         )
-        let text = try #require(output.files["API.Orders"])
+        let text = try #require(output.contracts["API.Orders"])
         #expect(text.contains(#"json["state"] == .string("paid")"#))
         #expect(!text.contains(#"json["test"]"#))
     }
@@ -361,7 +362,7 @@ extension `OpenAPI Interface Tests` {
             schemas: #"{"order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
         )
         func imports(_ name: String) throws -> [String] {
-            try #require(output.files[name]).split(separator: "\n").map(String.init).filter { $0.contains("import ") }
+            try #require(output.types[name] ?? output.contracts[name]).split(separator: "\n").map(String.init).filter { $0.contains("import ") }
         }
         let contract = ["public import HTTP", "public import HTTP_Router_Interface"]
         let rest = ["import IETF_RFC_9110", "public import Interface"]
@@ -385,7 +386,7 @@ extension `OpenAPI Interface Tests` {
             paths: ##"{"/permissions": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/permissions"}"##))}}"##,
             schemas: #"{"permissions": \#(schema)}"#
         )
-        let text = try #require(output.files["Types.Permissions"])
+        let text = try #require(output.types["Types.Permissions"])
         #expect(text.contains("        public var issues: String?\n        @Rest\n        public var additional: [String: \(type)]\n"))
         #expect(text.contains("public init(issues: String? = nil, additional: [String: \(type)] = [:]) {"))
     }
@@ -397,7 +398,7 @@ extension `OpenAPI Interface Tests` {
             paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
             schemas: #"{"order": \#(schema)}"#
         )
-        #expect(output.files["Types.Order"]?.contains("@Rest") == false)
+        #expect(output.types["Types.Order"]?.contains("@Rest") == false)
     }
 }
 
@@ -411,7 +412,7 @@ extension `OpenAPI Interface Tests` {
             profile: .init(namespace: "Shop", root: try #require(OpenAPI.Path("/v1")))
         )
         #expect(output.record.operations["POST /upload/v1/orders"] == "orders.upload.create()")
-        #expect(try #require(output.files["API.Orders.Upload"]).contains(#""upload/v1/orders""#))
+        #expect(try #require(output.contracts["API.Orders.Upload"]).contains(#""upload/v1/orders""#))
     }
 }
 
@@ -424,7 +425,7 @@ extension `OpenAPI Interface Tests` {
             paths: #"{"/orders": {"get": \#(one)}}"#,
             schemas: #"{"Order": {"type": "object", "properties": {"paymentID": {"type": "string"}}}}"#
         )
-        let text = try #require(output.files["Types.Order"])
+        let text = try #require(output.types["Types.Order"])
         #expect(text.contains("@Named("))
         #expect(text.contains("import Coder_Macros\n"))
     }
@@ -446,14 +447,56 @@ extension `OpenAPI Interface Tests` {
         let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
         let output = try OpenAPI.Generator(document, profile: .init(namespace: "Shop")).output()
         func origins(_ name: String) throws -> Int {
-            try #require(output.files[name]).ranges(of: #"HTTP.Target.Origin("https://files.shop.example")"#).count
+            try #require(output.types[name] ?? output.contracts[name]).ranges(of: #"HTTP.Target.Origin("https://files.shop.example")"#).count
         }
         #expect(try origins("API.Files") == 1)
         #expect(try origins("API.Quotes") == 1)
         #expect(try origins("API.Notes") == 0)
-        #expect(try #require(output.files["API.Files"]).contains("import HTTP_Router\n"))
-        #expect(try #require(output.files["Support"]).contains(#"public static let origins: [String] = ["https://files.shop.example"]"#))
-        #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
+        #expect(try #require(output.contracts["API.Files"]).contains("import HTTP_Router\n"))
+        #expect(try #require(output.types["Support"]).contains(#"public static let origins: [String] = ["https://files.shop.example"]"#))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
+    }
+}
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `the types and the contracts are modules of their own, and the second exports the first`() throws {
+        let reply = ##"{"$ref": "#/components/schemas/order"}"##
+        let output = try Self.output(
+            paths: #"{"/orders": {"get": \#(Self.operation(reply: reply))}}"#,
+            schemas: #"{"order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
+        )
+        let modules = output.modules()
+        #expect(modules.map(\.name) == ["Shop Types", "Shop"])
+        #expect(modules.first?.files.names.first == "Support")
+        #expect(modules.last?.files["Exports"] == "@_exported public import Shop_Types\n")
+        #expect(modules.first?.files.map(\.element).joined().contains("public struct Order: ") == true)
+        let contracts = try #require(modules.last?.files.filter { $0.name != "Exports" })
+        #expect(contracts.allSatisfy { $0.element.hasPrefix("public import Shop_Types\n") })
+    }
+
+    @Test
+    func `a file keeps the imports of each file its declarations came from, also when they are apart`() throws {
+        let one = Self.operation(reply: #"{"type": "string"}"#)
+        let output = try Self.output(paths: #"{"/orders": {"get": \#(one)}}"#)
+        let routes = try #require(output.modules().last?.files.filter { $0.element.contains("@HTTP.Route<") })
+        #expect(!routes.map(\.element).isEmpty)
+        #expect(routes.allSatisfy { $0.element.contains("import HTTP_Router_Interface\n") })
+    }
+
+    @Test(arguments: [1, 3, 60])
+    func `a module's declarations are spread over at most the files asked for, and none is lost`(limit: Int) throws {
+        let one = Self.operation(reply: #"{"type": "object", "properties": {"id": {"type": "string"}}}"#)
+        let output = try Self.output(paths: #"{"/orders": {"get": \#(one), "post": \#(one)}, "/items": {"get": \#(one)}}"#)
+        let contracts = try #require(output.modules(files: limit).last?.files.filter { $0.name != "Exports" })
+        #expect(contracts.count <= limit)
+        let written = contracts.map(\.element).joined()
+        for file in output.contracts.map(\.element) {
+            for line in file.split(separator: "\n") where line.hasPrefix("extension ") {
+                #expect(written.contains("\(line)\n"))
+            }
+        }
     }
 }
 
@@ -464,7 +507,7 @@ extension `OpenAPI Interface Tests` {
         let schema = #"{"type": "object", "properties": {"public": {"type": "boolean"}, "file": {"type": "string", "format": "binary"}}}"#
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
-        let text = try #require(output.files["API.Files"])
+        let text = try #require(output.contracts["API.Files"])
         #expect(text.contains("public: values.`public`"))
     }
 }

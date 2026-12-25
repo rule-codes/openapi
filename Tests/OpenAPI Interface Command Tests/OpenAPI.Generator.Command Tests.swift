@@ -30,6 +30,19 @@
             try File(try File.Path("\(root)/" + path)).read.existing().map { String(decoding: $0.map(\.underlying), as: UTF8.self) }
         }
 
+        func written() throws -> String {
+            var files: [File] = []
+            try File.Directory(try File.Path(root + "/Sources")).walk.files { file in
+                files.append(file)
+                return .continue
+            }
+            var written = ""
+            for file in files {
+                written += String(decoding: try file.read.existing()?.map(\.underlying) ?? [], as: UTF8.self)
+            }
+            return written
+        }
+
         func describe(_ paths: String...) throws {
             let get = #"{"get": {"responses": {"200": {"description": ""}}}}"#
             let items = paths.map { "\"\($0)\": \(get)" }.joined(separator: ", ")
@@ -54,7 +67,9 @@
                 try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
                 try vendor.describe("/orders")
                 try await vendor.run("generate")
-                #expect(try vendor.text("Sources/Shop.API.Orders.swift")?.contains("func get() async throws(Shop.Failure)") == true)
+                #expect(try vendor.written().contains("func get() async throws(Shop.Failure)"))
+                #expect(try vendor.text("Sources/Shop/Generated/Shop.Exports.swift") != nil)
+                #expect(try vendor.text("Sources/Shop Types/Generated/Shop.Support.swift") != nil)
                 #expect(
                     try vendor.text("record.json") == """
                         {
@@ -85,12 +100,12 @@
                 let error = await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
                 #expect(error?.description.contains("\nGET /items: items.get() would vanish\n") == true)
                 #expect(try vendor.text("record.json") == record)
-                #expect(try vendor.text("Sources/Shop.API.Items.swift") != nil)
-                #expect(try vendor.text("Sources/Shop.API.Shops.swift") == nil)
+                #expect(try vendor.written().contains("struct Items: "))
+                #expect(try !vendor.written().contains("struct Shops: "))
                 try vendor.write("{}", to: "record.json")
                 try await vendor.run("generate")
-                #expect(try vendor.text("Sources/Shop.API.Items.swift") == nil)
-                #expect(try vendor.text("Sources/Shop.API.Shops.swift") != nil)
+                #expect(try !vendor.written().contains("struct Items: "))
+                #expect(try vendor.written().contains("struct Shops: "))
             }
         }
 
@@ -136,7 +151,7 @@
                 )
                 try await vendor.run("generate", of: "openapi.yaml")
                 try await vendor.run("coverage", of: "openapi.yaml")
-                #expect(try vendor.text("Sources/Shop.API.Orders.swift") != nil)
+                #expect(try vendor.written().contains("struct Orders: "))
             }
         }
 

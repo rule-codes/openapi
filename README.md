@@ -19,6 +19,8 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `OpenAPI Interface` (library), which writes the Swift source of an `@Interface` client of the API a description gives: its contracts with their routes, its types, and a chain of calls over them
 - `OpenAPI Interface Command` (library), the command `OpenAPI.Generator.Command.main()` with which a vendor's package writes its interface from the description it keeps (`generate`), and lists what it lacks (`coverage`)
 
+`generate` writes two modules, each into the `Generated` folder of its target under `Sources`: `<Namespace> Types` with the named types, and `<Namespace>` with the contracts, their routes and the chain, which exports the first. The vendor's package declares both targets, declares `enum <Namespace>` in the first and its failure type in the second, and offers one product of the second. Each module is spread over at most 600 files of about equal size.
+
 ## Traits
 
 - `Command`
@@ -89,6 +91,7 @@ Reads descriptions of OpenAPI 3.0 and 3.1. The names are those of 3.1. A schema 
 - `OpenAPI.Generator.Gap` (struct)
 - `OpenAPI.Generator.Gap.Kind` (enum)
 - `OpenAPI.Generator.Output` (struct)
+- `OpenAPI.Generator.Output.Module` (struct)
 - `OpenAPI.Generator.Profile` (struct)
 - `OpenAPI.Generator.Profile.Spelling` (struct)
 - `OpenAPI.Generator.Record` (struct)

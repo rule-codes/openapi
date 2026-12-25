@@ -92,16 +92,14 @@ extension OpenAPI.Generator.Contracts {
 
     private static func space(_ name: String, in full: String, _ types: [String]) -> String {
         guard !types.isEmpty else { return "" }
+        let members = types.map { "\nextension \(full).\(name) {\n\($0)}\n" }
         return """
 
             extension \(full) {
                 public enum \(name) {}
             }
 
-            extension \(full).\(name) {
-            \(types.joined(separator: "\n"))}
-
-            """
+            """ + members.joined()
     }
 }
 
