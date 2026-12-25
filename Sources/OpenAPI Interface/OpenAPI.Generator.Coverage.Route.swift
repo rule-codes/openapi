@@ -101,7 +101,7 @@ extension OpenAPI.Generator.Coverage.Route {
             path += "/" + text
         } else if part.hasPrefix("HTTP.Segment.form(") {
             path += "/{}"
-        } else if part.hasPrefix("HTTP.Segment.Value<") {
+        } else if part.hasPrefix("HTTP.Segment.Value<") || part.hasPrefix("HTTP.Segments.Reserved<") {
             path += "/{}" + (part.firstRange(of: "ending: \"").flatMap { Self.quoted(part[$0.upperBound...]) } ?? "")
         } else if !Self.pathless.contains(where: part.hasPrefix) {
             isRead = false

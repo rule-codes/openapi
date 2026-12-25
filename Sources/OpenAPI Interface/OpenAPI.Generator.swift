@@ -50,9 +50,12 @@ extension OpenAPI.Generator {
         let described = try described()
         let headerNames = Set(described.flatMap { $0.headers.map { $0.name.lowercased() } })
         let unheard = profile.omitted.filter { !headerNames.contains($0.lowercased()) }
+        let variables = Set(contracts.calls.flatMap(\.route.variables))
+        let unmatched = profile.reserved.filter { !variables.contains($0) }
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
             + types.refusals + unfit + unheard.map { Refusal(kind: .header, entry: $0, reason: .unknown) }
+            + unmatched.map { Refusal(kind: .parameter, entry: $0, reason: .unknown) }
         var headers = OpenAPI.Map<[String]>()
         for operation in described {
             let names = Route.headers(operation.headers, omitting: profile.omitted).map(\.name)

@@ -32,7 +32,8 @@
                     the format (byte or base64url) of a property the description states only in prose; further descriptions whose \
                     paths and components are joined to the first (also); corrections merged into the description, where \
                     null takes a member out; and oneModule, which writes types and contracts into one target. Header parameters \
-                    the package leaves to itself are listed by name (omitted).
+                    the package leaves to itself are listed by name (omitted), and path parameters that keep their slashes, where the \
+                    description does not mark them, too (reserved).
                     """
             )
         }

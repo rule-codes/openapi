@@ -280,15 +280,24 @@ extension OpenAPI.Generator.Contracts {
         var lines = [".\(call.route.method.rawValue)"]
         var literals = call.route.base.segments.map(\.description)
         var parameters = call.parameters[...]
-        for segment in call.route.path.segments {
-            guard case .parameter? = segment.parts.first, let parameter = parameters.popFirst() else {
+        let marked = call.route.parameters.filter { $0.place == .path && $0.reserved == true }.map(\.name)
+        let reserved = Set(marked).union(profile.reserved)
+        let segments = call.route.path.segments
+        for (index, segment) in segments.enumerated() {
+            guard case .parameter(let variable)? = segment.parts.first, let parameter = parameters.popFirst() else {
                 literals.append(segment.description)
                 continue
             }
             if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
             literals = []
             let ending = segment.parts.dropFirst().map(\.description).joined()
-            if OpenAPI.Generator.Base64.allCases.contains(where: { $0.type == parameter.type }) {
+            if reserved.contains(variable) {
+                var arguments: [String] = []
+                let following = segments.dropFirst(index + 1).count
+                if following > 0 { arguments.append("following: \(following)") }
+                if !ending.isEmpty { arguments.append("ending: \(Name.literal(ending))") }
+                lines.append("HTTP.Segments.Reserved<\(parameter.type)>(\(arguments.joined(separator: ", ")))")
+            } else if OpenAPI.Generator.Base64.allCases.contains(where: { $0.type == parameter.type }) {
                 lines.append("HTTP.Segment.form(\(parameter.type).self)")
             } else {
                 lines.append(

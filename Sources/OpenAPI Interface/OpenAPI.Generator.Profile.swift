@@ -20,6 +20,8 @@ extension OpenAPI.Generator {
 
         public var omitted: [String]
 
+        public var reserved: [String]
+
         public var corrections: IETF.RFC.`8259`.Value?
 
         public var isOneModule: Bool
@@ -36,6 +38,7 @@ extension OpenAPI.Generator {
             values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:],
             also: [String] = [],
             omitted: [String] = [],
+            reserved: [String] = [],
             corrections: IETF.RFC.`8259`.Value? = nil,
             isOneModule: Bool = false,
             formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
@@ -49,6 +52,7 @@ extension OpenAPI.Generator {
             self.values = values
             self.also = also
             self.omitted = omitted
+            self.reserved = reserved
             self.corrections = corrections
             self.isOneModule = isOneModule
             self.formats = formats
@@ -74,6 +78,7 @@ extension OpenAPI.Generator.Profile {
             case "values": profile.values = try Self.values(member, at: place)
             case "also": profile.also = try member.texts(at: place)
             case "omitted": profile.omitted = try member.texts(at: place)
+            case "reserved": profile.reserved = try member.texts(at: place)
 
             case "oneModule":
                 guard let isOneModule = member.bool else { throw .unexpected(member, at: place) }

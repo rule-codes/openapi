@@ -720,3 +720,36 @@ extension `OpenAPI Interface Tests` {
         #expect(!text.contains("@Rest\n"))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    static let named = #"""
+        {"/v1/topics/{name}/publish": {"post": {"parameters": [{"name": "name", "in": "path", "required": true,
+            "allowReserved": true, "schema": {"type": "string"}}], "responses": {}}},
+         "/v1/{project}/topics": {"get": {"parameters": [{"name": "project", "in": "path", "required": true,
+            "schema": {"type": "string"}}], "responses": {}}}}
+        """#
+
+    @Test
+    func `a path parameter marked as reserved, or named so by the profile, keeps its slashes`() throws {
+        func kept(_ output: OpenAPI.Generator.Output) -> Int {
+            output.contracts.map(\.element).joined().ranges(of: "HTTP.Segments.Reserved<String>(following: 1)").count
+        }
+        #expect(kept(try Self.output(paths: Self.named)) == 1)
+        let profiled = try Self.output(paths: Self.named, profile: .init(namespace: "Shop", reserved: ["project"]))
+        #expect(kept(profiled) == 2)
+        #expect(OpenAPI.Generator.Coverage(profiled, sources: profiled.contracts.map(\.element)).isComplete)
+    }
+
+    @Test
+    func `an entry that names no path parameter is refused`() throws {
+        let error = #expect(throws: OpenAPI.Generator.Error.self) {
+            try Self.output(paths: Self.named, profile: .init(namespace: "Shop", reserved: ["gone"]))
+        }
+        guard case .profile(let refusals)? = error else {
+            Issue.record("the profile was not refused")
+            return
+        }
+        #expect(refusals.map(\.description) == ["reserved gone: nothing the generator writes has this entry"])
+    }
+}
