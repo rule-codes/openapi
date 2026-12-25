@@ -292,7 +292,7 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
-    func `a packed file imports a macro only where one of its declarations uses it`() throws {
+    func `a file's declarations are packed together, so that no packed file imports a macro it does not use`() throws {
         let order = #"{"type": "object", "properties": {"state": {"type": "string", "enum": ["open", "paid"]}}}"#
         let output = try Self.output(paths: "{}", schemas: #"{"order": \#(order)}"#)
         let types = try #require(output.modules(files: 600).first)

@@ -35,10 +35,8 @@ extension OpenAPI.Generator.Output {
         let imports: [String: Bool]
     }
 
-    private static let macros = ["Coder_Macros": "@Named(", "Form_Macros": "@Form(", "JSON_Macros": "@Coded("]
-
     private static func packed(_ texts: [String], into limit: Int, named name: String) -> [(String, String)] {
-        let declarations = texts.flatMap(Self.declarations)
+        let declarations = texts.map(Self.declaration)
         var remaining = declarations.reduce(0) { $0 + $1.text.utf8.count }
         var files: [[Declaration]] = []
         var file: [Declaration] = []
@@ -72,29 +70,18 @@ extension OpenAPI.Generator.Output {
         return (lines.isEmpty ? "" : lines) + "\n" + file.map(\.text).joined(separator: "\n")
     }
 
-    private static func declarations(_ text: String) -> [Declaration] {
+    private static func declaration(_ text: String) -> Declaration {
         var imports: [String: Bool] = [:]
-        var declarations: [Declaration] = []
         var lines: [Substring] = []
-        func close() {
-            while lines.last?.isEmpty == true { lines.removeLast() }
-            if !lines.isEmpty {
-                let text = lines.joined(separator: "\n") + "\n"
-                let needed = imports.filter { module, _ in macros[module].map { text.contains($0) } ?? true }
-                declarations.append(Declaration(text: text, imports: needed))
-            }
-            lines = []
-        }
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.hasPrefix("import ") || line.hasPrefix("public import ") {
                 let words = line.split(separator: " ")
                 if let module = words.last { imports[String(module)] = words.first == "public" }
                 continue
             }
-            if line.hasPrefix("extension ") { close() }
             if !lines.isEmpty || !line.isEmpty { lines.append(line) }
         }
-        close()
-        return declarations
+        while lines.last?.isEmpty == true { lines.removeLast() }
+        return Declaration(text: lines.joined(separator: "\n") + "\n", imports: imports)
     }
 }
