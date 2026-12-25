@@ -280,11 +280,12 @@ extension OpenAPI.Generator.Contracts {
 
                 """
         }
+        let origin = call.route.origin.map { ["HTTP.Target.Origin(\(Name.literal($0)))"] } ?? []
         return """
             extension \(operation): \(call.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation") {
                 @HTTP.Route<Input>.Builder
                 public static var route: HTTP.Route<Input> {
-            \((lines + parts).map { "        \($0)\n" }.joined())    }
+            \((lines + parts + origin).map { "        \($0)\n" }.joined())    }
             \(reply)}
 
             """

@@ -33,7 +33,8 @@ extension OpenAPI.Generator {
         var chain = Chain(profile)
         chain.write(contracts.calls)
         var files = OpenAPI.Map<String>()
-        files["Support"] = Support(profile).text
+        let origins = Set(contracts.calls.compactMap(\.route.origin)).sorted()
+        files["Support"] = Support(profile, origins: origins).text
         for (name, text) in contracts.files { files[name] = Support.file(text, codes: contracts.coding.contains(name)) }
         for (name, text) in chain.files { files[name] = Support.file(text) }
         for (name, text) in try types.named() { files[name] = Support.file(text) }

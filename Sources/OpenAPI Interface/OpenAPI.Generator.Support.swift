@@ -4,8 +4,11 @@ extension OpenAPI.Generator {
 
         let profile: Profile
 
-        init(_ profile: Profile) {
+        let origins: [String]
+
+        init(_ profile: Profile, origins: [String]) {
             self.profile = profile
+            self.origins = origins
         }
     }
 }
@@ -30,7 +33,7 @@ extension OpenAPI.Generator.Support {
             ("Form", true, has("Form.")),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),
-            ("HTTP_Router", hasMultipart, hasMultipart || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<")),
+            ("HTTP_Router", hasMultipart, hasMultipart || has("HTTP.Body.Coded(") || has("HTTP.Segment.Value<") || has("HTTP.Target.Origin(")),
             ("HTTP_Router_Form", false, has("HTTP.Body.form(") || has("HTTP.Query.form(")),
             ("HTTP_Router_Interface", true, isContract),
             ("HTTP_Router_JSON", readsReply, isJSON),
@@ -46,13 +49,19 @@ extension OpenAPI.Generator.Support {
         }
     }
 
+    private var named: String {
+        guard !origins.isEmpty else { return "" }
+        let list = origins.map(OpenAPI.Generator.Name.literal).joined(separator: ", ")
+        return "extension \(profile.namespace) {\n    public static let origins: [String] = [\(list)]\n}\n\n"
+    }
+
     var text: String {
         """
         public import Coder
         public import Form
         public import JSON
 
-        extension \(profile.namespace) {
+        \(named)extension \(profile.namespace) {
             public static func has(_ json: JSON, _ keys: [String]) -> Bool {
                 let present = Set((json.object ?? []).map(\\.key))
                 return keys.allSatisfy(present.contains)

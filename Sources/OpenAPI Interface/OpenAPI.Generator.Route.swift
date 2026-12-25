@@ -8,6 +8,8 @@ extension OpenAPI.Generator {
 
         let base: OpenAPI.Path
 
+        let origin: String?
+
         let words: [Word]
 
         let place: [String]
@@ -74,10 +76,12 @@ extension OpenAPI.Generator.Route {
         } else {
             name = Self.name(method, lists: lists)
         }
+        let origin = (operation.servers ?? item.servers)?.first?.origin
         self.init(
             method: method,
             path: path,
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
+            origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             words: words,
             place: isAction && !holds ? literals.dropLast() : literals,
             name: name,

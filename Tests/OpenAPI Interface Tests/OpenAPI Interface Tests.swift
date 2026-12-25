@@ -327,3 +327,30 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("import Coder_Macros\n"))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `an operation with a server of its own is sent to that server's origin`() throws {
+        let own = #""servers": [{"url": "https://files.shop.example/"}], "#
+        let same = #""servers": [{"url": "https://api.shop.example/v2"}], "#
+        let text = """
+            {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
+             "servers": [{"url": "https://api.shop.example/v1"}],
+             "paths": {"/files": {"get": \(Self.operation()), "post": \(Self.operation(own))},
+                       "/quotes": {"servers": [{"url": "https://files.shop.example"}], "get": \(Self.operation())},
+                       "/notes": {"get": \(Self.operation(same))}}}
+            """
+        let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
+        let output = try OpenAPI.Generator(document, profile: .init(namespace: "Shop")).output()
+        func origins(_ name: String) throws -> Int {
+            try #require(output.files[name]).ranges(of: #"HTTP.Target.Origin("https://files.shop.example")"#).count
+        }
+        #expect(try origins("API.Files") == 1)
+        #expect(try origins("API.Quotes") == 1)
+        #expect(try origins("API.Notes") == 0)
+        #expect(try #require(output.files["API.Files"]).contains("import HTTP_Router\n"))
+        #expect(try #require(output.files["Support"]).contains(#"public static let origins: [String] = ["https://files.shop.example"]"#))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.files.map(\.element)).isComplete)
+    }
+}
