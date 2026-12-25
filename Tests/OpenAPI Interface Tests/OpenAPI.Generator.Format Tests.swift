@@ -73,6 +73,32 @@ import Testing
         #expect(!text.contains("Coder.Text"))
     }
 
+    @Test(arguments: [("uint64", "UInt64"), ("uint", "UInt"), ("uint32", "UInt32"), ("int32", "Int32"), ("int128", "Int64")])
+    func `an integer is of the type its format states, in a path and a query too`(format: String, type: String) throws {
+        let text = try Self.text(#"{"type": "integer", "format": "\#(format)"}"#)
+        #expect(text.contains("public var one: \(type)\n"))
+        #expect(text.contains("public var many: [\(type)]?\n"))
+        #expect(text.contains("public var after: \(type)?\n"))
+        #expect(text.contains("(key: \(type), _ query:"))
+    }
+
+    @Test
+    func `a path part two calls state in two widths is one integer that holds both`() throws {
+        let call = { (method: String, format: String) in
+            ##""\##(method)": {"parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer"\##(format)}}], "responses": {}}"##
+        }
+        let output = try Shop.output(paths: #"{"/items/{id}": {\#(call("get", #", "format": "uint64""#)), \#(call("delete", ""))}}"#)
+        let text = output.contracts.map(\.element).joined()
+
+        #expect(text.contains("(id: UInt64"))
+        #expect(!text.contains("id: String"))
+    }
+
+    @Test
+    func `an integer without a format stays as it was`() throws {
+        #expect(try Self.text(#"{"type": "integer"}"#).contains("public var one: Int64\n"))
+    }
+
     @Test
     func `a format does not take the place of the values a text may have`() throws {
         let text = try Self.text(#"{"type": "string", "format": "uri", "enum": ["https://a.example", "https://b.example"]}"#)

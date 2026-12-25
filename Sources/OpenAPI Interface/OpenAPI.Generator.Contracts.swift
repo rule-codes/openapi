@@ -67,9 +67,17 @@ extension OpenAPI.Generator.Contracts {
             for name in route.variables {
                 let type = try type(of: name, in: route, &types)
                 let place = Self.place(of: name, in: route)
-                kinds[place] = kinds[place] ?? type == type ? type : "String"
+                kinds[place] = Self.agreed(kinds[place] ?? type, type)
             }
         }
+    }
+
+    private static func agreed(_ one: String, _ other: String) -> String {
+        guard one != other else { return one }
+        let unsigned: Set<String> = ["UInt", "UInt64"]
+        let integers = unsigned.union(["Int32", "Int64", "UInt32"])
+        guard integers.contains(one), integers.contains(other) else { return "String" }
+        return unsigned.contains(one) || unsigned.contains(other) ? "UInt64" : "Int64"
     }
 
     private static func place(of name: String, in route: Route) -> String {
@@ -81,7 +89,7 @@ extension OpenAPI.Generator.Contracts {
         let parameter = route.parameters.first { $0.place == .path && $0.name == name }
         let shape = try parameter?.schema.map { schema throws(OpenAPI.Error) in try types.schemas.shape(schema) }
         let isWhole = Self.isWhole(name, in: route) && !profile.addresses.contains(name) && !profile.reserved.contains(name) && parameter?.reserved != true
-        return isWhole ? shape?.stated?.type ?? Self.scalar(shape?.kind) : Self.scalar(shape?.kind)
+        return isWhole ? shape?.stated?.type ?? Self.scalar(shape) : Self.scalar(shape)
     }
 
     private mutating func write(_ tree: Tree, at place: [String], _ types: inout Types) throws(OpenAPI.Error) {
@@ -190,9 +198,9 @@ extension OpenAPI.Generator.Contracts {
         }
     }
 
-    private static func scalar(_ kind: JSON_Schema.Kind?) -> String {
-        switch kind {
-        case .integer: "Int64"
+    private static func scalar(_ shape: OpenAPI.Generator.Shape?) -> String {
+        switch shape?.kind {
+        case .integer: shape?.integer ?? "Int64"
         case .number: "Double"
         case .boolean: "Bool"
         default: "String"

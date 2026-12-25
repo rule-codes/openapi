@@ -3,6 +3,17 @@
   "info": {"title": "Shop", "version": "1"},
   "servers": [{"url": "https://api.shop.example/v1"}],
   "paths": {
+    "/counters/{counter_id}": {
+      "post": {
+        "parameters": [
+          {"name": "counter_id", "in": "path", "required": true, "schema": {"type": "integer", "format": "uint64"}},
+          {"name": "since", "in": "query", "schema": {"type": "integer", "format": "uint64"}},
+          {"name": "x-shard", "in": "header", "schema": {"type": "integer", "format": "uint32"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/counter"}}}},
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/counter"}}}}}
+      }
+    },
     "/orders": {
       "get": {
         "parameters": [
@@ -86,6 +97,18 @@
   },
   "components": {
     "schemas": {
+      "counter": {
+        "type": "object",
+        "required": ["value"],
+        "properties": {
+          "value": {"type": "integer", "format": "uint64"},
+          "small": {"type": "integer", "format": "int32"},
+          "many": {"type": "integer", "format": "uint32"},
+          "size": {"type": "integer", "format": "uint"},
+          "steps": {"type": "array", "items": {"type": "integer", "format": "uint64"}},
+          "status": {"type": "string", "enum": ["PENDING", "pending", "IN_PROGRESS"]}
+        }
+      },
       "order": {"type": "object", "required": ["object", "id"], "properties": {
         "object": {"type": "string", "enum": ["order"]},
         "id": {"type": "string"},

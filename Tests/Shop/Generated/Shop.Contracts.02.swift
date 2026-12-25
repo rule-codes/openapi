@@ -1,347 +1,38 @@
 #if Compiled
     public import Coder
-    import Coder_Macros
-    public import Form
-    public import Form_IETF_RFC_4122
-    public import Form_Macros
+    import Form_IETF_RFC_4122
     public import HTTP
-    public import HTTP_Router
-    public import HTTP_Router_Form
+    import HTTP_Router_Form
     public import HTTP_Router_Interface
-    public import HTTP_Router_JSON
     public import HTTP_Router_Reply
-    public import IETF_RFC_9110
+    import IETF_RFC_9110
     public import IETF_RFC_9562
     public import Interface
-    public import JSON
-    import JSON_IETF_RFC_9562
-    public import JSON_Macros
     public import Shop_Types
 
-    extension Shop.API {
+    extension Shop.API.Orders {
         @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct Orders: Orders.Interface, Sendable {
+        public struct Notes: Notes.Interface, Sendable {
             public protocol Interface {
-                var notes: Shop.API.Orders.Notes { get }
-                func list(_ query: Shop.API.Orders.Request.ListQuery) async throws(Shop.Failure) -> [Shop.Order]
-                func create(
-                    _ headers: Shop.API.Orders.Request.CreateHeaders,
-                    _ request: Shop.API.Orders.Request.Create
-                ) async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Orders.Reply.CreateHeaders, Shop.API.Orders.Reply.CreateReply>
-                func update(orderId: String, _ request: Shop.API.Orders.Request.Update) async throws(Shop.Failure) -> Shop.Event
+                func get(orderId: String, noteId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) async throws(Shop.Failure) -> String
             }
         }
     }
 
-    extension Shop.API.Orders: HTTP.Interface {}
+    extension Shop.API.Orders.Notes: HTTP.Interface {}
 
-    extension Shop.API.Orders.List: HTTP.Operation {
+    extension Shop.API.Orders.Notes.Get: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .get
             "v1/orders"
-            HTTP.Query.form(Shop.API.Orders.Request.ListQuery.self)
-        }
-    }
-
-    extension Shop.API.Orders.Create: HTTP.Operation {
-        @HTTP.Route<Input>.Builder
-        public static var route: HTTP.Route<Input> {
-            .post
-            "v1/orders"
-            HTTP.Header.record(Shop.API.Orders.Request.CreateHeaders.self)
-            HTTP.Body.json(Shop.API.Orders.Request.Create.self)
-        }
-
-        public static var reply:
-            HTTP.Reply.Answer<HTTP.Reply.Parts<HTTP.Header.Form<HTTP.Router.Response, Shop.API.Orders.Reply.CreateHeaders>, HTTP.Reply.Cases<Shop.API.Orders.Reply.CreateReply>>, Shop.Failure.Refusal>
-        {
-            .init(HTTP.Reply.Parts(HTTP.Header.reply(Shop.API.Orders.Reply.CreateHeaders.self), Shop.API.Orders.Reply.CreateReply.coder), or: Shop.Failure.refusal)
-        }
-    }
-
-    extension Shop.API.Orders.Update: HTTP.Operation {
-        @HTTP.Route<Input>.Builder
-        public static var route: HTTP.Route<Input> {
-            .post
-            "v1/orders"
             \.orderId
-            HTTP.Body.form(Shop.API.Orders.Request.Update.self)
-        }
-    }
-
-    extension Shop.API.Orders {
-        public enum Request {}
-    }
-
-    extension Shop.API.Orders.Request {
-        @Form(keys: .snake, arrays: .repeated)
-        public struct ListQuery: Hashable, Sendable, Form.Coded {
-            public var state: Shop.API.Orders.Request.ListQuery.State?
-            public var tags: Shop.Joined<String>?
-            public var ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>?
-
-            public init(state: Shop.API.Orders.Request.ListQuery.State? = nil, tags: Shop.Joined<String>? = nil, ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) {
-                self.state = state
-                self.tags = tags
-                self.ids = ids
-            }
-        }
-    }
-
-    extension Shop.API.Orders.Request {
-        public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
-            public var idempotencyKey: String
-            public var xLabel: [String: String]
-
-            public init(idempotencyKey: String, xLabel: [String: String] = [:]) {
-                self.idempotencyKey = idempotencyKey
-                self.xLabel = xLabel
-            }
-        }
-    }
-
-    extension Shop.API.Orders.Request {
-        @Coded(keys: .snake, nulls: .omitted)
-        public struct Create: Hashable, Sendable, JSON.Coded {
-            public let object: Shop.API.Orders.Request.Create.Object
-            public var id: String
-            public var state: Shop.API.Orders.Request.Create.State?
-            public var buyer: Shop.Expandable<Shop.Buyer>?
-            public var replaces: Shop.Order?
-            public var attachments: [Shop.Attachment]?
-
-            public init(id: String, state: Shop.API.Orders.Request.Create.State? = nil, buyer: Shop.Expandable<Shop.Buyer>? = nil, replaces: Shop.Order? = nil, attachments: [Shop.Attachment]? = nil) {
-                self.id = id
-                self.state = state
-                self.buyer = buyer
-                self.replaces = replaces
-                self.attachments = attachments
-                self.object = .order
-            }
-
-            private init(
-                object: Shop.API.Orders.Request.Create.Object,
-                id: String,
-                state: Shop.API.Orders.Request.Create.State?,
-                buyer: Shop.Expandable<Shop.Buyer>?,
-                replaces: Shop.Order?,
-                attachments: [Shop.Attachment]?
-            ) {
-                self.object = object
-                self.id = id
-                self.state = state
-                self.buyer = buyer
-                self.replaces = replaces
-                self.attachments = attachments
-            }
-        }
-    }
-
-    extension Shop.API.Orders.Request {
-        @Form(keys: .snake, arrays: .repeated)
-        public struct Update: Hashable, Sendable, Form.Coded {
-            public var note: Shop.Change<Shop.API.Orders.Request.Update.Note>?
-            public var created: Shop.API.Orders.Request.Update.Created?
-
-            public init(note: Shop.Change<Shop.API.Orders.Request.Update.Note>? = nil, created: Shop.API.Orders.Request.Update.Created? = nil) {
-                self.note = note
-                self.created = created
-            }
-        }
-    }
-
-    extension Shop.API.Orders {
-        public enum Reply {}
-    }
-
-    extension Shop.API.Orders.Reply {
-        public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
-            public var xRateLimit: Int64?
-
-            public init(xRateLimit: Int64? = nil) {
-                self.xRateLimit = xRateLimit
-            }
-        }
-    }
-
-    extension Shop.API.Orders.Reply {
-        public enum CreateReply: Hashable, Sendable {
-            case ok(Shop.Order)
-            case accepted(Shop.Buyer)
-            case noContent
-        }
-    }
-
-    extension Shop.API.Orders.Request.ListQuery.State {
-        public var description: String { rawValue }
-    }
-
-    extension Shop.API.Orders.Request.ListQuery {
-        public enum State: String, Hashable, Sendable, Form.Coded, CustomStringConvertible {
-            case open
-            case inTransit = "in_transit"
-        }
-    }
-
-    extension Shop.API.Orders.Request.CreateHeaders {
-        public static var names: [String] { ["Idempotency-Key"] }
-        public static var lists: [String] { [] }
-        public static var prefixes: [String] { ["X-Label-"] }
-
-        public init(values: Values, prefixed: [String: [String: String]]) {
-            self.init(idempotencyKey: values.idempotencyKey, xLabel: prefixed["X-Label-"] ?? [:])
+            "notes"
+            HTTP.Segment.form(Coder::Coder.Text<IETF.RFC.`9562`.UUID>.self)
         }
 
-        public var values: Values { .init(idempotencyKey: idempotencyKey) }
-
-        public var prefixed: [String: [String: String]] { ["X-Label-": xLabel] }
-    }
-
-    extension Shop.API.Orders.Request.CreateHeaders {
-        @Form(keys: .snake, arrays: .repeated)
-        public struct Values: Hashable, Sendable, Form.Coded {
-            @Named("Idempotency-Key")
-            public var idempotencyKey: String
-
-            public init(idempotencyKey: String) {
-                self.idempotencyKey = idempotencyKey
-            }
-        }
-    }
-
-    extension Shop.API.Orders.Request.Create.Object {
-        public var description: String { rawValue }
-    }
-
-    extension Shop.API.Orders.Request.Create.State {
-        public init(rawValue: String) {
-            self =
-                switch rawValue {
-                case "open": .open
-                case "in_transit": .inTransit
-                default: .other(rawValue)
-                }
-        }
-
-        public var rawValue: String { description }
-
-        public var description: String {
-            switch self {
-            case .open: "open"
-            case .inTransit: "in_transit"
-            case .other(let value): value
-            }
-        }
-    }
-
-    extension Shop.API.Orders.Request.Create {
-        public enum Object: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
-            case order
-        }
-    }
-
-    extension Shop.API.Orders.Request.Create {
-        public enum State: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
-            case open
-            case inTransit
-            case other(String)
-        }
-    }
-
-    extension Shop.API.Orders.Reply.CreateHeaders {
-        public static var names: [String] { ["X-Rate-Limit"] }
-        public static var lists: [String] { [] }
-        public static var prefixes: [String] { [] }
-
-        public init(values: Values, prefixed: [String: [String: String]]) {
-            self.init(xRateLimit: values.xRateLimit)
-        }
-
-        public var values: Values { .init(xRateLimit: xRateLimit) }
-
-        public var prefixed: [String: [String: String]] { [:] }
-    }
-
-    extension Shop.API.Orders.Reply.CreateHeaders {
-        @Form(keys: .snake, arrays: .repeated)
-        public struct Values: Hashable, Sendable, Form.Coded {
-            @Named("X-Rate-Limit")
-            public var xRateLimit: Int64?
-
-            public init(xRateLimit: Int64? = nil) {
-                self.xRateLimit = xRateLimit
-            }
-        }
-    }
-
-    extension Shop.API.Orders.Reply.CreateReply {
-        static var coder: HTTP.Reply.Cases<Shop.API.Orders.Reply.CreateReply> {
-            .init(
-                reading: { (status: HTTP.Status, reply: inout HTTP.Router.Response) throws(HTTP.Router.Error) in
-                    switch status.code {
-                    case 200: .ok(try HTTP.Reply.JSON(Shop.Order.coder).parse(&reply))
-                    case 202: .accepted(try HTTP.Reply.JSON(Shop.Buyer.coder).parse(&reply))
-                    case 204: .noContent
-                    default: throw .malformed
-                    }
-                },
-                writing: { (value: Shop.API.Orders.Reply.CreateReply, status: HTTP.Status, reply: inout HTTP.Router.Response) throws(HTTP.Router.Error) in
-                    switch (value, status.code) {
-                    case (.ok(let value), 200): try HTTP.Reply.JSON(Shop.Order.coder).serialize(value, into: &reply)
-                    case (.accepted(let value), 202): try HTTP.Reply.JSON(Shop.Buyer.coder).serialize(value, into: &reply)
-                    case (.noContent, 204): break
-                    default: throw .unprintable
-                    }
-                }
-            )
-        }
-    }
-
-    extension Shop.API.Orders.Request.Update.Note {
-        public var description: String { rawValue }
-    }
-
-    extension Shop.API.Orders.Request.Update.Created {
-        public static var fields: Shop.Choices<Self> {
-            .init(
-                read: { (node: Form.Node) throws(Form.Error) in
-                    if let value = Shop.read(Shop.API.Orders.Request.Update.Created.Object.fields, node) { return .object(value) }
-                    if let value = Shop.read(Int64.fields, node) { return .integer(value) }
-                    throw .shape(path: [], expected: "one of 2 forms")
-                },
-                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
-                    switch value {
-                    case .object(let value): try Shop.API.Orders.Request.Update.Created.Object.fields.serialize(value, into: &node)
-                    case .integer(let value): try Int64.fields.serialize(value, into: &node)
-                    }
-                }
-            )
-        }
-    }
-
-    extension Shop.API.Orders.Request.Update.Created {
-        @Form(keys: .snake, arrays: .repeated)
-        public struct Object: Hashable, Sendable, Form.Coded {
-            public var after: Int64?
-
-            public init(after: Int64? = nil) {
-                self.after = after
-            }
-        }
-    }
-
-    extension Shop.API.Orders.Request.Update {
-        public enum Note: String, Hashable, Sendable, Form.Coded, CustomStringConvertible {
-            case gift
-            case plain
-        }
-    }
-
-    extension Shop.API.Orders.Request.Update {
-        public indirect enum Created: Hashable, Sendable, Form.Coded {
-            case object(Shop.API.Orders.Request.Update.Created.Object)
-            case integer(Int64)
+        public static var reply: HTTP.Reply.Answer<HTTP.Reply.Text, Shop.Failure.Refusal> {
+            .init(HTTP.Reply.Text(), or: Shop.Failure.refusal)
         }
     }
 #endif

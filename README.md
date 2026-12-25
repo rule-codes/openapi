@@ -82,6 +82,10 @@ A string of any other format is a `String`. So is a path parameter that is only 
 
 Why the text is kept: a vendor sends values that break the format its own description states, and one of them must not make a whole reply unreadable. The examples in the descriptions of GitHub, Docker and Mailgun (25 December 2026) break it in 8 of 2,407 date-times and 5 of 13,266 URIs. No example of the other formats breaks it, but those are few (60 emails, 49 dates, 33 templates, 5 UUIDs) or none, which does not show that a vendor never sends one. The date-time type alone would also rewrite 83 valid texts, such as one that ends in `.000Z`. Base64 has no such count, and stays the plain type.
 
+An integer is of the type its format states: `uint64` is `UInt64`, `uint` is `UInt`, `uint32` is `UInt32`, `int32` is `Int32` and `int64` is `Int64`, in bodies, queries, paths and headers. An integer without a format, or of another, is an `Int64`.
+
+A case of an enumeration is the vendor's word in Swift form, with a run of capitals as one word: `PENDING` is `pending`, `IN_PROGRESS` is `inProgress`. The text sent and read stays the vendor's. Where two words would give one case, the one that is spelled so keeps the name and the others get `Value`.
+
 A profile's `formatTypes` gives a format of its own a type, with the module that declares it and the modules that code it as JSON and as a form value; the value is `Coder.Text` of it: `{"formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}`. The type conforms to `JSON.Coded` and `Form.Coded`.
 
 A profile's `formats` states, by schema and property, the format of a property the description tells only in prose, or `text` where the format it states is wrong: `{"formats": {"Message": {"created_at": "date-time", "link": "text"}}}`.

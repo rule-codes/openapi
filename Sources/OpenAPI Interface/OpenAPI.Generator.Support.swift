@@ -40,7 +40,7 @@ extension OpenAPI.Generator.Support {
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),
             ("Coder_Macros", false, has("@Named(") || has("@Absent(")),
-            ("Form", true, has("Form.") || ["String", "Int64", "Double", "Bool"].contains { has(".Joined<\($0)>") }),
+            ("Form", true, has("Form.") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has(".Joined<\($0)>") }),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),
             (

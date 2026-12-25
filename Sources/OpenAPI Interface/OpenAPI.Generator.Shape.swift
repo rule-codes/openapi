@@ -90,6 +90,16 @@ extension OpenAPI.Generator.Shape {
         return formats.first { $0.name == name }
     }
 
+    var integer: String {
+        switch format {
+        case "uint64": "UInt64"
+        case "uint": "UInt"
+        case "uint32": "UInt32"
+        case "int32": "Int32"
+        default: "Int64"
+        }
+    }
+
     var members: [JSON_Schema] {
         if let any, !any.isEmpty { return any }
         return one ?? []

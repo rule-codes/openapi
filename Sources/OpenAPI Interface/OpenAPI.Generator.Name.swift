@@ -9,18 +9,27 @@ extension OpenAPI.Generator {
 extension OpenAPI.Generator.Name {
 
     init(_ text: String) {
+        self.init(text, joiningCapitals: false)
+    }
+
+    private init(_ text: String, joiningCapitals: Bool) {
         var words: [String] = []
         var previous: Character?
-        let spelled = text.replacing("+1", with: "plus one").replacing("-1", with: "minus one")
-        for character in spelled {
+        let gap = joiningCapitals && text.contains(where: \.isUppercase) ? " " : ""
+        let spelled = Array(text.replacing("+1", with: "\(gap)plus one").replacing("-1", with: "\(gap)minus one"))
+        let isShouted = joiningCapitals && !text.contains(where: \.isLowercase)
+        for (index, character) in spelled.enumerated() {
             defer { previous = character }
             guard character.isASCII, character.isLetter || character.isNumber else { continue }
+            let joins =
+                joiningCapitals && previous?.isUppercase == true && !spelled[(index + 1)...].prefix(2).allLowercase
+                || isShouted && previous?.isNumber == true
             let continues =
                 previous.map { $0.isASCII && ($0.isLetter || $0.isNumber) } == true
-                && !character.isUppercase
+                && (!character.isUppercase || joins)
                 && !(character.isLetter && words.last?.allSatisfy(\.isNumber) == true)
             if continues, let last = words.indices.last {
-                words[last].append(character)
+                words[last] += character.lowercased()
             } else {
                 words.append(character.lowercased())
             }
@@ -36,6 +45,22 @@ extension OpenAPI.Generator.Name {
         case "init": return "initial"
         default: return Self.started(name)
         }
+    }
+
+    static func caseName(_ text: String) -> String { Self(text, joiningCapitals: true).property }
+
+    static func caseNames(_ values: [String]) -> OpenAPI.Map<String> {
+        var taken = Set(values.filter { caseName($0) == $0 })
+        var names: OpenAPI.Map<String> = [:]
+        for value in values {
+            var name = caseName(value)
+            if name != value {
+                while taken.contains(name) { name += "Value" }
+                taken.insert(name)
+            }
+            names[name] = value
+        }
+        return names
     }
 
     var type: String {
@@ -76,7 +101,7 @@ extension OpenAPI.Generator.Name {
     ]
 
     static let taken: Set<String> = [
-        "Self", "Type", "Protocol", "Coder", "Codec", "String", "Bool", "Double", "Int64", "Fields", "Any", "API", "Path",
+        "Self", "Type", "Protocol", "Coder", "Codec", "String", "Bool", "Double", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Fields", "Any", "API", "Path",
         "Interface", "Array", "Optional", "JSON", "XML", "Form", "Never", "Error", "Rest", "Swift", "Body",
     ]
 
@@ -86,4 +111,9 @@ extension OpenAPI.Generator.Name {
         "call", "coproduct", "embed", "embedding", "model", "product", "structure", "cases", "prisms", "folds", "input",
         "output",
     ]
+}
+
+extension Swift.ArraySlice<Character> {
+
+    fileprivate var allLowercase: Bool { count == 2 && allSatisfy(\.isLowercase) }
 }

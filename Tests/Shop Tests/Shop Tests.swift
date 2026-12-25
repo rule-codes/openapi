@@ -132,5 +132,48 @@
             reply.content = "<AssumeRoleResponse><AssumeRoleResult><Arn>x</Arn></AssumeRoleResult></AssumeRoleResponse>".utf8.map(Byte.init(bitPattern:))
             #expect(try Shop.API.AssumeRole.reply.success.parse(&reply).arn == "x")
         }
+
+        @Test
+        func `the largest unsigned 64-bit number is written and read whole in a path, a query, a header and a body`() throws {
+            let largest = UInt64.max
+            let counter = Shop.API.Counters.Request.Update(value: largest, small: .min, many: .max, size: .max, steps: [largest], status: .pendingValue)
+            let call = Shop.API.Call.counters(.update(.init(counterId: largest, .init(since: largest), .init(xShard: .max), counter)))
+            let sent = try Shop.API.router.request(for: call)
+            #expect(sent.target.reference == "/v1/counters/18446744073709551615?since=18446744073709551615")
+            #expect(
+                Self.text(sent)
+                    == #"{"value":18446744073709551615,"small":-2147483648,"many":4294967295,"size":18446744073709551615,"steps":[18446744073709551615],"status":"PENDING"}"#
+            )
+            #expect(try Shop.API.router.call(for: sent) == call)
+        }
+
+        @Test
+        func `a number outside its type is refused with its place`() throws {
+            func refusal(_ text: String) -> String {
+                do throws(JSON.Error) {
+                    _ = try Shop.Counter(jsonString: text)
+                    return "read"
+                } catch {
+                    return "\(error)"
+                }
+            }
+            #expect(refusal(#"{"value":18446744073709551615}"#) == "read")
+            #expect(refusal(#"{"value":18446744073709551616}"#).contains("value"))
+            #expect(refusal(#"{"value":1,"small":2147483648}"#).contains("small"))
+            #expect(refusal(#"{"value":1,"steps":[-1]}"#).contains("steps"))
+
+            let call = Shop.API.Call.counters(.update(.init(counterId: 1, .init(since: 1), .init(), .init(value: 1))))
+            var sent = try Shop.API.router.request(for: call)
+            #expect(try Shop.API.router.call(for: sent) == call)
+            for target in ["/v1/counters/18446744073709551616", "/v1/counters/-1", "/v1/counters/1?since=18446744073709551616"] {
+                sent.target = try .init(target)
+                #expect(throws: HTTP.Router.Error.self, "\(target)") { try Shop.API.router.call(for: sent) }
+            }
+
+            var query = try Form.Node(encoded: "since=18446744073709551616")
+            #expect(throws: Form.Error.invalid(path: ["since"], value: "18446744073709551616", expected: "UInt64")) {
+                try Shop.API.Counters.Request.UpdateQuery.fields.parse(&query)
+            }
+        }
     }
 #endif

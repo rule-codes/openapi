@@ -4,44 +4,32 @@
 
     extension Shop {
         @Coded(keys: .snake, nulls: .omitted)
-        public struct Order: Hashable, Sendable, JSON.Coded {
-            public let object: Shop.Order.Object
-            public var id: String
-            public var state: Shop.Order.State?
-            public var buyer: Shop.Expandable<Shop.Buyer>?
-            public var replaces: Shop.Indirect<Shop.Order>?
-            public var attachments: [Shop.Attachment]?
+        public struct Counter: Hashable, Sendable, JSON.Coded {
+            public var value: UInt64
+            public var small: Int32?
+            public var many: UInt32?
+            public var size: UInt?
+            public var steps: [UInt64]?
+            public var status: Shop.Counter.Status?
 
-            public init(id: String, state: Shop.Order.State? = nil, buyer: Shop.Expandable<Shop.Buyer>? = nil, replaces: Shop.Indirect<Shop.Order>? = nil, attachments: [Shop.Attachment]? = nil) {
-                self.id = id
-                self.state = state
-                self.buyer = buyer
-                self.replaces = replaces
-                self.attachments = attachments
-                self.object = .order
-            }
-
-            private init(object: Shop.Order.Object, id: String, state: Shop.Order.State?, buyer: Shop.Expandable<Shop.Buyer>?, replaces: Shop.Indirect<Shop.Order>?, attachments: [Shop.Attachment]?) {
-                self.object = object
-                self.id = id
-                self.state = state
-                self.buyer = buyer
-                self.replaces = replaces
-                self.attachments = attachments
+            public init(value: UInt64, small: Int32? = nil, many: UInt32? = nil, size: UInt? = nil, steps: [UInt64]? = nil, status: Shop.Counter.Status? = nil) {
+                self.value = value
+                self.small = small
+                self.many = many
+                self.size = size
+                self.steps = steps
+                self.status = status
             }
         }
     }
 
-    extension Shop.Order.Object {
-        public var description: String { rawValue }
-    }
-
-    extension Shop.Order.State {
+    extension Shop.Counter.Status {
         public init(rawValue: String) {
             self =
                 switch rawValue {
-                case "open": .open
-                case "in_transit": .inTransit
+                case "PENDING": .pendingValue
+                case "pending": .pending
+                case "IN_PROGRESS": .inProgress
                 default: .other(rawValue)
                 }
         }
@@ -50,23 +38,19 @@
 
         public var description: String {
             switch self {
-            case .open: "open"
-            case .inTransit: "in_transit"
+            case .pendingValue: "PENDING"
+            case .pending: "pending"
+            case .inProgress: "IN_PROGRESS"
             case .other(let value): value
             }
         }
     }
 
-    extension Shop.Order {
-        public enum Object: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
-            case order
-        }
-    }
-
-    extension Shop.Order {
-        public enum State: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
-            case open
-            case inTransit
+    extension Shop.Counter {
+        public enum Status: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
+            case pendingValue
+            case pending
+            case inProgress
             case other(String)
         }
     }

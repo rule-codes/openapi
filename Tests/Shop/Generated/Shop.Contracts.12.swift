@@ -1,26 +1,15 @@
 #if Compiled
-    public import Byte
     public import Shop_Types
 
     extension Shop.Path {
-        public struct File: Sendable {
+        public struct Grants: Sendable {
             let contract: Shop.API
-            let fileId: String
         }
     }
 
-    extension Shop.Path.File {
-        public var content: Shop.Path.File.Content { .init(contract: contract, fileId: fileId) }
-    }
+    extension Shop.Path.Grants {
+        public func get() async throws(Shop.Failure) -> Shop.Grant { try await self.contract.grants.get() }
 
-    extension Shop.Path.File {
-        public struct Content: Sendable {
-            let contract: Shop.API
-            let fileId: String
-        }
-    }
-
-    extension Shop.Path.File.Content {
-        public func get() async throws(Shop.Failure) -> [Byte] { try await self.contract.files.content.get(fileId: self.fileId) }
+        public func replace(_ request: Shop.Grant? = nil) async throws(Shop.Failure) { try await self.contract.grants.replace(request) }
     }
 #endif

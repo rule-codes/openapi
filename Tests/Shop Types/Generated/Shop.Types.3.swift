@@ -1,21 +1,32 @@
 #if Compiled
-    public import IETF_RFC_4648
     public import JSON
-    import JSON_IETF_RFC_4648
     public import JSON_Macros
 
     extension Shop {
         @Coded(keys: .snake, nulls: .omitted)
-        public struct Attachment: Hashable, Sendable, JSON.Coded {
+        public struct Buyer: Hashable, Sendable, JSON.Coded {
+            public let object: Shop.Buyer.Object
             public var name: String
-            public var content: IETF.RFC.`4648`.Base64.Bytes
-            public var kept: Bool?
 
-            public init(name: String, content: IETF.RFC.`4648`.Base64.Bytes, kept: Bool? = nil) {
+            public init(name: String) {
                 self.name = name
-                self.content = content
-                self.kept = kept
+                self.object = .buyer
             }
+
+            private init(object: Shop.Buyer.Object, name: String) {
+                self.object = object
+                self.name = name
+            }
+        }
+    }
+
+    extension Shop.Buyer.Object {
+        public var description: String { rawValue }
+    }
+
+    extension Shop.Buyer {
+        public enum Object: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
+            case buyer
         }
     }
 #endif
