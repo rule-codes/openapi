@@ -253,6 +253,10 @@ A string whose `format` the description states is a typed value. `byte` and `bas
 | `decimal` | `Decimal.Format128` |
 | `int64` in text | `Int64` |
 | `currency` | ``ISO.`4217`.Code`` |
+| `google-duration` | `Google.ProtocolBuffers.Duration` |
+| `google-fieldmask` | `Google.ProtocolBuffers.FieldMask` |
+
+For the last two the vendor's package takes google-protocol-buffers with the traits `JSON` and `Form`.
 
 `import <Namespace>` is enough to make, read and compare each of these values:
 
