@@ -17,4 +17,21 @@ extension OpenAPI.Server {
         guard !authority.isEmpty, !authority.contains("{") else { return nil }
         return String(template[..<scheme.upperBound]) + authority
     }
+
+    func prefix(before other: OpenAPI.Server?, knowing names: [String]) -> String? {
+        guard origin == nil, let other, let (scheme, authority) = parts, let (otherScheme, otherAuthority) = other.parts,
+            scheme == otherScheme, authority != otherAuthority, authority.hasSuffix(otherAuthority)
+        else { return nil }
+        let prefix = String(authority.dropLast(otherAuthority.count))
+        guard let host = OpenAPI.Path.Segment(prefix) else { return nil }
+        let names = Set(names.map { $0.lowercased() })
+        let isKnown = host.parts.allSatisfy { part in
+            if case .parameter(let name) = part { names.contains(name.lowercased()) } else { true }
+        }
+        return isKnown ? prefix : nil
+    }
+
+    private var parts: (scheme: Substring, authority: Substring)? {
+        template.firstRange(of: "://").map { (template[..<$0.lowerBound], template[$0.upperBound...].prefix { $0 != "/" }) }
+    }
 }

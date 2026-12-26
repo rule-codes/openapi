@@ -28,6 +28,16 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rule-codes/amazon-event-stream", branch: "main"),
         .package(
+            url: "https://github.com/rule-codes/amazon-signature",
+            branch: "main",
+            traits: [.trait(name: "HTTPClient", condition: .when(traits: ["Compiled"]))]
+        ),
+        .package(
+            url: "https://github.com/rule-codes/http-client",
+            branch: "main",
+            traits: [.trait(name: "Interface", condition: .when(traits: ["Compiled"]))]
+        ),
+        .package(
             url: "https://github.com/rule-codes/ietf-rfc-8259",
             branch: "main",
             traits: [.trait(name: "YAML", condition: .when(traits: ["Command"]))]
@@ -310,6 +320,10 @@ let package = Package(
             dependencies: [
                 .target(name: "OpenAPI Interface"),
                 .target(name: "Shop"),
+                .product(name: "Amazon Signature", package: "amazon-signature", condition: .when(traits: ["Compiled"])),
+                .product(name: "Amazon Signature HTTP Client", package: "amazon-signature", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Client", package: "http-client", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Client Interface", package: "http-client", condition: .when(traits: ["Compiled"])),
                 .product(name: "Amazon Event Stream", package: "amazon-event-stream", condition: .when(traits: ["Compiled"])),
                 .target(name: "Shop Arguments"),
                 .product(name: "Command", package: "command", condition: .when(traits: ["Compiled"])),
@@ -327,6 +341,7 @@ let package = Package(
                 .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Stream", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router XML", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 4648", package: "ietf-rfc-4648", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),

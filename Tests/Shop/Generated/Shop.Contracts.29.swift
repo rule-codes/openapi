@@ -4,16 +4,16 @@
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Alerts: Sendable {
+        public struct Tail: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
     extension Shop.Path {
-        public var alerts: Shop.Path.Alerts { .init(contract: contract) }
+        public var tail: Shop.Path.Tail { .init(contract: contract) }
     }
 
-    extension Shop.Path.Alerts {
-        public func get() async throws(Shop.Failure) -> HTTP.Stream<ShopContracts.API.Alerts.Reply.Get, Shop.Failure> { try await self.contract.alerts.get() }
+    extension Shop.Path.Tail {
+        public func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Tail, Shop.Failure> { try await self.contract.tail.get() }
     }
 #endif

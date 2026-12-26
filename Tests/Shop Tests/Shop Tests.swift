@@ -1,17 +1,22 @@
 #if Compiled
     import Amazon_Event_Stream
+    import Amazon_Signature
+    import Amazon_Signature_HTTP_Client
     import Byte
     import Command
     import Command_Interface
     import File_System
     import Form
     import HTTP
+    import HTTP_Client
+    import HTTP_Client_Interface
     import HTTP_Router
     import HTTP_Router_Interface
     import HTTP_Router_Multipart
     import HTTP_Router_Reply
     import HTTP_Router_Stream
     import HTTP_Router_XML
+    import IETF_RFC_3986
     import IETF_RFC_4648
     import IETF_RFC_8259
     import IETF_RFC_9110
@@ -287,7 +292,7 @@
             #expect(
                 ModelContextProtocol.Server.Tool.tools(of: api).map(\.definition.name) == [
                     "counters_update", "orders_list", "orders_create", "orders_update", "orders_notes_get", "orders_progress_get",
-                    "status_get", "samples_update", "chat_create", "raw_head",
+                    "status_get", "samples_update", "chat_create", "raw_head", "jobs_create",
                 ]
             )
         }
@@ -322,7 +327,7 @@
         @Test
         func `the generated contract is offered as subcommands`() async throws {
             let api = Self.shop(replying: #"{"object":"buyer","name":"Ada"}"#, as: "application/json").contract
-            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw"])
+            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw", "jobs"])
             let arguments = ["chat", "create", "--request", #"{"question":"who"}"#]
             let answer = try await Command.Invocation.parse(arguments, of: api, name: "shop").run()
             #expect(try JSON.parse(answer) == Shop.Buyer(name: "Ada").json)
@@ -371,6 +376,75 @@
             let refused = try bytes([.exception("throttlingException", payload: text("{}"))])
             var iterator = try await Self.shop(replying: refused, as: type).tail.get().makeAsyncIterator()
             await #expect(throws: Shop.Failure.self) { try await iterator.next() }
+        }
+
+        actor Wire {
+            var sent: [HTTP.Router.Request] = []
+            func add(_ request: HTTP.Router.Request) { sent.append(request) }
+        }
+
+        @Test(arguments: [
+            (
+                HTTP.Client.Prefix.written, "https://stream-api.eu.shop.example/v1/watch", "3c22b395bff17b33d32b6fc556386b06120631057bcae21a70f7055c50557133",
+                "https://123456789012.api.eu.shop.example/v1/jobs", "25cf5b13117292419f9d7842844f6331c5554ca3edd625b190a872e3d04dc003"
+            ),
+            (
+                HTTP.Client.Prefix.omitted, "https://api.eu.shop.example/v1/watch", "fe1d1e20c8c5a50bb0c401da80260227a2ca55ea87be2527eb4574b498d5000c",
+                "https://api.eu.shop.example/v1/jobs", "92101abefe1f40f08b0d70ad7f02bba2de995590a73d482a15ede2a863e53509"
+            ),
+        ])
+        func `one client sends each call to the host of its operation, signed for that host`(
+            prefix: HTTP.Client.Prefix,
+            watch: String,
+            watched: String,
+            jobs: String,
+            made: String
+        ) async throws {
+            let wire = Wire()
+            let client = HTTP.Client { request throws(HTTP.Client.Error) in
+                await wire.add(request)
+                let isWatch = request.target.path?.description == "/v1/watch"
+                let type = isWatch ? "application/vnd.amazon.eventstream" : "application/json"
+                return .init(
+                    status: isWatch ? .accepted : .ok,
+                    headers: [
+                        HTTP.Field(name: .contentType, value: .init(unchecked: type)),
+                        HTTP.Field(name: .init(unchecked: "X-Shard"), value: .init(unchecked: "7")),
+                    ],
+                    content: isWatch ? [] : request.content
+                )
+            }
+            .signed(
+                by: .init(id: "AKIDEXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"),
+                region: "eu-west-1",
+                service: "logs",
+                now: { 1_440_938_160 }
+            )
+            .origin(try IETF.RFC.`3986`.URI("https://api.eu.shop.example"), prefix: prefix)
+            let shop = Shop.Path(Shop.API(over: client))
+            let reply = try await shop.watch.getReply()
+            #expect(reply.status == .accepted)
+            #expect(reply.headers.xShard == "7" && reply.headers.contentType == "application/vnd.amazon.eventstream")
+            #expect(try await shop.jobs.create(.init(xAccount: "123456789012"), .init(text: "a")).text == "a")
+            let sent = await wire.sent
+            #expect(sent.map(\.target.reference) == [watch, jobs])
+            let signatures = sent.map { $0.headers[.authorization].first?.text.split(separator: "Signature=").last.map(String.init) }
+            #expect(signatures == [watched, made])
+            await #expect(throws: Shop.Failure.self) { _ = try await shop.jobs.create(.init(xAccount: "evil.example/"), .init(text: "a")) }
+            #expect(await wire.sent.count == 2)
+        }
+
+        @Test
+        func `the status and the headers of a stream are there before its first part`() async throws {
+            let line = try Amazon.EventStream.Event.event("line", payload: #"{"text":"a"}"#.utf8.map(Byte.init(bitPattern:))).message.bytes()
+            let watch = Self.shop(replying: line, as: "application/vnd.amazon.eventstream").watch
+            let reply = try await watch.getReply()
+            #expect(reply.status == .ok && reply.headers.contentType == "application/vnd.amazon.eventstream" && reply.headers.xShard == nil)
+            for stream in [reply.body, try await watch.get()] {
+                var lines: [Shop.Tail] = []
+                for try await line in stream { lines.append(line) }
+                #expect(lines == [.line(.init(text: "a"))])
+            }
         }
     }
 #endif

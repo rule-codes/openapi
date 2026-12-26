@@ -30,7 +30,7 @@ extension OpenAPI.Generator.Coverage.Route {
 
     private static let pathless = [
         "HTTP.Query", "HTTP.Body", "HTTP.Header", "HTTP.Cookie", "HTTP.Content", "HTTP.Segment.End(", "HTTP.Bearer",
-        "HTTP.Target.Origin(",
+        "HTTP.Target.Origin(", "HTTP.Target.Prefix(",
     ]
 
     static func routes(in source: String) -> [Self] {
@@ -41,7 +41,7 @@ extension OpenAPI.Generator.Coverage.Route {
             if let start = line.firstRange(of: answering), let last = routes.indices.last {
                 routes[last].replies += line[start.upperBound...].split(separator: ".self").prefix(1).map(String.init)
             }
-            if line.contains("extension ") { isStream = line.hasSuffix(": HTTP.Streaming {") }
+            if line.contains("extension ") { isStream = line.hasSuffix(": HTTP.Streaming {") || line.hasSuffix(": HTTP.Headed {") }
             guard line.contains(opening), line.hasSuffix("{") else { continue }
             var route = Self()
             route.isStream = isStream

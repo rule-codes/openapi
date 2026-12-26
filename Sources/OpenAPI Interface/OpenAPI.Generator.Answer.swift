@@ -12,7 +12,9 @@ extension OpenAPI.Generator {
 
 extension OpenAPI.Generator.Answer {
 
-    static func stream(_ part: String, or failure: String) -> Self {
-        Self(result: " -> HTTP.Stream<\(part), \(failure)>", body: nil, coder: nil)
+    static func stream(_ part: String, or failure: String, after headers: Coded?) -> Self {
+        let stream = "HTTP.Stream<\(part), \(failure)>"
+        guard let headers else { return Self(result: " -> \(stream)", body: nil, coder: nil) }
+        return Self(result: " -> HTTP.Reply.Message<\(headers.output), \(stream)>", body: " -> \(stream)", coder: headers)
     }
 }

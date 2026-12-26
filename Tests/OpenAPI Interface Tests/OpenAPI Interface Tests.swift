@@ -567,6 +567,31 @@ extension `OpenAPI Interface Tests` {
         #expect(try #require(output.types["Support"]).contains(#"public static let origins: [String] = ["https://files.shop.example"]"#))
         #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
     }
+
+    @Test(arguments: [
+        ("https://stream-api.{region}.shop.example/v2", "stream-"),
+        ("https://{x-account}.api.{region}.shop.example", "{x-account}."),
+        ("https://{X-Trace}.api.{region}.shop.example", nil),
+        ("https://{region}.api.{region}.shop.example", nil),
+        ("http://stream-api.{region}.shop.example", nil),
+        ("https://files.{region}.shop.example", nil),
+        ("https://api.{region}.shop.example/v2", nil),
+        ("https://stream.shop.example", nil),
+    ])
+    func `a server that is the first one with more before its host is a prefix of the client's origin`(url: String, prefix: String?) throws {
+        let parameters = #"[{"name": "X-Account", "in": "header", "required": true}, {"name": "X-Trace", "in": "header"}]"#
+        let text = """
+            {"openapi": "3.1.0", "info": {"title": "Shop", "version": "1"}, "servers": [{"url": "https://api.{region}.shop.example/v1"}],
+             "paths": {"/files": {"get": \(Self.operation(#""servers": [{"url": "\#(url)"}], "parameters": \#(parameters), "#))}}}
+            """
+        let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
+        let output = try OpenAPI.Generator(document, profile: .init(namespace: "Shop")).output()
+        let written = try #require(output.contracts["API.Files"])
+        #expect(written.contains("HTTP.Target.Prefix(") == (prefix != nil))
+        if let prefix { #expect(written.contains("        HTTP.Target.Prefix(\"\(prefix)\")\n    }")) }
+        #expect(written.contains("HTTP.Target.Origin(") == !url.contains("{"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: [written]).isComplete)
+    }
 }
 
 extension `OpenAPI Interface Tests` {

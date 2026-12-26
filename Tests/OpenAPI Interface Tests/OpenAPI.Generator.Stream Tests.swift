@@ -195,4 +195,40 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(markup.contains(#"[\#(layouts), "held": .init(payload: .value("Whole"))]"#))
         #expect(markup.contains("public static var parts: HTTP.Reply.Stream.Parts<Part> { .markup(Part.markup) }"))
     }
+
+    @Test
+    func `the headers and the status of a reply that is only a stream are given beside it`() throws {
+        let paths = { (headers: String, more: String) in
+            let reply = { (type: String) in #"{"description": "", "headers": {\#(headers)}, "content": {\#(Self.media(type, Self.part))}}"# }
+            let type = "application/vnd.amazon.eventstream"
+            return #"{"/tail": {"get": {"responses": {"200": \#(reply(type))\#(more.isEmpty ? "" : #", "\#(more)": \#(reply(type))"#)}}}}"#
+        }
+        let header = { (name: String) in #""\#(name)": {"schema": {"type": "string"}}"# }
+        let output = try Self.output(paths(header("X-Shard") + ", " + header("Content-Type"), "2XX"))
+        let text = Self.text(output)
+        let stream = "HTTP.Stream<Shop.Part, Shop.Failure>"
+        #expect(text.contains("func get() async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Tail.Reply.GetHeaders, \(stream)>"))
+        #expect(text.contains("public func get() async throws(Shop.Failure) -> \(stream) { try await self.contract.tail.get().body }"))
+        #expect(text.contains("public func getReply() async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Tail.Reply.GetHeaders, \(stream)>"))
+        #expect(text.contains("extension Shop.API.Tail.Get: HTTP.Headed {"))
+        #expect(text.contains("HTTP.Header.reply(Shop.API.Tail.Reply.GetHeaders.self)"))
+        #expect(text.contains("public var xShard: String?") && text.contains("public var contentType: String?"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).description.isEmpty)
+        let bare = try Self.output(paths("", ""))
+        #expect(OpenAPI.Generator.Coverage(output, sources: bare.contracts.map(\.element)).replies == ["GET /tail X-Shard", "GET /tail Content-Type"])
+
+        let told = Self.text(try Self.output(paths("", "2XX")))
+        #expect(told.contains("public static var headers: HTTP.Reply.Nothing { HTTP.Reply.Nothing() }"))
+        #expect(told.contains("HTTP.Reply.Message<HTTP.Reply.Nothing, \(stream)>"))
+        #expect(!Self.text(bare).contains("HTTP.Reply.Message<"))
+    }
+
+    @Test
+    func `a stream offered beside a whole reply keeps its call, for the whole reply has the headers`() throws {
+        let content = Self.media("text/event-stream", Self.part) + ", " + Self.whole
+        let paths = #"{"/chat": {"get": {"responses": {"200": {"description": "", "headers": {"X-Shard": {}}, "content": {\#(content)}}}}}}"#
+        let text = Self.text(try Self.output(paths))
+        #expect(text.contains("func getStream() async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("public func getReply()") && !text.contains("getStreamReply"))
+    }
 }

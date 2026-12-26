@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {"title": "Shop", "version": "1"},
   "servers": [
-    {"url": "https://api.shop.example/v1"},
+    {"url": "https://api.{region}.shop.example/v1", "variables": {"region": {"default": "eu"}}},
     {"url": "https://{shop_id}.{region}.shop.example/v1", "x-name": "own origin", "variables": {"shop_id": {"default": ""}, "region": {"default": "eu"}}}
   ],
   "paths": {
@@ -192,6 +192,31 @@
       "get": {
         "parameters": [{"name": "file_id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {"200": {"description": "", "headers": {"Content-Type": {"schema": {"type": "string"}}}, "content": {"*/*": {"schema": {"type": "string", "format": "binary"}}}}}
+      }
+    },
+    "/watch": {
+      "get": {
+        "servers": [{"url": "https://stream-api.{region}.shop.example/v1", "variables": {"region": {"default": "eu"}}}],
+        "responses": {
+          "200": {
+            "description": "",
+            "headers": {"X-Shard": {"schema": {"type": "string"}}, "Content-Type": {"schema": {"type": "string"}}},
+            "content": {"application/vnd.amazon.eventstream": {"schema": {"$ref": "#/components/schemas/tail"}}}
+          },
+          "2XX": {
+            "description": "",
+            "headers": {"X-Shard": {"schema": {"type": "string"}}, "Content-Type": {"schema": {"type": "string"}}},
+            "content": {"application/vnd.amazon.eventstream": {"schema": {"$ref": "#/components/schemas/tail"}}}
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "post": {
+        "servers": [{"url": "https://{x-account}.api.{region}.shop.example/v1", "variables": {"region": {"default": "eu"}, "x-account": {"default": ""}}}],
+        "parameters": [{"name": "X-Account", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/answer"}}}},
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/answer"}}}}}
       }
     }
   },

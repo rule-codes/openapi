@@ -1,36 +1,24 @@
 #if Compiled
-    public import Coder
-    public import HTTP
-    public import HTTP_Router_Reply
-    public import IETF_RFC_9562
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Sample: Sendable {
+        public struct Order: Sendable {
             package let contract: ShopContracts.API
-            package let sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>
+            package let orderId: String
         }
     }
 
     extension Shop.Path {
-        public func sample(_ sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) -> Shop.Path.Sample { .init(contract: contract, sampleId: sampleId) }
+        public func order(_ orderId: String) -> Shop.Path.Order { .init(contract: contract, orderId: orderId) }
     }
 
-    extension Shop.Path.Sample {
+    extension Shop.Path.Order {
         public func update(
-            _ query: ShopContracts.API.Samples.Request.UpdateQuery,
-            _ headers: ShopContracts.API.Samples.Request.UpdateHeaders,
-            _ request: ShopContracts.API.Samples.Request.Update
-        ) async throws(Shop.Failure) -> Shop.Sample {
-            try await self.contract.samples.update(sampleId: self.sampleId, query, headers, request).body
-        }
-
-        public func updateReply(
-            _ query: ShopContracts.API.Samples.Request.UpdateQuery,
-            _ headers: ShopContracts.API.Samples.Request.UpdateHeaders,
-            _ request: ShopContracts.API.Samples.Request.Update
-        ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Samples.Reply.UpdateHeaders, Shop.Sample> {
-            try await self.contract.samples.update(sampleId: self.sampleId, query, headers, request)
+            note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>? = nil,
+            filter: Shop.FilterForm? = nil,
+            created: ShopContracts.API.Orders.Request.Update.Created? = nil
+        ) async throws(Shop.Failure) -> Shop.Event {
+            try await self.contract.orders.update(orderId: self.orderId, ShopContracts.API.Orders.Request.Update(note: note, filter: filter, created: created))
         }
     }
 #endif

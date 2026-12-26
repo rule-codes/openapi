@@ -1,157 +1,90 @@
 #if Compiled
+    import Coder_Macros
     public import Form
+    public import Form_Macros
     public import HTTP
-    import HTTP_Router_Form
+    public import HTTP_Router
+    public import HTTP_Router_Form
     public import HTTP_Router_Interface
     public import HTTP_Router_Reply
-    public import HTTP_Router_XML
-    import IETF_RFC_9110
+    public import HTTP_Router_Stream
+    public import IETF_RFC_9110
     public import Interface
     public import Shop_Types
-    public import XML
 
-    extension ShopContracts {
+    extension ShopContracts.API {
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct API: API.Interface, Sendable {
+        public struct Watch: Watch.Interface, Sendable {
             public protocol Interface {
-                var counters: ShopContracts.API.Counters { get }
-                var orders: ShopContracts.API.Orders { get }
-                var status: ShopContracts.API.Status { get }
-                var files: ShopContracts.API.Files { get }
-                var grants: ShopContracts.API.Grants { get }
-                var samples: ShopContracts.API.Samples { get }
-                var chat: ShopContracts.API.Chat { get }
-                var tail: ShopContracts.API.Tail { get }
-                var selection: ShopContracts.API.Selection { get }
-                var alerts: ShopContracts.API.Alerts { get }
-                var raw: ShopContracts.API.Raw { get }
-                func assumeRole(_ request: ShopContracts.API.Request.AssumeRole) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole
+                func get() async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Watch.Reply.GetHeaders, HTTP.Stream<Shop.Tail, Shop.Failure>>
             }
         }
     }
 
-    extension ShopContracts.API: HTTP.Interface {}
+    extension ShopContracts.API.Watch: HTTP.Interface {}
 
-    extension ShopContracts.API.AssumeRole: HTTP.Operation {
+    extension ShopContracts.API.Watch.Get: HTTP.Headed {
+        public typealias Part = Shop.Tail
+
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
-            .post
-            "v1"
-            HTTP.Body.form(ShopContracts.API.Request.AssumeRole.self, in: .dotted, marks: ["Action": "AssumeRole", "Version": "1"])
+            .get
+            "v1/watch"
+            HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: "application/vnd.amazon.eventstream"))
+            HTTP.Target.Prefix("stream-")
         }
 
-        public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<ShopContracts.API.Reply.AssumeRole>, Shop.Failure.Refusal> {
-            .init(HTTP.Reply.XML(ShopContracts.API.Reply.AssumeRole.markup, as: "AssumeRoleResult", within: "AssumeRoleResponse"), or: Shop.Failure.refusal)
-        }
+        public static var stream: HTTP.Reply.Stream { .init(.messages()) }
+
+        public static var headers: HTTP.Header.Form<HTTP.Router.Response, ShopContracts.API.Watch.Reply.GetHeaders> { HTTP.Header.reply(ShopContracts.API.Watch.Reply.GetHeaders.self) }
     }
 
-    extension ShopContracts.API {
-        public enum Request {}
-    }
-
-    extension ShopContracts.API.Request {
-        public struct AssumeRole: Hashable, Sendable, Form.Coded {
-            public var role: String
-            public var tags: [ShopContracts.API.Request.AssumeRole.Tags]?
-
-            public init(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) {
-                self.role = role
-                self.tags = tags
-            }
-        }
-    }
-
-    extension ShopContracts.API {
+    extension ShopContracts.API.Watch {
         public enum Reply {}
     }
 
-    extension ShopContracts.API.Reply {
-        public struct AssumeRole: Hashable, Sendable, XML.Coded {
-            public var arn: String
+    extension ShopContracts.API.Watch.Reply {
+        public struct GetHeaders: Hashable, Sendable, HTTP.Header.Record {
+            public var xShard: String?
+            public var contentType: String?
 
-            public init(arn: String) {
-                self.arn = arn
+            public init(xShard: String? = nil, contentType: String? = nil) {
+                self.xShard = xShard
+                self.contentType = contentType
             }
         }
     }
 
-    extension ShopContracts.API {
-        public typealias Offered = Interface::Interface.Offer<
-            Interface::Interface.Empty<ShopContracts.API>,
-            Interface::Interface.Cons<
-                ShopContracts.API.Structure.counters,
-                Interface::Interface.Cons<
-                    ShopContracts.API.Structure.orders,
-                    Interface::Interface.Cons<
-                        ShopContracts.API.Structure.status,
-                        Interface::Interface.Cons<
-                            ShopContracts.API.Structure.samples,
-                            Interface::Interface.Cons<ShopContracts.API.Structure.chat, Interface::Interface.Cons<ShopContracts.API.Structure.raw, Interface::Interface.Empty<ShopContracts.API>>>
-                        >
-                    >
-                >
-            >
-        >
+    extension ShopContracts.API.Watch {
+        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Watch>, Interface::Interface.Empty<ShopContracts.API.Watch>>
     }
 
-    extension ShopContracts.API.Request.AssumeRole.Tags {
-        public static var fields: Shop.Choices<Self> {
-            .init(
-                read: { (node: Form.Node) throws(Form.Error) in
-                    Self(
-                        key: try Form.Member("Key", String.fields).read(from: node)
-                    )
-                },
-                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
-                    var members: [Form.Node.Member] = []
-                    try Form.Member("Key", String.fields).write(value.key, into: &members)
-                    node = Form.Node(record: members)
-                }
-            )
+    extension ShopContracts.API.Watch.Reply.GetHeaders {
+        public static var names: [String] { ["X-Shard", "Content-Type"] }
+        public static var lists: [String] { [] }
+        public static var prefixes: [String] { [] }
+
+        public init(values: Values, prefixed: [String: [String: String]]) {
+            self.init(xShard: values.xShard, contentType: values.contentType)
         }
+
+        public var values: Values { .init(xShard: xShard, contentType: contentType) }
+
+        public var prefixed: [String: [String: String]] { [:] }
     }
 
-    extension ShopContracts.API.Request.AssumeRole {
-        public static var fields: Shop.Choices<Self> {
-            .init(
-                read: { (node: Form.Node) throws(Form.Error) in
-                    Self(
-                        role: try Form.Member("Role", String.fields).read(from: node),
-                        tags: try Form.Member("Tags", Form.Optional(Form.Numbered(ShopContracts.API.Request.AssumeRole.Tags.fields, under: "member"))).read(from: node)
-                    )
-                },
-                write: { (value: Self, node: inout Form.Node) throws(Form.Error) in
-                    var members: [Form.Node.Member] = []
-                    try Form.Member("Role", String.fields).write(value.role, into: &members)
-                    try Form.Member("Tags", Form.Optional(Form.Numbered(ShopContracts.API.Request.AssumeRole.Tags.fields, under: "member"))).write(value.tags, into: &members)
-                    node = Form.Node(record: members)
-                }
-            )
-        }
-    }
+    extension ShopContracts.API.Watch.Reply.GetHeaders {
+        @Form(keys: .snake, arrays: .repeated)
+        public struct Values: Hashable, Sendable, Form.Coded {
+            @Named("X-Shard")
+            public var xShard: String?
+            @Named("Content-Type")
+            public var contentType: String?
 
-    extension ShopContracts.API.Request.AssumeRole {
-        public struct Tags: Hashable, Sendable, Form.Coded {
-            public var key: String
-
-            public init(key: String) {
-                self.key = key
+            public init(xShard: String? = nil, contentType: String? = nil) {
+                self.xShard = xShard
+                self.contentType = contentType
             }
-        }
-    }
-
-    extension ShopContracts.API.Reply.AssumeRole {
-        public static var markup: XML.Coder<Self> {
-            .init(
-                read: { (xml: XML) throws(XML.Error) in
-                    Self(
-                        arn: try XML.Member("Arn", String.markup).required(in: xml)
-                    )
-                },
-                write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member("Arn", String.markup).write(value.arn, into: &xml)
-                }
-            )
         }
     }
 #endif

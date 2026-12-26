@@ -8,7 +8,7 @@ extension OpenAPI.Generator.Output {
         }
     }
 
-    private static let answering = [": HTTP.Operation {", ": HTTP.Acknowledged {", ": HTTP.Streaming {"]
+    private static let answering = [": HTTP.Operation {", ": HTTP.Acknowledged {", ": HTTP.Streaming {", ": HTTP.Headed {"]
 
     private static func routes(in text: String) -> [(name: String, count: Int)] {
         var routes: [(name: String, count: Int)] = []

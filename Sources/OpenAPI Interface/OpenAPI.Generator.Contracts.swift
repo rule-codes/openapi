@@ -407,10 +407,20 @@ extension OpenAPI.Generator.Contracts {
         guard let stream = route.streamed else { return }
         let (name, streamSymbol) = (draft.streamed ?? draft.name, streamed ?? symbol)
         var used: Set<String> = []
+        var headers: OpenAPI.Generator.Answer.Coded?
+        if stream.isAlone, !route.headers.isEmpty {
+            let holder = "\(full).\(written.reply)"
+            let named = written.name("Headers", of: streamSymbol, isAlone: false)
+            written.replies.append(try types.headers(named, route.headers, in: holder, .reply).text)
+            used.insert(named)
+            headers = .headers("\(holder).\(named)")
+        } else if stream.isAlone, route.statuses.count > 1 {
+            headers = .nothing
+        }
         let encoding = stream.isMarkup ? OpenAPI.Generator.Encoding.xml : .json
         let part = try types.type(stream.schema, named: streamSymbol, in: "\(full).\(written.reply)", encoding, &written.replies, &used)
         if !stream.isMarkup, !part.hasPrefix("\(profile.namespace).") { written.codes = true }
-        add(name, streamSymbol, part, .stream(part, or: failure))
+        add(name, streamSymbol, part, .stream(part, or: failure, after: headers))
     }
 
     private mutating func root(_ draft: Draft) {
@@ -606,6 +616,9 @@ extension OpenAPI.Generator.Contracts {
             if stream.isMarkup {
                 reply += "\n    public static var parts: HTTP.Reply.Stream.Parts<Part> { .markup(Part.markup) }\n"
             }
+            if let headers = call.answer.coder {
+                reply += "\n    public static var headers: \(headers.type) { \(headers.value) }\n"
+            }
         } else if let coder = call.answer.coder {
             let failure = "\(profile.namespace).Failure"
             reply = """
@@ -616,15 +629,17 @@ extension OpenAPI.Generator.Contracts {
 
                 """
         }
-        let origin = call.route.origin.map { ["HTTP.Target.Origin(\(Name.literal($0)))"] } ?? []
-        let conformance = part != nil ? "HTTP.Streaming" : call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation"
+        let host =
+            call.route.prefix.map { "HTTP.Target.Prefix(\(Name.literal($0)))" } ?? call.route.origin.map { "HTTP.Target.Origin(\(Name.literal($0)))" }
+        let streaming = call.answer.coder == nil ? "HTTP.Streaming" : "HTTP.Headed"
+        let conformance = part != nil ? streaming : call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation"
         let declared = part.map { "    public typealias Part = \($0)\n\n" } ?? ""
         return """
             extension \(operation): \(conformance) {
             \(declared)\
                 @HTTP.Route<Input>.Builder
                 public static var route: HTTP.Route<Input> {
-            \((lines + parts + origin).map { "        \($0)\n" }.joined())    }
+            \((lines + parts + [host].compactMap(\.self)).map { "        \($0)\n" }.joined())    }
             \(reply)}
 
             """

@@ -60,6 +60,16 @@ A server of the description that has an `x-name` is a function of the namespace 
 Shop.origin(region: "us")     // "https://api.us.shop.example"
 ```
 
+An operation, or a path, with a server of its own is sent there. Where that server is a fixed address, the call goes to it, and `Shop.origins` lists each. Where it is the description's first server with more before the host, the call puts that before the host of the client's own origin, whatever that is:
+
+```json
+"/events": {"get": {"servers": [{"url": "https://stream-api.{region}.shop.example"}]}},
+"/jobs": {"get": {"servers": [{"url": "https://{x-account}.api.{region}.shop.example"}],
+                  "parameters": [{"name": "X-Account", "in": "header", "required": true}]}}
+```
+
+A variable there is a required header of the operation. A client of http-client sends these calls to the prefixed host without more; for a local stand-in, `client.origin(address, prefix: .omitted)` leaves the prefix out. Any other server that holds a variable is not read, and the call goes to the client's origin.
+
 ### Streamed replies
 
 Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl` and their other spellings), or as the messages of Amazon's event streams (`application/vnd.amazon.eventstream`), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
@@ -72,6 +82,16 @@ for try await part in try await openai.chat.completions.createStream(messages: m
 ```
 
 An operation whose only reply is a stream keeps its own name. The result is an `HTTP.Stream` of http-router, which says when it throws: at a refusal, a cut, an error in the stream, and a part that does not parse. The request is sent once.
+
+Where a reply that is only a stream declares headers, or more than one success status, the same call with `Reply` after its name gives them before the first part, as for any other reply, and the stream as its `body`:
+
+```swift
+let reply = try await shop.watch.getReply()
+reply.headers.xShard
+for try await line in reply.body { print(line) }
+```
+
+Where a stream is offered beside a whole reply, the whole reply gives the headers. A declared `Content-Type` is a header of an Amazon event stream, although the description states that type.
 
 The property `stream` of the request, a flag, is no field of either call: the streamed call sends `true` and the whole one `false`, so a vendor that streams unless told otherwise needs nothing extra. In a query, `false` is sent only where the description's default is `true`.
 

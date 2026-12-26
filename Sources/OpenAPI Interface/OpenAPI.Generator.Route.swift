@@ -14,6 +14,8 @@ extension OpenAPI.Generator {
 
         let origin: String?
 
+        let prefix: String?
+
         let words: [Word]
 
         var place: [String]
@@ -57,7 +59,7 @@ extension OpenAPI.Generator.Route {
 
     private static func isStated(_ name: String, by response: OpenAPI.Response) -> Bool {
         guard name.lowercased() == "content-type", let content = response.content else { return false }
-        return content.contains { !$0.0.contains("*") }
+        return content.contains { !$0.0.contains("*") && OpenAPI.Generator.Profile.Stream.Kind(media: $0.0) != .messages }
     }
 
     var streamed: Stream? { stream.stream }
@@ -125,7 +127,9 @@ extension OpenAPI.Generator.Route {
         }
         let told = profile.operations[key] == nil
         let word = told && !isNamed && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
-        let origin = (operation.servers ?? item.servers)?.first?.origin
+        let server = (operation.servers ?? item.servers)?.first
+        let origin = server?.origin
+        let required = Self.headers(parameters, omitting: profile.omitted).filter { $0.required == true }.map(\.name)
         let mark = streamed?.mark
         self.init(
             method: method,
@@ -134,6 +138,7 @@ extension OpenAPI.Generator.Route {
             fixed: parameters.compactMap(Self.fixed) + (mark?.isQuery == true ? mark?.fixedWhole.map { [$0] } ?? [] : []),
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
+            prefix: server?.prefix(before: schemas.document.servers?.first, knowing: required),
             words: words,
             place: Array(Self.place(words, profile).prefix(literals.count - (isAction && !holds ? 1 : 0))),
             name: name + word,
