@@ -1,40 +1,58 @@
 #if Compiled
-    public import Form
+    public import Coder
+    import Form_IETF_RFC_4122
     public import HTTP
-    public import HTTP_Router_Reply
+    import HTTP_Router
+    import HTTP_Router_Form
+    public import HTTP_Router_Interface
+    import IETF_RFC_9110
+    public import IETF_RFC_9562
+    public import Interface
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Orders: Sendable {
-            package let contract: ShopContracts.API
+    extension ShopContracts.API {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+        public struct Gates: Gates.Interface, Sendable {
+            public protocol Interface {
+                var all: ShopContracts.API.Gates.All { get }
+                var spare: ShopContracts.API.Gates.Spare { get }
+                func update(gateId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) async throws(Shop.Failure)
+                func delete(gateId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) async throws(Shop.Failure)
+                func open(gateId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) async throws(Shop.Failure)
+            }
         }
     }
 
-    extension Shop.Path {
-        public var orders: Shop.Path.Orders { .init(contract: contract) }
+    extension ShopContracts.API.Gates: HTTP.Interface {}
+
+    extension ShopContracts.API.Gates.Update: HTTP.Acknowledged {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .post
+            HTTP.Segments.Except("v1/gates/all")
+            "v1/gates"
+            HTTP.Segment.form(Coder::Coder.Text<IETF.RFC.`9562`.UUID>.self)
+        }
     }
 
-    extension Shop.Path.Orders {
-        public func list(
-            state: ShopContracts.API.Orders.Request.ListQuery.State? = nil,
-            tags: Shop.Joined<String>? = nil,
-            filter: Shop.FilterIndexedForm? = nil
-        ) async throws(Shop.Failure) -> [Shop.Order] {
-            try await self.contract.orders.list(ShopContracts.API.Orders.Request.ListQuery(state: state, tags: tags, filter: filter))
+    extension ShopContracts.API.Gates.Delete: HTTP.Acknowledged {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .delete
+            HTTP.Segments.Except("v1/gates/spare")
+            "v1/gates"
+            HTTP.Segment.form(Coder::Coder.Text<IETF.RFC.`9562`.UUID>.self)
         }
+    }
 
-        public func create(
-            _ headers: ShopContracts.API.Orders.Request.CreateHeaders,
-            _ request: ShopContracts.API.Orders.Request.Create
-        ) async throws(Shop.Failure) -> ShopContracts.API.Orders.Reply.CreateReply {
-            try await self.contract.orders.create(headers, request).body
-        }
-
-        public func createReply(
-            _ headers: ShopContracts.API.Orders.Request.CreateHeaders,
-            _ request: ShopContracts.API.Orders.Request.Create
-        ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Orders.Reply.CreateHeaders, ShopContracts.API.Orders.Reply.CreateReply> {
-            try await self.contract.orders.create(headers, request)
+    extension ShopContracts.API.Gates.Open: HTTP.Acknowledged {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .post
+            HTTP.Segments.Except("v1/gates/spare/open")
+            "v1/gates"
+            HTTP.Segment.form(Coder::Coder.Text<IETF.RFC.`9562`.UUID>.self)
+            "open"
         }
     }
 #endif

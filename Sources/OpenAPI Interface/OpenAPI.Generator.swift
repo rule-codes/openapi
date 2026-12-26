@@ -117,7 +117,8 @@ extension OpenAPI.Generator {
             reached: chain.reached,
             requests: contracts.requests,
             coding: contracts.coding,
-            formats: profile.known
+            formats: profile.known,
+            outer: profile.outer
         )
         return (output, refusals)
     }

@@ -24,6 +24,8 @@ extension OpenAPI.Generator {
 
         private(set) var offers = Offers()
 
+        private var shadows: Shadows?
+
         init(_ profile: Profile) {
             self.profile = profile
         }
@@ -35,6 +37,7 @@ extension OpenAPI.Generator.Contracts {
     typealias Name = OpenAPI.Generator.Name
     typealias Tree = OpenAPI.Generator.Tree
     typealias Route = OpenAPI.Generator.Route
+    typealias Shadows = OpenAPI.Generator.Shadows
     typealias Types = OpenAPI.Generator.Types
     typealias Body = OpenAPI.Generator.Body
 
@@ -64,6 +67,7 @@ extension OpenAPI.Generator.Contracts {
 
     mutating func write(with types: inout Types) throws(OpenAPI.Error) {
         let tree = try Tree(profile, &types.schemas, gaps: &gaps)
+        shadows = Shadows(tree, profile)
         try agree(tree, &types)
         for (place, schema) in unions.sorted(by: { $0.key < $1.key }) where kinds[place] == Self.union {
             kinds[place] = try types.scalar(schema, of: place.split(separator: "/").last.map { String($0.dropFirst().dropLast()) } ?? "")
@@ -570,6 +574,8 @@ extension OpenAPI.Generator.Contracts {
 
     private mutating func route(_ call: OpenAPI.Generator.Call, _ operation: String, _ parts: [String], _ part: String?) -> String {
         var lines = [".\(call.route.method.rawValue)"]
+        let taken = shadows?[call.route.key] ?? []
+        if !taken.isEmpty { lines.append("HTTP.Segments.Except(\(taken.map(Name.literal).joined(separator: ", ")))") }
         var literals = call.route.base.segments.map(\.description)
         var parameters = call.parameters[...]
         let marked = call.route.parameters.filter { $0.place == .path && $0.holdsSlashes }.map(\.name)

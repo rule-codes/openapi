@@ -6,6 +6,8 @@ extension OpenAPI.Generator {
 
         public var module: String?
 
+        public var outer: String?
+
         public var root: OpenAPI.Path
 
         public var spelling: Spelling
@@ -45,6 +47,7 @@ extension OpenAPI.Generator {
         public init(
             namespace: String,
             module: String? = nil,
+            outer: String? = nil,
             root: OpenAPI.Path = OpenAPI.Path([]),
             spelling: Spelling = Spelling(),
             operations: OpenAPI.Map<String> = [:],
@@ -66,6 +69,7 @@ extension OpenAPI.Generator {
         ) {
             self.namespace = namespace
             self.module = module
+            self.outer = outer
             self.root = root
             self.spelling = spelling
             self.operations = operations
@@ -99,6 +103,7 @@ extension OpenAPI.Generator.Profile {
             switch name {
             case "namespace": namespace = try member.text(at: place)
             case "module": profile.module = try member.text(at: place)
+            case "outer": profile.outer = try member.text(at: place)
             case "root": profile.root = try Self.path(member, at: place)
             case "spelling": profile.spelling = try Spelling(member, at: place)
             case "operations": profile.operations = try OpenAPI.Map(texts: member, at: place)

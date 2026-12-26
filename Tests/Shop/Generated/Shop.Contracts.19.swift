@@ -1,17 +1,26 @@
 #if Compiled
+    public import HTTP
+    public import HTTP_Router_Interface
+    import IETF_RFC_9110
+    public import Interface
     public import Shop_Types
 
-    extension Shop {
-        public struct Path: Sendable {
-            package let contract: ShopContracts.API
-
-            public init(_ api: ShopContracts.API) { contract = api }
+    extension ShopContracts.API.Gates.Spare {
+        @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+        public struct Open: Open.Interface, Sendable {
+            public protocol Interface {
+                func create() async throws(Shop.Failure)
+            }
         }
     }
 
-    extension Shop.Path {
-        public func assumeRole(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole {
-            try await self.contract.assumeRole(ShopContracts.API.Request.AssumeRole(role: role, tags: tags))
+    extension ShopContracts.API.Gates.Spare.Open: HTTP.Interface {}
+
+    extension ShopContracts.API.Gates.Spare.Open.Create: HTTP.Acknowledged {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .post
+            "v1/gates/spare/open"
         }
     }
 #endif

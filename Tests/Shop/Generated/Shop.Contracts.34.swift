@@ -1,22 +1,19 @@
 #if Compiled
     public import HTTP
-    public import HTTP_Router_Reply
     public import HTTP_Router_Stream
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Watch: Sendable {
+        public struct Selection: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
     extension Shop.Path {
-        public var watch: Shop.Path.Watch { .init(contract: contract) }
+        public var selection: Shop.Path.Selection { .init(contract: contract) }
     }
 
-    extension Shop.Path.Watch {
-        public func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Tail, Shop.Failure> { try await self.contract.watch.get().body }
-
-        public func getReply() async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Watch.Reply.GetHeaders, HTTP.Stream<Shop.Tail, Shop.Failure>> { try await self.contract.watch.get() }
+    extension Shop.Path.Selection {
+        public func create() async throws(Shop.Failure) -> HTTP.Stream<Shop.Selection, Shop.Failure> { try await self.contract.selection.create() }
     }
 #endif

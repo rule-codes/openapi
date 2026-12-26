@@ -31,7 +31,8 @@ extension OpenAPI.Generator.Output {
             var files: OpenAPI.Map<String> = [:]
             let passed = passed(declarations).subtracting(below)
             below.formUnion(passed)
-            if isTop && number > 0 || !passed.isEmpty { files["Exports"] = Self.exports((isTop ? lower.dropLast() : []) + passed) }
+            let outside = number == 0 ? passed.union(outer.map { [Self.imported($0)] } ?? []) : passed
+            if isTop && number > 0 || !outside.isEmpty { files["Exports"] = Self.exports((isTop ? lower.dropLast() : []) + outside) }
             if number == 0, let support = self.types["Support"], !support.isEmpty { files["Support"] = scope.text(support) }
             for (name, text) in Self.packed(declarations, into: limit, named: "Types", scope) { files[name] = text }
             if files.isEmpty { files["Support"] = "extension \(namespace) {}\n" }

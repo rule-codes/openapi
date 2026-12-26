@@ -189,6 +189,28 @@
             #expect(try Shop.API.router.call(for: sent) == call)
         }
 
+        private static let gate = "2c4d1f44-4f7b-4b2f-9f6e-7b5b4f5a1234"
+
+        @Test(arguments: [
+            (Shop.API.Call.gates(.update(.init(gateId: .init(text: gate)))), HTTP.Method.post, "/v1/gates/\(gate)"),
+            (Shop.API.Call.gates(.delete(.init(gateId: .init(text: gate)))), .delete, "/v1/gates/\(gate)"),
+            (Shop.API.Call.gates(.open(.init(gateId: .init(text: gate)))), .post, "/v1/gates/\(gate)/open"),
+            (Shop.API.Call.gates(.all(.create(.init()))), .post, "/v1/gates/all"),
+            (Shop.API.Call.gates(.spare(.delete(.init()))), .delete, "/v1/gates/spare"),
+            (Shop.API.Call.gates(.spare(.open(.create(.init())))), .post, "/v1/gates/spare/open"),
+        ])
+        func `a fixed word wins over a parameter at the same place, and each operation is read back`(
+            call: Shop.API.Call,
+            method: HTTP.Method,
+            path: String
+        ) throws {
+            let request = try HTTP.request(Shop.API.self, for: call)
+
+            #expect(request.method == method)
+            #expect(request.target.reference == path)
+            #expect(try HTTP.route(Shop.API.self, request) == call)
+        }
+
         @Test
         func `a number outside its type is refused with its place`() throws {
             func refusal(_ text: String) -> String {
@@ -293,6 +315,7 @@
                 ModelContextProtocol.Server.Tool.tools(of: api).map(\.definition.name) == [
                     "counters_update", "orders_list", "orders_create", "orders_update", "orders_notes_get", "orders_progress_get",
                     "status_get", "samples_update", "chat_create", "raw_head", "jobs_create",
+                    "gates_update", "gates_delete", "gates_open", "gates_all_create", "gates_spare_delete", "gates_spare_open_create",
                 ]
             )
         }
@@ -327,7 +350,7 @@
         @Test
         func `the generated contract is offered as subcommands`() async throws {
             let api = Self.shop(replying: #"{"object":"buyer","name":"Ada"}"#, as: "application/json").contract
-            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw", "jobs"])
+            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw", "jobs", "gates"])
             let arguments = ["chat", "create", "--request", #"{"question":"who"}"#]
             let answer = try await Command.Invocation.parse(arguments, of: api, name: "shop").run()
             #expect(try JSON.parse(answer) == Shop.Buyer(name: "Ada").json)

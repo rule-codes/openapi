@@ -1118,4 +1118,24 @@ extension `OpenAPI Interface Tests` {
         let profile = OpenAPI.Generator.Profile(namespace: "Mall.Shop", module: "Mall Shop")
         #expect(try Self.output(paths: paths, profile: profile).modules().map(\.name) == ["Mall Shop Types", "Mall Shop"])
     }
+
+    @Test
+    func `the module that declares the outer namespace is exported by the lowest module of types`() throws {
+        let paths = "{\"/items\": {\"get\": \(Self.operation())}}"
+        let value = try IETF.RFC.`8259`.Decode.parse(#"{"namespace": "Mall.Shop", "module": "Mall Shop", "outer": "Mall Publications"}"#.utf8.map { Byte($0) })
+        let profile = try OpenAPI.Generator.Profile(value)
+        let modules = try Self.output(paths: paths, profile: profile).modules()
+        #expect(profile.outer == "Mall Publications")
+        #expect(modules.first?.files["Exports"] == "@_exported public import Mall_Publications\n")
+    }
+
+    @Test
+    func `a route with a parameter states the paths that a fixed word takes from it, of its own method`() throws {
+        let place = #"{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}"#
+        let taken = #"{"responses": {"204": {"description": ""}}}"#
+        let taking = #"{"parameters": [\#(place)], "responses": {"204": {"description": ""}}}"#
+        let paths = #"{"/items/{id}": {"post": \#(taking), "get": \#(taking)}, "/items/all": {"post": \#(taken)}}"#
+        let text = try #require(try Self.output(paths: paths, profile: .init(namespace: "Shop")).contracts["API.Items"])
+        #expect(text.ranges(of: "HTTP.Segments.Except(\"items/all\")").count == 1)
+    }
 }

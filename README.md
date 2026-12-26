@@ -26,7 +26,9 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `<Namespace> Calls 1`, `2` and so on, only where the chain of calls is long: the first with the root contract and the beginning of the chain, each next one with the steps that follow.
 - `<Namespace>`, the root contract `<Namespace>.API`, the areas that have no module of their own, and the chain of calls, or its last part. It exports the others, so a user imports this one alone.
 
-The types of a namespace within another, such as `Google.PubSub`, stand in `Google PubSub Types`. The vendor's package declares a target for each folder and offers one product of `<Namespace>`. It declares `enum <Namespace>` in the lowest module of types (`<Namespace> Types 1`, or `<Namespace> Types` where there is one) and its failure type in `<Namespace> Types`.
+The types of a namespace within another, such as `Google.PubSub`, stand in `Google PubSub Types`. The vendor's package declares a target for each folder and offers one product of `<Namespace>`. It declares `enum <Namespace>` in the lowest module of types (`<Namespace> Types 1`, or `<Namespace> Types` where there is one) and its failure type in `<Namespace> Types`. Where another package declares the outer namespace (`Google` in `Google.PubSub`), the profile names its module as `"outer"`, and the lowest module of types exports it.
+
+A fixed word wins over a parameter at the same place, whatever the order of the description: the route with the parameter states `HTTP.Segments.Except` with the paths of the routes of the same method that win over it.
 
 Each module of contracts declares a type of its own that holds them. `Shop.API.Orders` is another name of `ShopContracts1.Orders`, and an extension of either is one of both. A user of one area alone imports `Shop Contracts 1` and writes the second name; which number an area has can change when the package is generated again.
 

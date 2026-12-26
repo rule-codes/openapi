@@ -1,19 +1,19 @@
 #if Compiled
-    public import HTTP
-    public import HTTP_Router_Stream
+    public import Byte
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Tail: Sendable {
+    extension Shop.Path.Files.Item {
+        public struct Content: Sendable {
             package let contract: ShopContracts.API
+            package let fileId: String
         }
     }
 
-    extension Shop.Path {
-        public var tail: Shop.Path.Tail { .init(contract: contract) }
+    extension Shop.Path.Files.Item {
+        public var content: Shop.Path.Files.Item.Content { .init(contract: contract, fileId: fileId) }
     }
 
-    extension Shop.Path.Tail {
-        public func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Tail, Shop.Failure> { try await self.contract.tail.get() }
+    extension Shop.Path.Files.Item.Content {
+        public func get() async throws(Shop.Failure) -> [Byte] { try await self.contract.files.content.get(fileId: self.fileId) }
     }
 #endif

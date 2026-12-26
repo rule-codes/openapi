@@ -1,22 +1,17 @@
 #if Compiled
-    public import HTTP
-    public import HTTP_Router
-    public import HTTP_Router_Multipart
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Files: Sendable {
+    extension Shop {
+        public struct Path: Sendable {
             package let contract: ShopContracts.API
+
+            public init(_ api: ShopContracts.API) { contract = api }
         }
     }
 
     extension Shop.Path {
-        public var files: Shop.Path.Files { .init(contract: contract) }
-    }
-
-    extension Shop.Path.Files {
-        public func create(file: HTTP.Body.Multipart.File, purpose: String) async throws(Shop.Failure) -> Shop.Attachment {
-            try await self.contract.files.create(ShopContracts.API.Files.Request.Create(file: file, purpose: purpose))
+        public func assumeRole(role: String, tags: [ShopContracts.API.Request.AssumeRole.Tags]? = nil) async throws(Shop.Failure) -> ShopContracts.API.Reply.AssumeRole {
+            try await self.contract.assumeRole(ShopContracts.API.Request.AssumeRole(role: role, tags: tags))
         }
     }
 #endif
