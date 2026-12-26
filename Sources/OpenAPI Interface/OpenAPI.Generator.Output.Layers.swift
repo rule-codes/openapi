@@ -49,12 +49,13 @@ extension OpenAPI.Generator.Output.Layers {
 
     private static func named(_ text: some StringProtocol, in space: String) -> Set<String> {
         var names: Set<String> = []
-        var before: Character?
-        for piece in text.split(separator: "\(space).", omittingEmptySubsequences: false) {
-            defer { before = piece.last ?? "." }
-            guard let last = before else { continue }
-            let name = piece.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
-            if !name.isEmpty, !last.isLetter, !last.isNumber, last != "_", last != "." { names.insert(String(name)) }
+        for range in text.ranges(of: "\(space).") {
+            if range.lowerBound > text.startIndex {
+                let before = text[text.index(before: range.lowerBound)]
+                if before.isLetter || before.isNumber || before == "_" || before == "." { continue }
+            }
+            let name = text[range.upperBound...].prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+            if !name.isEmpty { names.insert(String(name)) }
         }
         return names
     }

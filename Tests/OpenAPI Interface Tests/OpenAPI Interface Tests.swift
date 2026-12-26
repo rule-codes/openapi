@@ -375,6 +375,15 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a type whose name ends in the namespace is not read as a shorter type`() {
+        let text = String(repeating: " ", count: 100)
+        let layers = OpenAPI.Generator.Output.Layers(["Types.Apple": text, "Types.Tool": text, "Types.ToolShop": text], of: "Shop", within: 1)
+
+        #expect(layers.used(in: "try Shop.ToolShop.coder.parse(json: json)") == [0, layers.layer("ToolShop")])
+        #expect(layers.layer("Tool") != 0 && layers.layer("Tool") != layers.layer("ToolShop"))
+    }
+
+    @Test
     func `only the property that closes a loop of types is stored indirectly`() throws {
         let output = try Self.output(
             paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
