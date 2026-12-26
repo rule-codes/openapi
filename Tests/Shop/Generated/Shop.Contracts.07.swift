@@ -10,7 +10,8 @@
     public import HTTP_Router_Stream
     import IETF_RFC_9110
     public import Interface
-    import JSON
+    public import JSON
+    public import JSON_Macros
     public import Shop_Types
 
     extension ShopContracts.API {
@@ -75,10 +76,12 @@
         public struct Create: Hashable, Sendable, HTTP.Body.Multipart.Upload {
             public var file: HTTP.Body.Multipart.File
             public var purpose: String
+            public var meta: Shop.Encoded<ShopContracts.API.Files.Request.Create.Values.Meta>?
 
-            public init(file: HTTP.Body.Multipart.File, purpose: String) {
+            public init(file: HTTP.Body.Multipart.File, purpose: String, meta: Shop.Encoded<ShopContracts.API.Files.Request.Create.Values.Meta>? = nil) {
                 self.file = file
                 self.purpose = purpose
+                self.meta = meta
             }
         }
     }
@@ -99,28 +102,43 @@
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Files>, Interface::Interface.Empty<ShopContracts.API.Files>>
     }
 
+    extension ShopContracts.API.Files.Request.Create.Values {
+        @Coded(keys: .snake, nulls: .omitted)
+        public struct Meta: Hashable, Sendable, JSON.Coded {
+            public var note: String?
+
+            public init(note: String? = nil) {
+                self.note = note
+            }
+        }
+    }
+
     extension ShopContracts.API.Files.Request.Create {
         public init?(values: Values, files: [String: [HTTP.Body.Multipart.File]]) {
             guard let file = files["file"]?.first else { return nil }
-            self.init(file: file, purpose: values.purpose)
+            self.init(file: file, purpose: values.purpose, meta: values.meta)
         }
 
-        public var values: Values { .init(purpose: purpose) }
+        public var values: Values { .init(purpose: purpose, meta: meta) }
 
         public var files: [String: [HTTP.Body.Multipart.File]] {
             var parts: [String: [HTTP.Body.Multipart.File]] = [:]
             parts["file"] = [file]
             return parts
         }
+
+        public static var contentTypes: [String: String] { ["meta": "application/json"] }
     }
 
     extension ShopContracts.API.Files.Request.Create {
         @Form(keys: .snake, arrays: .repeated)
         public struct Values: Hashable, Sendable, Form.Coded {
             public var purpose: String
+            public var meta: Shop.Encoded<ShopContracts.API.Files.Request.Create.Values.Meta>?
 
-            public init(purpose: String) {
+            public init(purpose: String, meta: Shop.Encoded<ShopContracts.API.Files.Request.Create.Values.Meta>? = nil) {
                 self.purpose = purpose
+                self.meta = meta
             }
         }
     }

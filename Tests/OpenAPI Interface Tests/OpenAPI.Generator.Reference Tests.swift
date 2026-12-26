@@ -33,7 +33,7 @@ extension `OpenAPI.Generator.Reference Tests` {
 extension `OpenAPI.Generator.Reference Tests` {
 
     @Test
-    func `a query, a form and a multipart body refer to the one type of a named object`() throws {
+    func `a query and a form refer to the one form type of a named object, and a multipart body sends it as JSON`() throws {
         let search = ##"""
             {"get": {"parameters": [{"name": "target", "in": "query", "schema": {"$ref": "#/components/schemas/Target"}}],
              "responses": {}}}
@@ -46,8 +46,9 @@ extension `OpenAPI.Generator.Reference Tests` {
         let text = Shop.all(output).joined()
 
         #expect(text.ranges(of: "struct TargetForm:").count == 1)
-        #expect(text.ranges(of: "public var target: Shop.TargetForm?").count == 5)
-        #expect(!text.contains("struct Target:"))
+        #expect(text.ranges(of: "public var target: Shop.TargetForm?").count == 3)
+        #expect(text.ranges(of: "public var target: Shop.Encoded<Shop.Target>?").count == 2)
+        #expect(text.ranges(of: "struct Target:").count == 1)
     }
 
     @Test

@@ -14,6 +14,8 @@ extension OpenAPI.Generator.Support {
 
         case joined
 
+        case encoded
+
         case alternatives
 
         case choices
@@ -36,6 +38,7 @@ extension OpenAPI.Generator.Support.Part {
         case .looped: "Looped"
         case .change: "Change"
         case .joined: "Joined"
+        case .encoded: "Encoded"
         case .alternatives: "Alternatives"
         case .choices: "Choices"
         case .has, .read, .markup: nil
@@ -52,12 +55,58 @@ extension OpenAPI.Generator.Support.Part {
         case .looped: Self.looped(space)
         case .change: Self.change(space)
         case .joined: Self.joined(space)
+        case .encoded: Self.encoded(space)
         case .alternatives: Self.alternatives(space)
         case .choices: Self.choices(space)
         case .has: Self.has(space)
         case .read: Self.read(space)
         case .markup: Self.markup(space)
         }
+    }
+
+    private static func encoded(_ space: String) -> String {
+        """
+        extension \(space) {
+            public struct Encoded<Value: JSON.Coded & Hashable & Sendable>: Hashable, Sendable {
+                public var value: Value
+
+                public init(_ value: Value) { self.value = value }
+            }
+        }
+
+        extension \(space).Encoded: Form.Coded {
+            public struct Fields: Form.Coding, Hashable, Sendable {
+                public init() {}
+            }
+
+            public static var fields: Fields { Fields() }
+        }
+
+        extension \(space).Encoded.Fields {
+            public typealias Input = Form.Node
+            public typealias Output = \(space).Encoded<Value>
+            public typealias Buffer = Form.Node
+            public typealias Failure = Form.Error
+
+            public var shape: Form.Shape { String.fields.shape }
+
+            public func parse(_ input: inout Form.Node) throws(Form.Error) -> \(space).Encoded<Value> {
+                guard case .value(let text) = input else { throw .shape(path: [], expected: "a text of JSON") }
+                do throws(JSON.Error) {
+                    return .init(try Value(jsonString: text))
+                } catch {
+                    throw .invalid(path: [], value: text, expected: "\\(Value.self)")
+                }
+            }
+
+            public func serialize(_ output: borrowing \(space).Encoded<Value>, into buffer: inout Form.Node) throws(Form.Error) {
+                var bytes: [UInt8] = []
+                JSON.Encode.encode(output.value.json.value, into: &bytes)
+                buffer = .value(String(decoding: bytes, as: UTF8.self))
+            }
+        }
+
+        """
     }
 
     private static func has(_ space: String) -> String {

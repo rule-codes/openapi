@@ -6,7 +6,7 @@ extension OpenAPI.Generator {
 
         case record(Shape, Encoding, media: String)
 
-        case upload(Shape, files: [(name: String, isList: Bool)], Encoding)
+        case upload(Shape, files: [(name: String, isList: Bool)], Encoding, json: Set<String>)
 
         case value(JSON_Schema, media: String)
 
@@ -110,12 +110,22 @@ extension OpenAPI.Generator.Body {
             }
         }
         let styles = (media.encoding ?? [:]).map { _, encoding in encoding.style }
-        return .upload(shape, files: files, OpenAPI.Generator.Encoding(styles))
+        var json: Set<String> = []
+        for (name, property) in shape.properties where !files.contains(where: { $0.name == name }) {
+            let stated = media.encoding?[name]
+            guard stated?.style == nil, stated?.explode == nil else { continue }
+            if let type = stated?.type {
+                if type.contains("json") { json.insert(name) }
+            } else if try schemas.isObject(property) {
+                json.insert(name)
+            }
+        }
+        return .upload(shape, files: files, OpenAPI.Generator.Encoding(styles), json: json)
     }
 
     var shape: OpenAPI.Generator.Shape? {
         switch self {
-        case .record(let shape, _, _), .upload(let shape, _, _), .query(let shape): shape
+        case .record(let shape, _, _), .upload(let shape, _, _, _), .query(let shape): shape
         case .none, .value, .markup, .raw, .media, .other: nil
         }
     }
@@ -123,7 +133,7 @@ extension OpenAPI.Generator.Body {
     mutating func remove(_ property: String) {
         switch self {
         case .record(let shape, let encoding, let media): self = .record(shape.without(property), encoding, media: media)
-        case .upload(let shape, let files, let encoding): self = .upload(shape.without(property), files: files, encoding)
+        case .upload(let shape, let files, let encoding, let json): self = .upload(shape.without(property), files: files, encoding, json: json)
         case .none, .value, .query, .markup, .raw, .media, .other: break
         }
     }

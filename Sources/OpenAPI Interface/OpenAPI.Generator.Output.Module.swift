@@ -31,7 +31,7 @@ extension OpenAPI.Generator.Output {
                     return declaration
                 }
             var files: OpenAPI.Map<String> = [:]
-            let passed = passed(declarations).subtracting(below)
+            let passed = passed(declarations).subtracting(below).subtracting([lower[number]])
             below.formUnion(passed)
             let outside = number == 0 ? passed.union(outer.map { [Self.imported($0)] } ?? []) : passed
             if isTop && number > 0 || !outside.isEmpty { files["Exports"] = Self.exports((isTop ? lower.dropLast() : []) + outside) }
@@ -99,7 +99,7 @@ extension OpenAPI.Generator.Output {
     }
 
     private static func exports(_ modules: some Swift::Sequence<String>) -> String {
-        modules.sorted().map { "@_exported public import \($0)\n" }.joined()
+        Set(modules).sorted().map { "@_exported public import \($0)\n" }.joined()
     }
 
     private static func sizes(_ contracts: OpenAPI.Map<String>) -> OpenAPI.Map<Int> {

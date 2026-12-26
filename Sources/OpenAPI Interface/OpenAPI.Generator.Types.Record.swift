@@ -3,6 +3,7 @@ extension OpenAPI.Generator.Types {
     struct Record {
         let text: String
         let parameters: [Parameter]
+        var fields: [Field] = []
     }
 }
 
@@ -13,12 +14,13 @@ extension OpenAPI.Generator.Types {
         _ shape: Shape,
         in holder: String,
         _ encoding: Encoding,
-        joined: Set<String> = []
+        joined: Set<String> = [],
+        json: Set<String> = []
     ) throws(OpenAPI.Error) -> Record {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
         var body: [String] = []
-        let all = try fields(shape, in: full, encoding, joined, &body)
+        let all = try fields(shape, in: full, encoding, joined, json, &body)
         let defaulted = { (field: OpenAPI.Generator.Types.Field) in field.isRest || field.prefix != nil }
         let fields = all.filter { !$0.optional && !defaulted($0) } + all.filter(\.optional) + all.filter(defaulted)
         var text = encoding.attribute.map { "    \($0)\n" } ?? ""
@@ -56,7 +58,7 @@ extension OpenAPI.Generator.Types {
         text += "    }\n"
         hoist((encoding.isWritten ? [try coding(fields, of: shape, encoding)] : []) + body, into: full)
         conceal(parameters, in: full)
-        return Record(text: text, parameters: parameters)
+        return Record(text: text, parameters: parameters, fields: fields)
     }
 
     private mutating func fields(
@@ -64,6 +66,7 @@ extension OpenAPI.Generator.Types {
         in full: String,
         _ encoding: Encoding,
         _ joined: Set<String>,
+        _ json: Set<String>,
         _ body: inout [String]
     ) throws(OpenAPI.Error) -> [Field] {
         var fields: [Field] = []
@@ -80,6 +83,13 @@ extension OpenAPI.Generator.Types {
             labels.insert(name)
             if encoding.isForm, let prefix = Shape(schema).prefix {
                 fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix, isSensitive: shape.isSensitive || isSensitive))
+                continue
+            }
+            if json.contains(key) {
+                let type = try type(schema, named: key, in: full, .json, &body, &used)
+                let optional = try schemas.nullable(schema) || !shape.required.contains(key)
+                let encoded = "\(space).Encoded<\(type)>"
+                fields.append(Field(key: key, name: name, type: encoded, optional: optional, isSensitive: shape.isSensitive || isSensitive))
                 continue
             }
             if let constant = try constant(key, of: shape, in: full, encoding, &body, &used) {
@@ -154,7 +164,8 @@ extension OpenAPI.Generator.Types {
         _ shape: Shape,
         files: [(name: String, isList: Bool)],
         in holder: String,
-        _ encoding: Encoding
+        _ encoding: Encoding,
+        json: Set<String> = []
     ) throws(OpenAPI.Error) -> Record {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
@@ -165,7 +176,7 @@ extension OpenAPI.Generator.Types {
         }
         let filedNames = Set(files.map(\.name))
         rest.required.removeAll(where: filedNames.contains)
-        let values = try record("Values", rest, in: full, encoding)
+        let values = try record("Values", rest, in: full, encoding, json: json)
         var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files"])
         let parts = files.map { file in
             let name = Name.Free(reserved: labels)(Name(file.name).property)
@@ -219,6 +230,8 @@ extension OpenAPI.Generator.Types {
             }
         }
         members += parts.isEmpty ? "    }\n" : "        return parts\n    }\n"
+        let typed = shape.properties.names.filter(json.contains).map { "\(Name.literal($0)): \"application/json\"" }
+        if !typed.isEmpty { members += "\n    public static var contentTypes: [String: String] { [\(typed.joined(separator: ", "))] }\n" }
         hoist([members, values.text], into: full)
         conceal(parameters, in: full)
         return Record(text: text, parameters: parameters)
@@ -249,7 +262,9 @@ extension OpenAPI.Generator.Types {
         let own = ["values", "prefixed", "names", "lists", "prefixes"]
         var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(own)
         let fields = prefixes.map { prefix in
-            let name = Name.Free(reserved: labels, word: "Fields")(Name(prefix).property)
+            let family = prefix + "*"
+            keys.insert(family)
+            let name = Name.Free(reserved: labels, word: "Fields")(profile.properties[family] ?? Name(prefix).property)
             labels.insert(name)
             return (prefix: prefix, label: Name.escaped(name))
         }

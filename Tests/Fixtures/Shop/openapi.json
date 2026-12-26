@@ -76,7 +76,8 @@
       "post": {
         "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object", "required": ["file", "purpose"], "properties": {
           "file": {"type": "string", "format": "binary"},
-          "purpose": {"type": "string"}
+          "purpose": {"type": "string"},
+          "meta": {"type": "object", "properties": {"note": {"type": "string"}}}
         }}}}},
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/attachment"}}}}}
       }
@@ -235,7 +236,10 @@
       "post": {"responses": {"204": {"description": ""}}}
     },
     "/gates/spare": {
-      "delete": {"responses": {"204": {"description": ""}}}
+      "delete": {
+        "parameters": [{"name": "keys", "in": "query", "schema": {"type": "array", "items": {"type": "string"}}}],
+        "responses": {"204": {"description": ""}}
+      }
     },
     "/gates/spare/open": {
       "post": {"responses": {"204": {"description": ""}}}

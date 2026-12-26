@@ -71,6 +71,33 @@
         }
 
         @Test
+        func `an empty list of a call that deletes is refused before the call is sent`() throws {
+            #expect(
+                throws: HTTP.Router.Error.refused(.init(.query("keys"), expected: "a list of at least 1", reason: "too few"))
+            ) {
+                try Shop.API.router.request(for: .gates(.spare(.delete(.init(keys: [])))))
+            }
+            #expect(try Shop.API.router.request(for: .gates(.spare(.delete(.init())))).target.reference == "/v1/gates/spare")
+            #expect(
+                try Shop.API.router.request(for: .gates(.spare(.delete(.init(keys: ["a"]))))).target.reference == "/v1/gates/spare?keys=a"
+            )
+        }
+
+        @Test
+        func `an object of a multipart body is sent as one part of JSON and read back`() throws {
+            let file = HTTP.Body.Multipart.File(name: "a.txt", content: [])
+            let call = Shop.API.Call.files(.create(.init(file: file, purpose: "batch", meta: .init(.init(note: "hi")))))
+            var sent = try Shop.API.router.request(for: call)
+            let text = Self.text(sent)
+
+            #expect(text.contains(#"name="meta""#))
+            #expect(text.contains("Content-Type: application/json"))
+            #expect(text.contains(#"{"note":"hi"}"#))
+            #expect(!text.contains("meta[note]"))
+            #expect(try Shop.API.router.parse(&sent) == call)
+        }
+
+        @Test
         func `a request holds an expandable, a value of its own type, a header record and Base64`() throws {
             let first = Shop.Order(id: "1", buyer: .id("7"))
             let request = Shop.API.Orders.Request.Create(

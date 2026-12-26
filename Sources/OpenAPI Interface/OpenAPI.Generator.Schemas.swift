@@ -159,6 +159,29 @@ extension OpenAPI.Generator.Schemas {
 
     mutating func kind(_ schema: JSON_Schema) throws(OpenAPI.Error) -> JSON_Schema.Kind? { try shape(schema).kind }
 
+    mutating func isObject(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let shape = try shape(schema)
+        guard shape.members.isEmpty else {
+            var objects = 0
+            for member in shape.members {
+                let kind = try kind(member)
+                guard kind == .object || kind == .null else { return false }
+                if kind == .object { objects += 1 }
+            }
+            return objects > 0
+        }
+        return shape.kind == .object
+    }
+
+    mutating func minimumItems(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Int? {
+        let shape = try shape(schema)
+        if let least = shape.minimumItems { return least }
+        for member in shape.members {
+            if let least = try self.shape(member).minimumItems { return least }
+        }
+        return nil
+    }
+
     mutating func alternatives(
         _ shape: OpenAPI.Generator.Shape
     ) throws(OpenAPI.Error) -> (members: [JSON_Schema], clears: Bool) {

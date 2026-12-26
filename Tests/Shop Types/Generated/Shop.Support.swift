@@ -105,6 +105,46 @@
     }
 
     extension Shop {
+        public struct Encoded<Value: JSON.Coded & Hashable & Sendable>: Hashable, Sendable {
+            public var value: Value
+
+            public init(_ value: Value) { self.value = value }
+        }
+    }
+
+    extension Shop.Encoded: Form.Coded {
+        public struct Fields: Form.Coding, Hashable, Sendable {
+            public init() {}
+        }
+
+        public static var fields: Fields { Fields() }
+    }
+
+    extension Shop.Encoded.Fields {
+        public typealias Input = Form.Node
+        public typealias Output = Shop.Encoded<Value>
+        public typealias Buffer = Form.Node
+        public typealias Failure = Form.Error
+
+        public var shape: Form.Shape { String.fields.shape }
+
+        public func parse(_ input: inout Form.Node) throws(Form.Error) -> Shop.Encoded<Value> {
+            guard case .value(let text) = input else { throw .shape(path: [], expected: "a text of JSON") }
+            do throws(JSON.Error) {
+                return .init(try Value(jsonString: text))
+            } catch {
+                throw .invalid(path: [], value: text, expected: "\(Value.self)")
+            }
+        }
+
+        public func serialize(_ output: borrowing Shop.Encoded<Value>, into buffer: inout Form.Node) throws(Form.Error) {
+            var bytes: [UInt8] = []
+            JSON.Encode.encode(output.value.json.value, into: &bytes)
+            buffer = .value(String(decoding: bytes, as: UTF8.self))
+        }
+    }
+
+    extension Shop {
         public struct Joined<Element: Hashable & Sendable & Form.Coded>: Hashable, Sendable, ExpressibleByArrayLiteral {
             public var elements: [Element]
 

@@ -1,0 +1,111 @@
+import Testing
+
+@testable import OpenAPI_Interface
+
+@Suite struct `OpenAPI.Generator.Contracts Tests` {}
+
+extension `OpenAPI.Generator.Contracts Tests` {
+
+    static func asked(_ name: String, _ schema: String) -> String {
+        #"{"name": "\#(name)", "in": "query", "schema": \#(schema)}"#
+    }
+
+    static func text(_ output: OpenAPI.Generator.Output) -> String {
+        output.modules().flatMap { $0.files.map(\.element) }.joined()
+    }
+
+    static func call(_ method: String, _ path: String, _ parameters: [String]) throws -> String {
+        let operation = `OpenAPI Interface Tests`.operation(reply: nil, #""parameters": [\#(parameters.joined(separator: ", "))], "#)
+        return text(try `OpenAPI Interface Tests`.output(paths: "{\"\(path)\": {\"\(method)\": \(operation)}}"))
+    }
+
+    static let list = #"{"type": "array", "items": {"type": "string"}}"#
+}
+
+extension `OpenAPI.Generator.Contracts Tests` {
+
+    @Test
+    func `a query list with a minimum is refused below it`() throws {
+        let text = try Self.call("get", "/posts", [Self.asked("ids", #"{"type": "array", "minItems": 2, "items": {"type": "string"}}"#)])
+
+        #expect(text.contains(#".atLeast(2, "ids") { $0.ids?.count }"#))
+    }
+
+    @Test(arguments: [("delete", "/posts"), ("post", "/posts/cancel"), ("post", "/posts/bulk-delete")])
+    func `a query list of a call that deletes or cancels is refused when empty`(method: String, path: String) throws {
+        let text = try Self.call(method, path, [Self.asked("ids", Self.list)])
+
+        #expect(text.contains(#".atLeast(1, "ids") { $0.ids?.count }"#))
+    }
+
+    @Test(arguments: ["get", "post"])
+    func `a query list without a minimum may be empty on another call`(method: String) throws {
+        let text = try Self.call(method, "/posts", [Self.asked("ids", Self.list)])
+
+        #expect(!text.contains(".atLeast("))
+    }
+
+    @Test
+    func `a family of headers takes the name the profile states`() throws {
+        let header = #"{"name": "X-Meta-*", "in": "header", "schema": {"type": "string"}}"#
+        let paths = "{\"/items\": {\"get\": \(`OpenAPI Interface Tests`.operation(reply: nil, "\"parameters\": [\(header)], "))}}"
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", properties: ["X-Meta-*": "metadata"])
+        let text = Self.text(try `OpenAPI Interface Tests`.output(paths: paths, profile: profile))
+
+        #expect(text.contains("public var metadata: [String: String]\n"))
+        #expect(!text.contains("xMeta"))
+    }
+
+    @Test
+    func `a module that declares a format of its own neither exports nor imports itself, and none twice`() throws {
+        let paths = "{\"/items\": {\"get\": \(`OpenAPI Interface Tests`.operation(reply: #"{"type": "string", "format": "did"}"#))}}"
+        let value = try IETF.RFC.`8259`.Decode.parse(
+            #"{"namespace": "Shop", "formatTypes": {"did": {"type": "Shop.DID", "module": "Shop_Types", "json": "Shop_Types", "form": "Shop_Types"}}}"#
+                .utf8.map { Byte($0) }
+        )
+        let profile = try OpenAPI.Generator.Profile(value)
+
+        for module in try `OpenAPI Interface Tests`.output(paths: paths, profile: profile).modules() {
+            let own = module.name.replacing(" ", with: "_")
+            for (_, file) in module.files {
+                let imported = file.split(separator: "\n").filter { $0.contains("import ") }
+                #expect(Set(imported).count == imported.count)
+                #expect(!imported.contains { $0.hasSuffix("import \(own)") })
+            }
+        }
+    }
+
+    @Test(arguments: [[#"{"type": "string"}"#, #"{"type": "string", "enum": ["all"]}"#], [#"{"type": "string", "enum": ["all"]}"#, #"{"type": "string"}"#]])
+    func `a text with fixed values is read before a free text`(members: [String]) throws {
+        let body = #""requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"scope": {"oneOf": [\#(members.joined(separator: ", "))]}}}}}}, "#
+        let paths = "{\"/items\": {\"post\": \(`OpenAPI Interface Tests`.operation(reply: nil, body))}}"
+        let text = Self.text(try `OpenAPI Interface Tests`.output(paths: paths))
+        let narrow = try #require(text.firstRange(of: "if json.isString && ["))
+        let free = try #require(text.firstRange(of: "if json.isString {"))
+
+        #expect(narrow.lowerBound < free.lowerBound)
+    }
+
+    static func upload(_ encoding: String) throws -> String {
+        let schema = #"{"type": "object", "properties": {"file": {"type": "string", "format": "binary"}, "meta": {"type": "object"}}}"#
+        let body = #""requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)\#(encoding)}}}, "#
+        let paths = "{\"/items\": {\"post\": \(`OpenAPI Interface Tests`.operation(reply: nil, body))}}"
+        return text(try `OpenAPI Interface Tests`.output(paths: paths))
+    }
+
+    @Test(arguments: ["", #", "encoding": {"meta": {"contentType": "application/json"}}"#])
+    func `an object in a multipart body is one part of JSON`(encoding: String) throws {
+        let text = try Self.upload(encoding)
+
+        #expect(text.contains("public var meta: Shop.Encoded<"))
+        #expect(text.contains(#"public static var contentTypes: [String: String] { ["meta": "application/json"] }"#))
+    }
+
+    @Test
+    func `an object whose encoding the description states keeps its form fields`() throws {
+        let text = try Self.upload(#", "encoding": {"meta": {"style": "deepObject", "explode": true}}"#)
+
+        #expect(!text.contains("Encoded<"))
+        #expect(!text.contains("contentTypes"))
+    }
+}

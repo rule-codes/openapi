@@ -12,6 +12,6 @@
     }
 
     extension Shop.Path.Gates.Spare {
-        public func delete() async throws(Shop.Failure) { try await self.contract.gates.spare.delete() }
+        public func delete(keys: [String]? = nil) async throws(Shop.Failure) { try await self.contract.gates.spare.delete(ShopContracts.API.Gates.Spare.Request.DeleteQuery(keys: keys)) }
     }
 #endif

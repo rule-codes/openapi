@@ -59,7 +59,7 @@ extension OpenAPI.Generator.Offer {
         case .record(_, let encoding, _): return .success(encoding.isForm ? "Form.JSON(\(type).fields)" : "\(type).coder")
         case .value, .raw(.text): return .success(OpenAPI.Generator.Encoding.json.coder(type))
 
-        case .upload(let shape, let files, _):
+        case .upload(let shape, let files, _, _):
             let isFree = files.allSatisfy { !shape.required.contains($0.name) }
             return isFree ? .success("HTTP.Body.Multipart.Arguments(\(type).self)") : .failure(.takesFile)
 

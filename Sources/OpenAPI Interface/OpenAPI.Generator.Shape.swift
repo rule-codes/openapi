@@ -24,6 +24,8 @@ extension OpenAPI.Generator {
 
         var items: JSON_Schema?
 
+        var minimumItems: Int?
+
         var additional: JSON_Schema?
 
         var format: String?
@@ -66,6 +68,7 @@ extension OpenAPI.Generator.Shape {
             case .anyOf(let schemas): any = schemas
             case .oneOf(let schemas): one = schemas
             case .items(let schema): items = schema
+            case .minItems(let count): minimumItems = Int("\(count)")
             case .additionalProperties(let schema): additional = schema
             case .other("x-expansionResources", _): expands = true
             case .other("x-sensitive", let value): isSensitive = value.bool == true
@@ -123,6 +126,7 @@ extension OpenAPI.Generator.Shape {
         for (name, schema) in part.properties { properties[name] = schema }
         required += part.required
         isSensitive = isSensitive || part.isSensitive
+        minimumItems = minimumItems ?? part.minimumItems
         varying.formUnion(part.varying)
         for (name, schemas) in part.origins { origins[name, default: []] += schemas }
         var groups = part.groups[...]

@@ -177,6 +177,19 @@ shop orders update --order-id 2 --request '{"note": null}'
 
 The vendor's package declares the module as a target and a product of its own, so that only who imports it builds it. The target takes `Form JSON` of `form` (trait `JSON`) and `HTTP Router Arguments` of `http-router` (trait `Arguments`).
 
+### Lists in a query
+
+An empty list in a query writes no parameter, the same as no list. So where the two must not be confused, a call refuses an empty list before anything is sent, with `HTTP.Router.Error.refused`, whose refusal names the parameter:
+
+- a list below the `minItems` the description states;
+- an empty list, whether or not `minItems` is stated, on a call that deletes or cancels: a `DELETE`, or a call of another method than `GET` whose address or name holds `cancel`, `delete`, `destroy`, `purge`, `remove`, `revoke` or `terminate`. A vendor that reads no filter as everything would otherwise delete or cancel everything.
+
+Leave the list out (`nil`) to send no filter. Only a list that is itself a parameter is checked, not one inside an object of a `deepObject` query. The vendor's package takes `http-router` as for any query.
+
+### Parts of a multipart body
+
+A property of a multipart body that is an object is one part of type `application/json`, held as `<Namespace>.Encoded<Value>`: `meta: .init(.init(note: "hi"))`. Where the description states an encoding for the property, that goes first: a `style` or `explode` gives the bracketed form fields (`meta[note]`), as a vendor that documents them needs; correct the description so where it states nothing and the vendor documents the brackets.
+
 ### Sensitive values
 
 A schema with `"x-sensitive": true` holds a value that may stand in no log, such as a password. The type is written as any other, and the value is read and sent as it is. A type that holds one has a `customMirror` that gives `hidden` in its place, so `print`, `dump`, a string interpolation of the reply and a failed test do not show it. A list, a map or a choice of such values is hidden whole. The value itself, once taken out of its type, prints as any text, and so does a reply that is nothing but the value.
@@ -223,7 +236,7 @@ A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of t
 
 Where none of these tells members apart, they share the first name there is, or `object`, and get numbers. A plain value or a list is named by its kind and format, as `text`, `uuid`, `integer` or `textList`; where two are alike, by their titles.
 
-A profile's `properties` gives a property another name wherever the vendor writes that word, in a body, a query, a header and a form: `{"properties": {"IOps": "iops"}}`, where the generator's own name is `iOps`. The text sent and read stays the vendor's.
+A profile's `properties` gives a property another name wherever the vendor writes that word, in a body, a query, a header, a family of headers (`X-Meta-*`) and a form: `{"properties": {"IOps": "iops"}}`, where the generator's own name is `iOps`. The text sent and read stays the vendor's.
 
 ### The record
 

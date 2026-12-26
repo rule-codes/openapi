@@ -247,6 +247,30 @@ extension OpenAPI.Generator.Contracts {
         return shape.properties.isEmpty ? nil : shape
     }
 
+    private func minimums(_ fields: [Types.Field], of route: Route, _ types: inout Types) throws(OpenAPI.Error) -> String {
+        var written = ""
+        let acts = Self.removes(route)
+        for field in fields {
+            let joined = field.type.hasPrefix("\(profile.namespace).Joined<")
+            guard joined || field.type.hasPrefix("[") && !field.type.hasPrefix("[String: ") else { continue }
+            let schema = route.parameters.first { $0.place == .query && $0.name == field.key }?.schema
+            var stated: Int?
+            if let schema { stated = try types.schemas.minimumItems(schema) }
+            let least = max(stated ?? 0, acts ? 1 : 0)
+            guard least > 0 else { continue }
+            let list = "$0.\(Name.escaped(field.name))\(field.optional ? "?" : "")\(joined ? ".elements" : "").count"
+            written += ".atLeast(\(least), \(Name.literal(field.key))) { \(list) }"
+        }
+        return written
+    }
+
+    private static func removes(_ route: Route) -> Bool {
+        guard route.method != .delete else { return true }
+        guard route.method != .get else { return false }
+        let text = "\(route.key) \(route.name)".lowercased()
+        return ["cancel", "delete", "destroy", "purge", "remove", "revoke", "terminate"].contains { text.contains($0) }
+    }
+
     private func isWhole(_ variable: String, in route: Route) -> Bool {
         let parameter = route.parameters.first { $0.place == .path && $0.name == variable }
         guard !profile.addresses.contains(variable), !profile.reserved.contains(variable), parameter?.holdsSlashes != true else { return false }
@@ -298,7 +322,8 @@ extension OpenAPI.Generator.Contracts {
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(name)"
             inputs.append(.init(label: "query", type: type, fields: record.parameters))
-            parts.append("HTTP.Query.form(\(type).self)")
+            let minimums = try minimums(record.fields, of: route, &types)
+            parts.append("HTTP.Query.form(\(type).self)\(minimums)")
         }
         if !draft.headers.isEmpty {
             let name = written.name("Headers", of: symbol, isAlone: !draft.body.isRecord)
@@ -326,8 +351,8 @@ extension OpenAPI.Generator.Contracts {
             inputs.append(.init(label: "request", type: type, fields: record.parameters))
             parts.append(encoding.isForm ? "HTTP.Body.form(\(type).self)" : Self.json(type, as: media))
 
-        case .upload(let shape, let files, let encoding):
-            let record = try types.upload(symbol, shape, files: files, in: "\(full).\(written.request)", encoding)
+        case .upload(let shape, let files, let encoding, let json):
+            let record = try types.upload(symbol, shape, files: files, in: "\(full).\(written.request)", encoding, json: json)
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(symbol)"
             inputs.append(.init(label: "request", type: type, fields: record.parameters))

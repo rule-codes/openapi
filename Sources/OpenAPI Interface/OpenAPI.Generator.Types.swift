@@ -365,7 +365,7 @@ extension OpenAPI.Generator.Types {
         }
         let isPlain = encoding.isForm ? try self.schemas.isPlain(schemas) : false
         if !encoding.isForm || isPlain { text += "        case other(\(isPlain ? "String" : Self.open(encoding)))\n" }
-        let coding = encoding == .xml ? try markup(members) : encoding.isForm ? forms(isPlain ? try ordered(members) : members, encoding, isPlain: isPlain) : alternatives(members)
+        let coding = encoding == .xml ? try markup(members) : encoding.isForm ? forms(isPlain ? try ordered(members) : try narrowed(members), encoding, isPlain: isPlain) : alternatives(members)
         hoist([coding] + body, into: full)
         conceal(members, isOpen: !encoding.isForm || isPlain, in: full)
         return text + "    }\n"
@@ -443,7 +443,7 @@ extension OpenAPI.Generator.Types {
         case .string:
             guard let values = shape.values, !values.isEmpty else { return ("json.isString", 0) }
             let literals = values.compactMap(\.string).map { ".string(\(Name.literal($0)))" }.joined(separator: ", ")
-            return ("json.isString && [\(literals)].contains(json)", 0)
+            return ("json.isString && [\(literals)].contains(json)", 1)
 
         case .integer, .number: return ("json.isNumber", 0)
         case .boolean: return ("json.isBool", 0)
@@ -523,6 +523,20 @@ extension OpenAPI.Generator.Types {
             ranks[rank, default: []].append(member)
         }
         return (0...3).flatMap { ranks[$0] ?? [] }
+    }
+
+    private mutating func narrowed(_ members: [Member]) throws(OpenAPI.Error) -> [Member] {
+        var free: [Member] = []
+        var others: [Member] = []
+        for member in members {
+            let shape = try schemas.shape(member.schema)
+            if shape.kind == .string, shape.values == nil, shape.stated == nil {
+                free.append(member)
+            } else {
+                others.append(member)
+            }
+        }
+        return others + free
     }
 
     private func forms(_ members: [Member], _ encoding: Encoding, isPlain: Bool) -> String {
