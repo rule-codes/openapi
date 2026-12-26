@@ -1016,4 +1016,11 @@ extension `OpenAPI Interface Tests` {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop", module: "Shop API")
         #expect(try Self.output(paths: paths, profile: profile).modules().map(\.name) == ["Shop Types", "Shop API"])
     }
+
+    @Test
+    func `the types of a namespace within another have a module of words, without its dot`() throws {
+        let paths = "{\"/items\": {\"get\": \(Self.operation())}}"
+        let profile = OpenAPI.Generator.Profile(namespace: "Mall.Shop", module: "Mall Shop")
+        #expect(try Self.output(paths: paths, profile: profile).modules().map(\.name) == ["Mall Shop Types", "Mall Shop"])
+    }
 }

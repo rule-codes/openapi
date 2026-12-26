@@ -33,7 +33,7 @@ extension OpenAPI.Generator.Output.Layers {
             held += size
             for name in circle { layers[name] = count }
         }
-        let name = "\(namespace) Types"
+        let name = namespace.split(separator: ".").joined(separator: " ") + " Types"
         names = (0..<count).map { "\(name) \($0 + 1)" } + [name]
     }
 
