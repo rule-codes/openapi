@@ -199,7 +199,7 @@ extension OpenAPI.Generator.Types {
         let held = values.parameters.map { "\(Name.argument($0.label)): \(Name.member($0.label))" }.joined(separator: ", ")
         members += "    public var values: Values { .init(\(held)) }\n\n"
         members += "    public var files: [String: [\(file)]] {\n"
-        members += "        \(parts.isEmpty ? "let" : "var") parts: [String: [\(file)]] = [:]\n"
+        members += parts.isEmpty ? "        [:]\n" : "        var parts: [String: [\(file)]] = [:]\n"
         for part in parts {
             let key = Name.literal(part.key)
             if part.isList {
@@ -210,7 +210,7 @@ extension OpenAPI.Generator.Types {
                 members += "        parts[\(key)] = [\(Name.member(part.label))]\n"
             }
         }
-        members += "        return parts\n    }\n"
+        members += parts.isEmpty ? "    }\n" : "        return parts\n    }\n"
         hoist([members, values.text], into: full)
         return Record(text: text, parameters: parameters)
     }

@@ -332,12 +332,12 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
-    func `a multipart body without a file binds its parts as a constant`() throws {
+    func `a multipart body without a file returns its empty parts directly`() throws {
         let schema = #"{"type": "object", "properties": {"purpose": {"type": "string"}}}"#
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
         let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
         let text = try #require(output.contracts["API.Files"])
-        #expect(text.contains("let parts: [String: [HTTP.Body.Multipart.File]] = [:]"))
+        #expect(text.contains("public var files: [String: [HTTP.Body.Multipart.File]] {\n        [:]\n    }\n"))
     }
 
     @Test
