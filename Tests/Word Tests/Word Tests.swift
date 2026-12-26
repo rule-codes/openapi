@@ -9,9 +9,10 @@
     import IETF_RFC_8259
     import IETF_RFC_9110
     import JSON
-    import OpenAPI_Interface
     import Testing
     import Word
+
+    @testable import OpenAPI_Interface
 
     @Suite struct `Word Tests` {}
 
@@ -63,8 +64,10 @@
             for module in modules {
                 for (name, text) in module.files {
                     let lines = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()
-                    let written = "#if Compiled\n" + lines.map { $0.isEmpty ? "\n" : "    \($0)\n" }.joined() + "#endif\n"
+                    let indented = lines.map { $0.isEmpty ? "\n" : "    \($0)\n" }.joined()
+                    let written = OpenAPI.Generator.Layout().text("#if Compiled\n" + indented + "#endif\n")
                     #expect(try Self.text("\(module.name)/Generated/Word.\(name).swift") == written, "\(module.name), \(name)")
+                    #expect(written.split(separator: "\n").allSatisfy { $0.count <= 200 }, "\(module.name), \(name)")
                 }
             }
         }

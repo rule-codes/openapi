@@ -73,6 +73,8 @@ So a body that the server takes as one value or as a list, while the description
 
 The type is then an enumeration with the cases `createScoreRequest`, `list` and `other`, and a call takes either. Where the description states the list in the operation itself and not as a component, the same members are corrected at `paths`, the path, the method, `requestBody`, `content`, the media type and `schema`.
 
+Where a correction gives other content to a schema that is a `$ref`, the content takes the place of the reference. Wording beside a reference (`description`, `title`, `x-sensitive`, `xml` and the like) leaves the reference in place, and `nullable` alone beside one is refused, since only the schema it refers to can say that.
+
 ### Addresses
 
 A server of the description that has an `x-name` is a function of the namespace that gives its address, with an argument for each variable; a variable whose default is empty has no default there. A server without `x-name` is not written.
@@ -221,7 +223,7 @@ A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of t
 
 Where none of these tells members apart, they share the first name there is, or `object`, and get numbers. A plain value or a list is named by its kind and format, as `text`, `uuid`, `integer` or `textList`; where two are alike, by their titles.
 
-A profile's `properties` gives a property another name wherever the vendor writes that word, in a body, a query, a header and a form: `{"properties": {"ARN": "arn"}}`, where the generator's own name is `aRN`. The text sent and read stays the vendor's.
+A profile's `properties` gives a property another name wherever the vendor writes that word, in a body, a query, a header and a form: `{"properties": {"IOps": "iops"}}`, where the generator's own name is `iOps`. The text sent and read stays the vendor's.
 
 ### The record
 
@@ -308,7 +310,7 @@ A choice of plain values (texts, numbers, flags) in a path, a query, a header or
 
 An integer is of the type its format states: `uint64` is `UInt64`, `uint` is `UInt`, `uint32` is `UInt32`, `int32` is `Int32` and `int64` is `Int64`, in bodies, queries, paths and headers. An integer without a format, or of another, is an `Int64`.
 
-A case of an enumeration is the vendor's word in Swift form, with a run of capitals as one word: `PENDING` is `pending`, `IN_PROGRESS` is `inProgress`. The text sent and read stays the vendor's. Where two words would give one case, the recorded one keeps the name, then the one that is spelled so, and the others get a number.
+A property or a case of an enumeration is the vendor's word in Swift form, with a run of capitals as one word: `ARN` is `arn`, `TLSInfo` is `tlsInfo`, `ContainerID` is `containerId`, `PENDING` is `pending`, `IN_PROGRESS` is `inProgress`. The text sent and read stays the vendor's. Where two words would give one name, the recorded case keeps it, then the word that is spelled so, and the others get a number.
 
 A profile's `formatTypes` gives a format of its own a type, with the module that declares it and the modules that code it as JSON and as a form value; the value is `Coder.Text` of it: `{"formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}`. The type conforms to `JSON.Coded` and `Form.Coded`.
 

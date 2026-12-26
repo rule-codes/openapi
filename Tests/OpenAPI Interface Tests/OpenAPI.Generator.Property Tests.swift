@@ -39,15 +39,36 @@ extension `OpenAPI.Generator.Property Tests` {
         #expect(output.gaps.isEmpty)
     }
 
+    @Test(arguments: [
+        ("ARN", "arn"), ("ID", "id"), ("IPAM", "ipam"), ("TLSInfo", "tlsInfo"), ("IPv4Address", "ipv4Address"),
+        ("ExecIDs", "execIds"), ("ContainerID", "containerId"), ("Name", "name"), ("container_id", "containerId"),
+    ])
+    func `a run of capitals in a property is one word, as in a case`(word: String, name: String) throws {
+        let property = #"{"type": "object", "properties": {"\#(word)": {"type": "string"}}}"#
+        let choice = #"{"type": "object", "properties": {"kind": {"type": "string", "enum": ["\#(word)", "z"]}}}"#
+        let written = Shop.all(try Shop.output(paths: Self.post(property))).joined()
+        let cases = Shop.all(try Shop.output(paths: Self.post(choice))).joined()
+
+        #expect(written.contains("public var \(name): String?\n"))
+        #expect(cases.contains("case \(name) = \"\(word)\"\n") || cases.contains("case \(name)\n"))
+    }
+
+    @Test
+    func `of two words that give one property, the one spelled so keeps the name`() throws {
+        let body = #"{"type": "object", "properties": {"ID": {"type": "string"}, "id": {"type": "string"}}}"#
+        let text = Shop.all(try Shop.output(paths: Self.post(body))).joined()
+
+        #expect(text.contains("@Named(\"ID\")\n        public var id2: String?\n        public var id: String?\n"))
+    }
+
     @Test
     func `a property has the name the profile gives the vendor's word, and keeps that word`() throws {
         let body = #"{"type": "object", "properties": {"ARN": {"type": "string"}, "Name": {"type": "string"}}}"#
-        let profile = try OpenAPI.Generator.Profile(try `OpenAPI.Generator.Profile Tests`.value(#"{"namespace": "Shop", "properties": {"ARN": "arn"}}"#))
+        let profile = try OpenAPI.Generator.Profile(try `OpenAPI.Generator.Profile Tests`.value(#"{"namespace": "Shop", "properties": {"ARN": "resource"}}"#))
         let output = try Shop.output(paths: Self.post(body), profile: profile)
         let text = Shop.all(output).joined()
 
-        #expect(text.contains("@Named(\"ARN\")\n        public var arn: String?"))
-        #expect(!text.contains("aRN"))
+        #expect(text.contains("@Named(\"ARN\")\n        public var resource: String?"))
         #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
     }
 

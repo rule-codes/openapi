@@ -35,7 +35,7 @@ extension OpenAPI.Generator.Types {
         let given = labels
         for (index, member) in members.enumerated() {
             guard let label = given[index], given.count(where: { $0 == label }) > 1 else { continue }
-            let name = component(member).map(Name.caseName) ?? Self.title(member)
+            let name = component(member).map { Name($0).property } ?? Self.title(member)
             guard let name, !labels.contains(name) else { continue }
             labels[index] = name
         }
@@ -102,5 +102,5 @@ extension OpenAPI.Generator.Types {
         return nil
     }
 
-    private static func spelled(_ text: String) -> String? { Name(text).words.isEmpty ? nil : Name.caseName(text) }
+    private static func spelled(_ text: String) -> String? { Name.isEmpty(text) ? nil : Name(text).property }
 }

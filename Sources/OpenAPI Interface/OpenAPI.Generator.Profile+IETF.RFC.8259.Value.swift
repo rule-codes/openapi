@@ -11,7 +11,7 @@ extension OpenAPI.Generator.Profile {
             described = try Self.joined(described, added, at: JSON_Schema.Location(), depth: 0)
         }
         guard let corrections else { return described }
-        return Self.corrected(described, by: corrections)
+        return try Self.corrected(described, by: corrections, at: JSON_Schema.Location())
     }
 
     private static func joined(
@@ -95,17 +95,27 @@ extension OpenAPI.Generator.Profile {
         return .object(object)
     }
 
+    private static let besideReference = annotations.union(["default", "deprecated", "readOnly", "summary", "writeOnly", "x-sensitive", "xml"])
+
     private static func corrected(
         _ value: IETF.RFC.`8259`.Value,
-        by correction: IETF.RFC.`8259`.Value
-    ) -> IETF.RFC.`8259`.Value {
+        by correction: IETF.RFC.`8259`.Value,
+        at location: JSON_Schema.Location
+    ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         guard let members = correction.object else { return correction }
         var object = value.object ?? IETF.RFC.`8259`.Object()
+        if object["$ref"]?.string != nil, members["$ref"] == nil {
+            let given = members.filter { !$0.value.isNull && !besideReference.contains($0.key) }
+            if given.count == 1, let nullable = members["nullable"], !nullable.isNull {
+                throw .unexpected(nullable, at: location.appending("nullable"))
+            }
+            if !given.isEmpty { object["$ref"] = .none }
+        }
         for member in members {
             if member.value.isNull {
                 object[member.key] = .none
             } else {
-                object[member.key] = corrected(object[member.key] ?? .null, by: member.value)
+                object[member.key] = try corrected(object[member.key] ?? .null, by: member.value, at: location.appending(member.key))
             }
         }
         return .object(object)

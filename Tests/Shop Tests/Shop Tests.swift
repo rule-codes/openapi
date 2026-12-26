@@ -24,10 +24,11 @@
     import JSON
     import Model_Context_Protocol_Interface
     import Model_Context_Protocol_Server
-    import OpenAPI_Interface
     import Shop
     import Shop_Arguments
     import Testing
+
+    @testable import OpenAPI_Interface
 
     @Suite struct `Shop Tests` {}
 
@@ -61,8 +62,10 @@
             for module in try OpenAPI.Generator(document, profile: profile).output().modules() {
                 for (name, text) in module.files {
                     let lines = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()
-                    let written = "#if Compiled\n" + lines.map { $0.isEmpty ? "\n" : "    \($0)\n" }.joined() + "#endif\n"
+                    let indented = lines.map { $0.isEmpty ? "\n" : "    \($0)\n" }.joined()
+                    let written = OpenAPI.Generator.Layout().text("#if Compiled\n" + indented + "#endif\n")
                     #expect(try Self.text("\(module.name)/Generated/Shop.\(name).swift") == written, "\(module.name), \(name)")
+                    #expect(written.split(separator: "\n").allSatisfy { $0.count <= 200 }, "\(module.name), \(name)")
                 }
             }
         }

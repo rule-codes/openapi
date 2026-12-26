@@ -2,17 +2,22 @@ extension OpenAPI.Generator {
 
     struct Name: Hashable {
 
-        let words: [String]
+        let property: String
+
+        let type: String
     }
 }
 
 extension OpenAPI.Generator.Name {
 
     init(_ text: String) {
-        self.init(text, joiningCapitals: false)
+        let joined = Self.words(of: text, joiningCapitals: true)
+        let split = Self.words(of: text, joiningCapitals: false)
+        property = Self.lowered(joined.isEmpty ? ["empty"] : joined)
+        type = Self.started((split.isEmpty ? ["empty"] : split).map(Self.capitalized).joined())
     }
 
-    private init(_ text: String, joiningCapitals: Bool) {
+    private static func words(of text: String, joiningCapitals: Bool) -> [String] {
         var words: [String] = []
         var previous: Character?
         let gap = joiningCapitals && text.contains(where: \.isUppercase) ? " " : ""
@@ -34,21 +39,18 @@ extension OpenAPI.Generator.Name {
                 words.append(character.lowercased())
             }
         }
-        self.words = words
+        return words
     }
 
-    var property: String {
-        let words = words.isEmpty ? ["empty"] : words
-        return Self.started(words[0] + words.dropFirst().map(Self.capitalized).joined())
+    private static func lowered(_ words: [String]) -> String {
+        started(words.prefix(1).joined() + words.dropFirst().map(capitalized).joined())
     }
 
-    static func caseName(_ text: String) -> String { Self(text, joiningCapitals: true).property }
+    static func isEmpty(_ text: String) -> Bool { words(of: text, joiningCapitals: true).isEmpty }
 
-    var type: String {
-        Self.started(words.isEmpty ? "Empty" : words.map(Self.capitalized).joined())
+    static func isProperty(_ name: String) -> Bool {
+        !name.isEmpty && lowered(words(of: name, joiningCapitals: false)) == name
     }
-
-    static func isProperty(_ name: String) -> Bool { !name.isEmpty && Self(name).property == name }
 
     static func isType(_ name: String) -> Bool { !name.isEmpty && Self(name).type == name }
 

@@ -75,7 +75,8 @@ extension OpenAPI.Generator.Types {
             let isSensitive = try schemas.isSensitive(schema)
             let property = spelled(key)
             keys.insert(key)
-            let name = labels.contains(property) ? Name.Free(taken: labels.union(taken))(property) : property
+            let isSpelledElsewhere = property != key && profile.properties[key] == nil && shape.properties[property] != nil
+            let name = labels.contains(property) || isSpelledElsewhere ? Name.Free(taken: labels.union(taken))(property) : property
             labels.insert(name)
             if encoding.isForm, let prefix = Shape(schema).prefix {
                 fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix, isSensitive: shape.isSensitive || isSensitive))
@@ -130,7 +131,7 @@ extension OpenAPI.Generator.Types {
         let name = Self.fresh(Name(key).type, in: full, encoding, &used)
         declare(name, in: full)
         let type = "\(full).\(name)"
-        let given = named([Case(key: text, name: Name.caseName(text))], of: type, avoiding: Name.Clash.cases(encoding)).first ?? text
+        let given = named([Case(key: text, name: Name(text).property)], of: type, avoiding: Name.Clash.cases(encoding)).first ?? text
         let label = Name.escaped(given)
         if value.string != nil {
             let raw = given == text ? "" : " = \(Name.literal(text))"
@@ -300,7 +301,7 @@ extension OpenAPI.Generator.Types {
         let full = "\(holder).\(name)"
         let keepsOther = encoding.keepsOther && record.cases[full]?.contains { $0.element == "other" } == false
         let clashes = Name.Clash.cases(encoding).union(keepsOther ? ["other"] : [])
-        let names = named(values.map { Case(key: $0, name: Name.caseName($0)) }, of: full, avoiding: clashes)
+        let names = named(values.map { Case(key: $0, name: Name($0).property) }, of: full, avoiding: clashes)
         let cases = Array(zip(names, values))
         guard encoding.keepsOther else {
             let lines = cases.map { name, value in

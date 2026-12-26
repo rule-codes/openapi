@@ -30,6 +30,27 @@ extension `OpenAPI.Generator.Profile Tests` {
         )
     }
 
+    @Test(arguments: [
+        (#"{"type": "string", "$ref": null}"#, #"{"description": "a", "type": "string"}"#),
+        (#"{"type": "string"}"#, #"{"description": "a", "type": "string"}"#),
+        (#"{"type": "string", "nullable": true}"#, #"{"description": "a", "type": "string", "nullable": true}"#),
+        (##"{"$ref": "#/b"}"##, ##"{"$ref": "#/b", "description": "a"}"##),
+        (#"{"description": "b", "x-sensitive": true}"#, ##"{"$ref": "#/a", "description": "b", "x-sensitive": true}"##),
+    ])
+    func `a correction that gives a schema other content takes the place of its reference`(correction: String, result: String) throws {
+        let profile = try Self.profile(#"{"namespace": "Shop", "corrections": {"schema": \#(correction)}}"#)
+        let described = try profile.description(try Self.value(##"{"schema": {"$ref": "#/a", "description": "a"}}"##))
+        #expect(described == (try Self.value(#"{"schema": \#(result)}"#)))
+    }
+
+    @Test
+    func `a correction that makes a reference nullable is refused, since a reference says that itself`() throws {
+        let profile = try Self.profile(#"{"namespace": "Shop", "corrections": {"schema": {"nullable": true}}}"#)
+        #expect(throws: OpenAPI.Error.self) {
+            try profile.description(try Self.value(##"{"schema": {"$ref": "#/a"}}"##))
+        }
+    }
+
     @Test
     func `two descriptions that give one name two values are refused`() throws {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop")

@@ -320,7 +320,7 @@ extension OpenAPI.Generator.Types {
     ) -> String {
         let texts = (shape.values ?? []).compactMap(\.string)
         let values = texts.filter { !$0.isEmpty }
-        guard Set(values.map { Name($0).property }).count == values.count, values.count > 1 else { return "String" }
+        guard Set(values.map { Name($0).type }).count == values.count, values.count > 1 else { return "String" }
         let name = Self.fresh(Name(property).type, in: holder, encoding, &used)
         body.append(enumeration(name, values, in: holder, encoding))
         let type = "\(holder).\(name)"
@@ -344,7 +344,7 @@ extension OpenAPI.Generator.Types {
         var members: [Member] = []
         let tags = encoding.isForm ? nil : try self.schemas.tags(schemas)
         let clashes = Name.Clash.cases(encoding).union(["other"])
-        let tagged = named((tags ?? [:]).map { Case(key: $0.name, name: Name.caseName($0.name)) }, of: full, avoiding: clashes)
+        let tagged = named((tags ?? [:]).map { Case(key: $0.name, name: Name($0.name).property) }, of: full, avoiding: clashes)
         for ((tag, schema), name) in zip(tags ?? [:], tagged) {
             for member in schemas { held.insert(Held(owner: try self.schemas.resolved(member), key: tag)) }
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
@@ -384,16 +384,16 @@ extension OpenAPI.Generator.Types {
         case .object:
             guard let name = component(schema) else { return try labels(of: [schema], told: nil)[0] }
             let constants = try schemas.constants(schema)
-            let label = Name.caseName(constants["object"]?.string ?? name)
+            let label = Name(constants["object"]?.string ?? name).property
             return constants["deleted"]?.bool == true ? "deleted" + Name.capitalized(label) : label
 
         case .string:
             if isAmbiguous, shape.values == nil {
                 if shape.stated?.isBytes == true { return "bytes" }
-                if let format = shape.format { return Name.caseName(format) }
+                if let format = shape.format { return Name(format).property }
             }
             guard let values = shape.values else { return "text" }
-            return values.count == 1 ? Name.caseName(values[0].string ?? "") : "choice"
+            return values.count == 1 ? Name(values[0].string ?? "").property : "choice"
 
         case .integer: return "integer"
         case .number: return "number"
@@ -406,7 +406,7 @@ extension OpenAPI.Generator.Types {
 
         case .null, nil:
             guard isAmbiguous, let name = component(schema) else { return "any" }
-            return Name.caseName(name)
+            return Name(name).property
         }
     }
 
