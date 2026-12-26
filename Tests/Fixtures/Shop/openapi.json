@@ -157,6 +157,12 @@
         "responses": {"200": {"description": "", "content": {"application/vnd.amazon.eventstream": {"schema": {"$ref": "#/components/schemas/tail"}}}}}
       }
     },
+    "/replay": {
+      "get": {
+        "x-address": "url",
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/buyer"}}, "text/event-stream": {"schema": {"$ref": "#/components/schemas/answer"}}}}}
+      }
+    },
     "/selection": {
       "post": {
         "responses": {"200": {"description": "", "content": {"application/vnd.amazon.eventstream": {"x-parts": "application/xml", "schema": {"$ref": "#/components/schemas/selection"}}}}}

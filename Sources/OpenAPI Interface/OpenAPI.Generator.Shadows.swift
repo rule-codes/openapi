@@ -30,7 +30,7 @@ extension OpenAPI.Generator.Shadows {
             routes += node.routes
             waiting += node.words.compactMap { node.children[$0] }
         }
-        let reads = routes.map { Self.read($0, profile) }
+        let reads = routes.filter { $0.argument == nil }.map { Self.read($0, profile) }
         let grouped = Dictionary(grouping: reads, by: \.method)
         for yielding in reads where yielding.parts.contains(where: \.isValue) {
             let taken = grouped[yielding.method, default: []].lazy

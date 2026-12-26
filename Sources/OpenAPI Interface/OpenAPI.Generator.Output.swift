@@ -42,6 +42,8 @@ extension OpenAPI.Generator {
 
         var outer: String?
 
+        var addressed: OpenAPI.Map<String>
+
         var scope: Scope {
             Scope((types.map(\.element) + contracts.map(\.element)).reduce(into: []) { $0.formUnion(Scope.declared(in: $1)) })
         }

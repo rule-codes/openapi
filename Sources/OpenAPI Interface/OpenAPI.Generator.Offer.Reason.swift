@@ -4,6 +4,8 @@ extension OpenAPI.Generator.Offer {
 
         case streams = "its reply is a stream"
 
+        case takesAddress = "its address is an argument"
+
         case takesFile = "it takes a file"
 
         case takesBytes = "it takes bytes"

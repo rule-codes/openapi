@@ -1,17 +1,13 @@
 #if Compiled
     public import Shop_Types
 
-    extension Shop.Path.Gates {
-        public struct Spare: Sendable {
+    extension Shop.Path {
+        public struct Gates: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
-    extension Shop.Path.Gates {
-        public var spare: Shop.Path.Gates.Spare { .init(contract: contract) }
-    }
-
-    extension Shop.Path.Gates.Spare {
-        public func delete(keys: [String]? = nil) async throws(Shop.Failure) { try await self.contract.gates.spare.delete(ShopContracts.API.Gates.Spare.Request.DeleteQuery(keys: keys)) }
+    extension Shop.Path {
+        public var gates: Shop.Path.Gates { .init(contract: contract) }
     }
 #endif

@@ -8,6 +8,8 @@ extension OpenAPI.Generator {
 
         let address: OpenAPI.Generator.Address
 
+        let argument: String?
+
         let fixed: [(name: String, value: String)]
 
         let base: OpenAPI.Path
@@ -131,7 +133,8 @@ extension OpenAPI.Generator.Route {
         }
         let told = profile.operations[key] == nil
         let word = told && !isNamed && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
-        let server = (operation.servers ?? item.servers)?.first
+        let argument = try Self.argument(operation, at: path)
+        let server = argument == nil ? (operation.servers ?? item.servers)?.first : nil
         let origin = server?.origin
         let required = Self.headers(parameters, omitting: profile.omitted).filter { $0.required == true }.map(\.name)
         let mark = streamed?.mark
@@ -139,8 +142,9 @@ extension OpenAPI.Generator.Route {
             method: method,
             path: path,
             address: address,
+            argument: argument,
             fixed: parameters.compactMap(Self.fixed) + (mark?.isQuery == true ? mark?.fixedWhole.map { [$0] } ?? [] : []),
-            base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
+            base: argument == nil ? (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]) : OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             prefix: server?.prefix(before: schemas.document.servers?.first, knowing: required),
             host: server?.prefix(before: schemas.document.servers?.first, knowing: required) == nil
@@ -160,6 +164,14 @@ extension OpenAPI.Generator.Route {
             lists: lists,
             stream: stream
         )
+    }
+
+    private static func argument(_ operation: OpenAPI.Operation, at path: OpenAPI.Path) throws(OpenAPI.Error) -> String? {
+        guard let value = operation.extensions["x-address"] else { return nil }
+        guard let name = value.string, OpenAPI.Generator.Name.isProperty(OpenAPI.Generator.Name(name).property) else {
+            throw .unexpected(value, at: JSON_Schema.Location(["paths", path.description, "x-address"]))
+        }
+        return name
     }
 
     private static func marks(

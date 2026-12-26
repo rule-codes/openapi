@@ -30,7 +30,9 @@ extension OpenAPI.Generator.Offer {
             return Member(key: name, type: parameter.type, coder: isOwn ? "Form.JSON(\(parameter.type).fields)" : "\(parameter.type).coder", isOptional: false)
         }
         var keys = Set(call.route.variables)
-        var reason: Reason? = call.stream != nil ? .streams : answer.coder?.isJSON == false ? .answersOtherwise : nil
+        var reason: Reason? =
+            call.route.argument != nil
+            ? .takesAddress : call.stream != nil ? .streams : answer.coder?.isJSON == false ? .answersOtherwise : nil
         for input in call.inputs {
             let coder: String
             switch input.label {

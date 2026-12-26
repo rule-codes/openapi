@@ -44,6 +44,12 @@ extension OpenAPI.Generator.Coverage {
         let streams = output.described.filter { output.streamed[$0] != nil }
         let wholes = output.described.filter { !output.alone.contains($0) }
         for (operation, isStream) in wholes.map({ ($0, false) }) + streams.map({ ($0, true) }) {
+            let isBeside = isStream && !output.alone.contains(operation)
+            let key = operation + (isBeside ? Stream.ending : "")
+            if let addressed = output.addressed[key] {
+                described[Route.pattern(ofOperation: addressed)] = key
+                continue
+            }
             var routed = operation
             if let base = output.bases[operation], let space = operation.firstIndex(of: " ") {
                 routed = "\(operation[..<space]) \(base)\(operation[operation.index(after: space)...])"
@@ -51,8 +57,7 @@ extension OpenAPI.Generator.Coverage {
             if let fixed = isStream ? output.streamed[operation] : output.fixed[operation], !fixed.isEmpty {
                 routed += routed.contains("?") ? "&" + fixed.dropFirst() : fixed
             }
-            let isBeside = isStream && !output.alone.contains(operation)
-            described[Route.pattern(of: routed) + (isStream ? Stream.ending : "")] = operation + (isBeside ? Stream.ending : "")
+            described[Route.pattern(of: routed) + (isStream ? Stream.ending : "")] = key
         }
         missing = described.compactMap { pattern, operation in written[pattern] == nil ? operation : nil }
         foreign = written.compactMap { pattern, route in described[pattern] == nil ? route : nil }

@@ -1,36 +1,26 @@
 #if Compiled
-    public import Coder
     public import HTTP
-    public import HTTP_Router_Reply
-    public import IETF_RFC_9562
+    public import HTTP_Router_Stream
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Sample: Sendable {
+    extension Shop.Path.Order {
+        public struct Progress: Sendable {
             package let contract: ShopContracts.API
-            package let sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>
+            package let orderId: String
         }
     }
 
-    extension Shop.Path {
-        public func sample(_ sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) -> Shop.Path.Sample { .init(contract: contract, sampleId: sampleId) }
+    extension Shop.Path.Order {
+        public var progress: Shop.Path.Order.Progress { .init(contract: contract, orderId: orderId) }
     }
 
-    extension Shop.Path.Sample {
-        public func update(
-            _ query: ShopContracts.API.Samples.Request.UpdateQuery,
-            _ headers: ShopContracts.API.Samples.Request.UpdateHeaders,
-            _ request: ShopContracts.API.Samples.Request.Update
-        ) async throws(Shop.Failure) -> Shop.Sample {
-            try await self.contract.samples.update(sampleId: self.sampleId, query, headers, request).body
+    extension Shop.Path.Order.Progress {
+        public func get(after: String? = nil) async throws(Shop.Failure) -> Shop.Answer {
+            try await self.contract.orders.progress.get(orderId: self.orderId, ShopContracts.API.Orders.Progress.Request.GetQuery(after: after))
         }
 
-        public func updateReply(
-            _ query: ShopContracts.API.Samples.Request.UpdateQuery,
-            _ headers: ShopContracts.API.Samples.Request.UpdateHeaders,
-            _ request: ShopContracts.API.Samples.Request.Update
-        ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Samples.Reply.UpdateHeaders, Shop.Sample> {
-            try await self.contract.samples.update(sampleId: self.sampleId, query, headers, request)
+        public func getStream(after: String? = nil) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure> {
+            try await self.contract.orders.progress.getStream(orderId: self.orderId, ShopContracts.API.Orders.Progress.Request.GetQuery(after: after))
         }
     }
 #endif

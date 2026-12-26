@@ -8,6 +8,8 @@ extension OpenAPI.Generator {
 
         private(set) var calls: [Call] = []
 
+        private(set) var addressed: OpenAPI.Map<String> = [:]
+
         private(set) var gaps: [Gap] = []
 
         private(set) var refusals: [Refusal] = []
@@ -207,6 +209,12 @@ extension OpenAPI.Generator.Contracts {
             } else if isTaken {
                 name += Name(route.variables.last ?? route.words.last?.literal ?? "").type
             }
+            if let argument = route.argument {
+                let label = Name(argument).property
+                let isAddressOnly = route.variables.isEmpty && query == nil && route.fixed.isEmpty
+                if !isAddressOnly || labels.contains(label) { refusals.append(.init(kind: .operation, entry: route.key, reason: .addressed)) }
+                labels.insert(label, at: 0)
+            }
             var draft = Draft(route: route, name: name, labels: labels, query: query, headers: headers, body: body)
             switch route.stream {
             case .none: break
@@ -305,6 +313,9 @@ extension OpenAPI.Generator.Contracts {
         for name in route.variables {
             let type = kinds[Self.place(of: name, in: route)] ?? "String"
             parameters.append(.init(label: Name.escaped(Name(name).property), type: type))
+        }
+        if let argument = route.argument {
+            parameters.append(.init(label: Name.escaped(Name(argument).property), type: "IETF.RFC.`3986`.URI"))
         }
         var inputs: [OpenAPI.Generator.Call.Input] = []
         var parts: [String] = []
@@ -430,6 +441,7 @@ extension OpenAPI.Generator.Contracts {
             let operation = name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol == "Init" ? "`init`" : symbol)"
             let parts = parts.map { route.streamed?.mark?.marked($0, streams: part != nil) ?? $0 }
             written.routes.append(self.route(call, operation, parts, part))
+            if route.argument != nil { addressed[call.key] = operation }
             written.offers.append(.init(call, of: operation, in: profile.namespace, body: draft.body, answer: answer))
         }
         if route.streamed?.isAlone != true { add(draft.name, symbol, nil, try answer(route, symbol, in: full, &types, &written)) }
@@ -603,9 +615,11 @@ extension OpenAPI.Generator.Contracts {
         if !taken.isEmpty { lines.append("HTTP.Segments.Except(\(taken.map(Name.literal).joined(separator: ", ")))") }
         var literals = call.route.base.segments.map(\.description)
         var parameters = call.parameters[...]
+        let isAddressed = call.route.argument != nil
+        if isAddressed { lines.append("HTTP.Target.Address()") }
         let marked = call.route.parameters.filter { $0.place == .path && $0.holdsSlashes }.map(\.name)
         let reserved = Set(marked).union(profile.reserved)
-        let segments = call.route.path.segments
+        let segments = isAddressed ? [] : call.route.path.segments
         let isSlashed = segments.last?.parts.isEmpty == true
         let formatted = Set(profile.known.map(\.type))
         for (index, segment) in (isSlashed ? segments.dropLast() : segments[...]).enumerated() {
@@ -635,7 +649,7 @@ extension OpenAPI.Generator.Contracts {
         }
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
         if isSlashed { lines.append("HTTP.Segment(\"\")") }
-        lines += call.route.address.parts(marking: call.route.marks)
+        if !isAddressed { lines += call.route.address.parts(marking: call.route.marks) }
         lines += call.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
         if let stream = call.stream {
             lines.append(stream.accept)
@@ -668,6 +682,7 @@ extension OpenAPI.Generator.Contracts {
         let signed = call.route.signing.map {
             "HTTP.Header.Exact<HTTP.Router.Request>(.init(unchecked: \"x-amz-signing-name\"), .init(unchecked: \(Name.literal($0))))"
         }
+        if isAddressed { reply = "\n    public static var isAddressed: Bool { true }\n" + reply }
         let streaming = call.answer.coder == nil ? "HTTP.Streaming" : "HTTP.Headed"
         let conformance = part != nil ? streaming : call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation"
         let declared = part.map { "    public typealias Part = \($0)\n\n" } ?? ""

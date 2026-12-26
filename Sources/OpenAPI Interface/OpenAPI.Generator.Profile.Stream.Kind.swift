@@ -6,6 +6,8 @@ extension OpenAPI.Generator.Profile.Stream {
 
         case named
 
+        case text
+
         case lines
 
         case messages
@@ -36,7 +38,7 @@ extension OpenAPI.Generator.Profile.Stream.Kind {
 
     var media: String {
         switch self {
-        case .events, .named: "text/event-stream"
+        case .events, .named, .text: "text/event-stream"
         case .lines: "application/x-ndjson"
         case .messages: Self.eventStream
         }

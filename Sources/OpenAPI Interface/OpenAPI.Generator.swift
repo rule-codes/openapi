@@ -118,7 +118,8 @@ extension OpenAPI.Generator {
             requests: contracts.requests,
             coding: contracts.coding,
             formats: profile.known,
-            outer: profile.outer
+            outer: profile.outer,
+            addressed: contracts.addressed.names.reduce(into: [:]) { $0[$1] = contracts.addressed[$1].map(support.renamed) }
         )
         return (output, refusals)
     }

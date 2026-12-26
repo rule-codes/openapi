@@ -99,6 +99,23 @@ A variable there is a required header of the operation. A client of http-client 
 
 Where it is another host that shares a variable with the first server's, such as `https://{x-account}.files.{region}.shop.example` beside `https://api.{region}.shop.example`, the call reads the shared names from the client's own host (`HTTP.Target.Host`), and every other variable is a required header of the operation. A server's `x-signing-name` is sent as the header `x-amz-signing-name`, with which the signer of `amazon-signature` signs that call. Any other server that holds a variable is not read, and the call goes to the client's origin.
 
+### An address that is an argument
+
+An operation that states `x-address`, a name, takes its whole address as an argument of that name: an ``IETF.RFC.`3986`.URI`` with the scheme `http` or `https` and a host. The request goes there, whatever the client's origin is; its path and its servers are not sent, and the path only says where the call stands in the chain of calls. It is for an address an earlier reply gave, which no operation of a description states, so a profile adds it in `"corrections"`:
+
+```json
+{"corrections": {"paths": {"/orders/replay": {"get": {"x-address": "url",
+  "responses": {"200": {"description": "", "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/Line"}}}}}}}}}}
+```
+
+```swift
+for try await line in try await shop.orders.replay.get(url: order.feed) { print(line) }
+```
+
+Such an operation takes no path and no query parameter; headers, a body and everything under *Streamed replies* hold for it as for any other. It is offered as no tool and no subcommand, since an address is no thing to leave to a model.
+
+**The client's key goes along only to the client's own origin** (scheme, host and port), or to one the client was told with `origin(_:and:)`. To any other host nothing the client adds is sent: the call asks its transport for `addressed(_:)`, and `HTTP.Client` of http-client gives itself without its preparations. A vendor whose given address needs the key on another host of its own names that host in `and:`.
+
 ### Streamed replies
 
 Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl` and their other spellings), or as the messages of Amazon's event streams (`application/vnd.amazon.eventstream`), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
@@ -136,7 +153,7 @@ What the description tells only in prose the profile states in `"streams"`, by o
 }}
 ```
 
-- `kind`: `events` (server-sent events), `named` (events whose name and data are the members `event` and `data` of the part; taken by itself where the part's schema requires both) or `lines`.
+- `kind`: `events` (server-sent events), `named` (events whose name and data are the members `event` and `data` of the part; taken by itself where the part's schema requires both), `text` (the same, with the data as the text it is and not as JSON) or `lines`.
 - `part`: the schema of one part.
 - `end`: the word that ends the stream, or the property and the value (or values) by which the last part is known. A stream that stops before it is cut and throws. Without `end`, the stream ends where the vendor closes it.
 - `switch`: the property that switches the stream on, where it is not `stream`; with a value of its own, the whole call sends nothing.

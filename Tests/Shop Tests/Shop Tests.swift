@@ -19,6 +19,7 @@
     import HTTP_Router_XML
     import IETF_RFC_3986
     import IETF_RFC_4648
+    import IETF_RFC_6750
     import IETF_RFC_8259
     import IETF_RFC_9110
     import JSON
@@ -571,6 +572,33 @@
                 var lines: [Shop.Tail] = []
                 for try await line in stream { lines.append(line) }
                 #expect(lines == [.line(.init(text: "a"))])
+            }
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a call whose address is an argument goes there, and takes no key to another host`() async throws {
+            let client = try HTTP.Client.answered { request in
+                let asked = request.headers[.accept].first?.text == "text/event-stream"
+                let key = request.headers[.authorization].first?.description ?? "none"
+                let text = "\(key) \(request.target.reference ?? "")"
+                let content = asked ? "data: {\"text\":\"\(text)\"}\n\ndata: {\"text\"" : "{\"object\":\"buyer\",\"name\":\"\(text)\"}"
+                return .init(
+                    status: .ok,
+                    headers: [HTTP.Field(name: .contentType, value: .init(unchecked: asked ? "text/event-stream" : "application/json"))],
+                    content: content.utf8.map(Byte.init(bitPattern:))
+                )
+            }
+            .bearer(try IETF.RFC.`6750`.Bearer(token: "secret"))
+            .origin(try IETF.RFC.`3986`.URI("https://api.eu.shop.example"))
+            let shop = Shop.Path(Shop.API(over: client))
+            for (address, key) in [("https://files.elsewhere.example/a?s=1", "none"), ("https://api.eu.shop.example/v1/next", "Bearer secret")] {
+                let uri = try IETF.RFC.`3986`.URI(address)
+                #expect(try await shop.replay.get(url: uri).name == "\(key) \(address)")
+                var parts: [String] = []
+                await #expect(throws: Shop.Failure.self) {
+                    for try await part in try await shop.replay.getStream(url: uri) { parts.append(part.text) }
+                }
+                #expect(parts == ["\(key) \(address)"])
             }
         }
     }

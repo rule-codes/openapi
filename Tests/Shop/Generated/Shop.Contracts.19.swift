@@ -5,22 +5,22 @@
     public import Interface
     public import Shop_Types
 
-    extension ShopContracts.API.Gates.Spare {
+    extension ShopContracts.API.Gates {
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct Open: Open.Interface, Sendable {
+        public struct All: All.Interface, Sendable {
             public protocol Interface {
                 func create() async throws(Shop.Failure)
             }
         }
     }
 
-    extension ShopContracts.API.Gates.Spare.Open: HTTP.Interface {}
+    extension ShopContracts.API.Gates.All: HTTP.Interface {}
 
-    extension ShopContracts.API.Gates.Spare.Open.Create: HTTP.Acknowledged {
+    extension ShopContracts.API.Gates.All.Create: HTTP.Acknowledged {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .post
-            "v1/gates/spare/open"
+            "v1/gates/all"
         }
     }
 #endif

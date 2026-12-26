@@ -232,3 +232,38 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(text.contains("public func getReply()") && !text.contains("getStreamReply"))
     }
 }
+
+extension `OpenAPI.Generator.Stream Tests` {
+
+    static func addressed(_ extra: String = "", path: String = "/replay") -> String {
+        #"""
+        {"\#(path)": {"get": {"x-address": "url"\#(extra),
+          "responses": {"200": {"description": "", "content": {\#(media("text/event-stream", part))}}}}}}
+        """#
+    }
+
+    @Test
+    func `an operation whose address is an argument takes it and sends it nowhere else`() throws {
+        let output = try Self.output(Self.addressed(), ["GET /replay": .init(kind: .text, end: .part("event", [.string("done")]))])
+        let text = Self.text(output)
+
+        #expect(output.record.operations["GET /replay"] == "replay.get(url:)")
+        #expect(text.contains("func get(url: IETF.RFC.`3986`.URI) async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("HTTP.Target.Address()"))
+        #expect(text.contains("public static var isAddressed: Bool { true }"))
+        #expect(text.contains(#"HTTP.Reply.Stream { .init(.text, end: .part("event", ["done"])) }"#))
+        #expect(!text.contains("\"replay\""))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
+        #expect(OpenAPI.Generator.Coverage(output, sources: []).missing == ["GET /replay"])
+    }
+
+    @Test(arguments: [
+        (#", "parameters": [{"name": "since", "in": "query", "schema": {"type": "string"}}]"#, "/replay"),
+        (#", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]"#, "/replay/{id}"),
+    ])
+    func `an operation whose address is an argument takes no path or query parameter`(extra: String, path: String) throws {
+        let error = #expect(throws: OpenAPI.Generator.Error.self) { try Self.output(Self.addressed(extra, path: path)) }
+        guard case .profile(let refusals)? = error else { return }
+        #expect(refusals.map(\.reason) == [.addressed])
+    }
+}

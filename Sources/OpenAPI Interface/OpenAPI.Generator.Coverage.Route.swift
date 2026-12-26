@@ -14,6 +14,10 @@ extension OpenAPI.Generator.Coverage {
 
         private var isStream = false
 
+        private var operation = ""
+
+        private var isAddressed = false
+
         private var fields: [String] = []
 
         private var records: [String] = []
@@ -36,15 +40,20 @@ extension OpenAPI.Generator.Coverage.Route {
     static func routes(in source: String) -> [Self] {
         var routes: [Self] = []
         var isStream = false
+        var operation = ""
         var lines = source.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n").makeIterator()
         while let line = lines.next() {
             if let start = line.firstRange(of: answering), let last = routes.indices.last {
                 routes[last].replies += line[start.upperBound...].split(separator: ".self").prefix(1).map(String.init)
             }
-            if line.contains("extension ") { isStream = line.hasSuffix(": HTTP.Streaming {") || line.hasSuffix(": HTTP.Headed {") }
+            if line.contains("extension ") {
+                isStream = line.hasSuffix(": HTTP.Streaming {") || line.hasSuffix(": HTTP.Headed {")
+                operation = line.split(separator: "extension ").last.map { String($0.prefix { $0 != ":" }) } ?? ""
+            }
             guard line.contains(opening), line.hasSuffix("{") else { continue }
             var route = Self()
             route.isStream = isStream
+            route.operation = operation
             while var part = lines.next()?.drop(while: \.isWhitespace), part != "}" {
                 while depth(of: part) > 0, let rest = lines.next() { part += rest.drop(while: \.isWhitespace) }
                 route.read(part)
@@ -79,7 +88,9 @@ extension OpenAPI.Generator.Coverage.Route {
         return pattern
     }
 
-    var pattern: String { Self.pattern(of: description) }
+    var pattern: String { isAddressed ? Self.pattern(ofOperation: operation) : Self.pattern(of: description) }
+
+    static func pattern(ofOperation operation: String) -> String { "@" + operation }
 
     func headers(declared records: [String: [String]]) -> [String] { fields + self.records.flatMap { records[$0] ?? [] } }
 
@@ -115,6 +126,10 @@ extension OpenAPI.Generator.Coverage.Route {
     }
 
     private mutating func read(_ part: Substring) {
+        if part == "HTTP.Target.Address()" {
+            isAddressed = true
+            return
+        }
         if part.hasPrefix("HTTP.Header.record("), let type = part.dropFirst("HTTP.Header.record(".count).split(separator: ".self").first {
             records.append(String(type))
         } else if part.hasPrefix("HTTP.Header.Fields"), let prefix = Self.strings(in: part).first {
