@@ -15,7 +15,8 @@ extension OpenAPI.Generator.Output {
     }
 
     func modules(files limit: Int, types: Int, contracts size: Int, calls: Int = 400_000) -> [Module] {
-        let layers = Layers(self.types, of: namespace, within: types)
+        let declarer = namespace.contains(".") ? nil : outer.map(Self.imported)
+        let layers = Layers(self.types, of: namespace, declaredBy: declarer, within: types)
         let scope = scope
         let lower = layers.names.map(Self.imported)
         var modules: [Module] = []
@@ -26,6 +27,7 @@ extension OpenAPI.Generator.Output {
                 .map { entry in
                     var declaration = Self.declaration(entry.element)
                     for layer in layers.used(in: declaration.text) where layer != number { declaration.imports[lower[layer]] = true }
+                    if let declarer, layers.isSpace(in: declaration.text) { declaration.imports[declarer] = true }
                     return declaration
                 }
             var files: OpenAPI.Map<String> = [:]
@@ -33,9 +35,9 @@ extension OpenAPI.Generator.Output {
             below.formUnion(passed)
             let outside = number == 0 ? passed.union(outer.map { [Self.imported($0)] } ?? []) : passed
             if isTop && number > 0 || !outside.isEmpty { files["Exports"] = Self.exports((isTop ? lower.dropLast() : []) + outside) }
-            if number == 0, let support = self.types["Support"], !support.isEmpty { files["Support"] = scope.text(support) }
+            if number == 0, let support = self.types["Support"], !support.isEmpty { files["Support"] = Self.importing(declarer, in: scope.text(support)) }
             for (name, text) in Self.packed(declarations, into: limit, named: "Types", scope) { files[name] = text }
-            if files.isEmpty { files["Support"] = "extension \(namespace) {}\n" }
+            if files.isEmpty { files["Support"] = Self.importing(declarer, in: "extension \(namespace) {}\n") }
             modules.append(Module(name: name, files: files))
         }
 
@@ -50,7 +52,7 @@ extension OpenAPI.Generator.Output {
             let number = placement.modules[name].map { $0 == 0 ? root : $0 - 1 } ?? root + steps.step(name)
             var declaration = declaration(name, text, sizes.names, placement, layers, root: names[root], in: number == root)
             for step in steps.above(name) where step != steps.step(name) { declaration.imports[Self.imported(names[root + step])] = true }
-            declaration.exporter = Self.imported(names[root])
+            declaration.exporter = declarer == nil ? Self.imported(names[root]) : nil
             placed[number].append(declaration)
         }
         for (number, name) in names.enumerated() {
@@ -60,7 +62,7 @@ extension OpenAPI.Generator.Output {
             let passed = passed(placed[number]).subtracting(below)
             let own = number <= root || isLast ? lower.suffix(1) + areas : []
             if !own.isEmpty || !passed.isEmpty { files["Exports"] = Self.exports(own + passed) }
-            if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: lower[0]) }
+            if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: declarer ?? lower[0]) }
             for (name, text) in Self.packed(placed[number], into: limit, named: "Contracts", scope) { files[name] = text }
             modules.append(Module(name: name, files: files))
         }
@@ -83,6 +85,13 @@ extension OpenAPI.Generator.Output {
         var files: OpenAPI.Map<String> = ["Exports": Self.exports([contracts, "HTTP_Router_Arguments"])]
         for (name, text) in Self.packed(declarations, into: limit, named: "Arguments", scope) { files[name] = text }
         return Module(name: "\(module) Arguments", files: files)
+    }
+
+    private static func importing(_ module: String?, in text: String) -> String {
+        guard let module else { return text }
+        let line = "public import \(module)\n"
+        guard !text.hasPrefix(line), !text.contains("\n\(line)") else { return text }
+        return line + (text.hasPrefix("import ") || text.hasPrefix("public import ") ? "" : "\n") + text
     }
 
     private static func exports(_ modules: some Swift::Sequence<String>) -> String {
@@ -194,7 +203,9 @@ extension OpenAPI.Generator.Output {
         if number != nil { named = layers.used(above: declaration.text) }
         for layer in named.union(given) { declaration.imports[Self.imported(layers.names[layer])] = named.contains(layer) }
         let top = layers.names.count - 1
-        if !named.contains(top), layers.isSpace(in: declaration.text) { declaration.space = Self.imported(layers.names[top]) }
+        if layers.declarer != nil || !named.contains(top), layers.isSpace(in: declaration.text) {
+            declaration.space = layers.declarer ?? Self.imported(layers.names[top])
+        }
         return declaration
     }
 

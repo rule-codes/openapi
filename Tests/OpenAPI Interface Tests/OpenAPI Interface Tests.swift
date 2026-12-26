@@ -398,6 +398,31 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `where another package declares the namespace, a types layer imports only what it uses`() throws {
+        let text = ##"{"type": "object", "properties": {"text": {"type": "string"}}}"##
+        let order = ##"{"type": "object", "properties": {"buyer": {"$ref": "#/components/schemas/buyer"}}}"##
+        let output = try Self.output(
+            paths:
+                ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}, "/notes": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/note"}"##))}}"##,
+            schemas: ##"{"order": \##(order), "buyer": \##(text), "note": \##(text)}"##,
+            profile: .init(namespace: "Shop", outer: "Shop Publications")
+        )
+        let modules = output.modules(files: 600, types: 1, contracts: 1_000_000)
+        let layers = modules.filter { $0.name.hasPrefix("Shop Types") }
+        #expect(layers.map(\.name) == ["Shop Types 1", "Shop Types 2", "Shop Types"])
+        let imports = layers.map { module in
+            module.files.filter { $0.name != "Exports" }.flatMap { $0.element.split(separator: "\n").filter { $0.hasPrefix("public import Shop") } }
+        }
+        #expect(imports[0] == ["public import Shop_Publications"])
+        #expect(imports[1] == ["public import Shop_Publications"])
+        #expect(imports[2] == ["public import Shop_Publications", "public import Shop_Types_1"])
+        #expect(layers.first?.files["Exports"]?.contains("@_exported public import Shop_Publications\n") == true)
+        let holder = try #require(modules.last?.files["Contracts"])
+        #expect(holder.contains("public import Shop_Publications\n"))
+        #expect(!holder.contains("import Shop_Types"))
+    }
+
+    @Test
     func `only the property that closes a loop of types is stored indirectly`() throws {
         let output = try Self.output(
             paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,

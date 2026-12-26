@@ -7,13 +7,19 @@ extension OpenAPI.Generator.Output {
         let names: [String]
 
         private var layers: [String: Int] = [:]
+
+        let declarer: String?
+
+        private let support: Set<String>
     }
 }
 
 extension OpenAPI.Generator.Output.Layers {
 
-    init(_ types: OpenAPI.Map<String>, of namespace: String, within limit: Int) {
+    init(_ types: OpenAPI.Map<String>, of namespace: String, declaredBy module: String? = nil, within limit: Int) {
         space = namespace
+        declarer = module
+        support = OpenAPI.Generator.Scope.declared(in: types["Support"] ?? "")
         let entries = types.filter { $0.name.hasPrefix("Types.") }.map { (name: String($0.name.dropFirst("Types.".count)), text: $0.element) }
         let known = Set(entries.map(\.name))
         var graph: [String: Set<String>] = [:]
@@ -43,7 +49,8 @@ extension OpenAPI.Generator.Output.Layers {
 
     func used(in text: some StringProtocol) -> Set<Int> {
         let named = Self.named(text, in: space)
-        guard !named.isEmpty || text.contains("extension \(space) {") else { return [] }
+        guard declarer == nil else { return Set(named.filter { layers[$0] != nil || $0 == "Failure" || support.contains($0) }.map(layer)) }
+        guard isSpace(in: text) else { return [] }
         return Set(named.map(layer)).union([0])
     }
 
