@@ -60,9 +60,11 @@ extension OpenAPI.Generator.Types {
             names[schema] = kept
         }
         used.formUnion(record.types.filter { document.components?.schemas?[$0.name] == nil }.map(\.element))
+        let reserved = Name.Clash.types(of: profile.namespace)
+        let spelled = Set(schemas.map { Name($0).type })
         for schema in schemas where names[schema] == nil {
-            var name = Name(schema).type
-            while used.contains(name) { name += "Value" }
+            let type = Name(schema).type
+            let name = used.contains(type) ? Name.Free(reserved: reserved, taken: used.union(spelled))(type) : type
             used.insert(name)
             names[schema] = name
         }
@@ -146,9 +148,7 @@ extension OpenAPI.Generator.Types {
 extension OpenAPI.Generator.Types {
 
     static func fresh(_ name: String, in holder: String, _ encoding: Encoding, _ used: inout Set<String>) -> String {
-        var name = name
-        let clashes = Name.Clash.nested(in: holder, encoding)
-        while clashes.contains(name) || used.contains(name) { name += "Value" }
+        let name = Name.Free(reserved: Name.Clash.nested(in: holder, encoding), taken: used)(name)
         used.insert(name)
         return name
     }
@@ -195,7 +195,7 @@ extension OpenAPI.Generator.Types {
         let used = suffix.isEmpty ? [] : Set(names.values).union(written.map(\.element)).union(Name.Clash.types(of: space))
         var type = type + suffix
         if let kept = record.types[key], !suffix.isEmpty, Name.isIdentifier(kept), !used.contains(kept) { type = kept }
-        while used.contains(type) { type += "Value" }
+        type = Name.Free(taken: used)(type)
         written[key] = type
         waiting.append((schema, type, encoding))
         return type
@@ -338,20 +338,12 @@ extension OpenAPI.Generator.Types {
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
             members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, schema: schema, tag: tag))
         }
-        var kinds: [JSON_Schema.Kind?] = []
-        for schema in tags == nil ? schemas : [] { kinds.append(try self.schemas.kind(schema)) }
-        var entries: [Case] = []
-        for (schema, key) in tags == nil ? Array(zip(schemas, try keys(of: schemas))) : [] {
-            let kind = try self.schemas.kind(schema)
-            entries.append(Case(key: key, name: try label(schema, isAmbiguous: kinds.count { $0 == kind } > 1, spelling: Name.caseName)))
-        }
+        let untagged = tags == nil ? schemas : []
+        let labels = try labels(of: untagged, told: discriminator)
+        let entries = zip(try keys(of: untagged), labels).map { Case(key: $0, name: $1) }
         let given = named(entries, of: full, avoiding: clashes)
-        var held: Set<String> = []
-        for (schema, name) in tags == nil ? Array(zip(schemas, given)) : [] {
-            var plain = try label(schema, isAmbiguous: false) { Name($0).property }
-            while held.contains(plain) { plain += "Value" }
-            held.insert(plain)
-            let type = try type(schema, named: plain, in: full, encoding, &body, &used)
+        for (schema, name) in zip(untagged, given) {
+            let type = try type(schema, named: name, in: full, encoding, &body, &used)
             let (test, weight) = try test(schema, told: discriminator)
             members.append(Member(name: name, type: type, test: test, weight: weight, schema: schema))
         }
@@ -366,28 +358,25 @@ extension OpenAPI.Generator.Types {
         return text + "    }\n"
     }
 
-    private mutating func label(
+    mutating func label(
         _ schema: JSON_Schema,
-        isAmbiguous: Bool,
-        spelling: (String) -> String
+        isAmbiguous: Bool
     ) throws(OpenAPI.Error) -> String {
         let shape = try schemas.shape(schema)
         switch shape.kind {
         case .object:
-            guard let target = OpenAPI.Generator.Schemas.reference(schema),
-                let name = OpenAPI.Components.name(of: target, in: \.schemas)
-            else { return "object" }
+            guard let name = OpenAPI.Generator.Schemas.component(schema) else { return try labels(of: [schema], told: nil)[0] }
             let constants = try schemas.constants(schema)
-            let label = spelling(constants["object"]?.string ?? name)
+            let label = Name.caseName(constants["object"]?.string ?? name)
             return constants["deleted"]?.bool == true ? "deleted" + Name.capitalized(label) : label
 
         case .string:
             if isAmbiguous, shape.values == nil {
                 if shape.stated?.isBytes == true { return "bytes" }
-                if let format = shape.format { return spelling(format) }
+                if let format = shape.format { return Name.caseName(format) }
             }
             guard let values = shape.values else { return "text" }
-            return values.count == 1 ? spelling(values[0].string ?? "") : "choice"
+            return values.count == 1 ? Name.caseName(values[0].string ?? "") : "choice"
 
         case .integer: return "integer"
         case .number: return "number"
@@ -395,13 +384,12 @@ extension OpenAPI.Generator.Types {
 
         case .array:
             guard isAmbiguous, let items = shape.items else { return "list" }
-            return try label(items, isAmbiguous: true, spelling: spelling) + "List"
+            let item = try label(items, isAmbiguous: true)
+            return item + (item.hasSuffix("List") ? "s" : "List")
 
         case .null, nil:
-            guard isAmbiguous, let target = OpenAPI.Generator.Schemas.reference(schema),
-                let name = OpenAPI.Components.name(of: target, in: \.schemas)
-            else { return "any" }
-            return spelling(name)
+            guard isAmbiguous, let name = OpenAPI.Generator.Schemas.component(schema) else { return "any" }
+            return Name.caseName(name)
         }
     }
 

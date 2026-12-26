@@ -105,7 +105,7 @@ extension `OpenAPI.Generator.Record Tests` {
     func `a recorded value keeps its case when a new one would take it`() throws {
         let earlier = try Self.output(states: #"["PAID", "open"]"#).record
         let output = try Self.output(states: #"["paid", "PAID", "open"]"#, keeping: earlier)
-        #expect(output.record.cases["Shop.Order.State"] == ["paid": "paidValue", "PAID": "paid", "open": "open"])
+        #expect(output.record.cases["Shop.Order.State"] == ["paid": "paid2", "PAID": "paid", "open": "open"])
         #expect(output.record.changes(since: earlier).isEmpty)
     }
 
@@ -151,6 +151,6 @@ extension `OpenAPI.Generator.Record Tests` {
     func `a recorded type keeps its name when a new schema would take it`() throws {
         let earlier = OpenAPI.Generator.Record(types: ["order": "Order"])
         let output = try Self.output(of: ##"{"$ref": "#/components/schemas/Order"}"##, beside: #""Order": {"type": "object", "properties": {"a": {"type": "string"}}}, "#, keeping: earlier)
-        #expect(output.record.types == ["order": "Order", "Order": "OrderValue"])
+        #expect(output.record.types == ["order": "Order", "Order": "Order2"])
     }
 }

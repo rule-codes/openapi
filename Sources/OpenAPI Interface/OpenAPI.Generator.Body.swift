@@ -135,6 +135,13 @@ extension OpenAPI.Generator.Body {
         }
     }
 
+    var isRecord: Bool {
+        switch self {
+        case .record, .upload, .query, .markup: true
+        case .none, .value, .raw, .media, .other: false
+        }
+    }
+
     private static func encoding(_ type: String, _ media: OpenAPI.Media) -> OpenAPI.Generator.Encoding? {
         if type.contains("urlencoded") {
             if media.extensions["x-style"]?.string == "dotted" { return .query }

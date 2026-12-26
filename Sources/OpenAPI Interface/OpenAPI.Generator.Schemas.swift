@@ -30,6 +30,12 @@ extension OpenAPI.Generator.Schemas {
         return .object(JSON_Schema.Object([.ref(IETF.RFC.`3986`.URI(unchecked: "#/components/schemas/\(token)"))]))
     }
 
+    static func component(_ schema: JSON_Schema) -> String? {
+        reference(schema).flatMap { OpenAPI.Components.name(of: $0, in: \.schemas) }
+    }
+
+    static func extended(_ schema: JSON_Schema) -> [String] { (parts(schema) ?? []).compactMap(component) }
+
     private static func parts(_ schema: JSON_Schema) -> [JSON_Schema]? {
         guard case .object(let object) = schema else { return nil }
         for case .allOf(let parts) in object.keywords { return parts }

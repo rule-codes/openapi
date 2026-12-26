@@ -117,7 +117,7 @@
         public init(rawValue: String) {
             self =
                 switch rawValue {
-                case "PENDING": .pendingValue
+                case "PENDING": .pending2
                 case "pending": .pending
                 case "IN_PROGRESS": .inProgress
                 default: .other(rawValue)
@@ -128,7 +128,7 @@
 
         public var description: String {
             switch self {
-            case .pendingValue: "PENDING"
+            case .pending2: "PENDING"
             case .pending: "pending"
             case .inProgress: "IN_PROGRESS"
             case .other(let value): value
@@ -138,7 +138,7 @@
 
     extension ShopContracts.API.Counters.Request.Update {
         public enum Status: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
-            case pendingValue
+            case pending2
             case pending
             case inProgress
             case other(String)

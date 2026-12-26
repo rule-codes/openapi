@@ -137,8 +137,7 @@ extension OpenAPI.Generator.Chain {
         for (step, name) in named.map({ ($0, $0.name) }) + own.map({ ($0, $0.given) }) {
             let parameters = step.parameters(after: held)
             check(step, shared)
-            var type = name.map(Name.capitalized) ?? "Item"
-            while used.contains(type) { type += "Step" }
+            let type = Name.Free(reserved: used, word: "Step")(name.map(Name.capitalized) ?? "Item")
             used.insert(type)
             let list = parameters.map { "_ \(Name.local($0.label)): \($0.type)" }.joined(separator: ", ")
             let function = name.map(Name.escaped) ?? "callAsFunction"
@@ -164,8 +163,8 @@ extension OpenAPI.Generator.Chain {
         let steps = node.steps.compactMap(\.name) + node.words.map { Name($0).property }
         var replies = names.union(steps)
         for (call, name) in zip(node.calls, written) where call.answer.body != nil {
-            var reply = name == "callAsFunction" ? "reply" : name + "Reply"
-            while !replies.insert(reply).inserted { reply += "Value" }
+            let reply = Name.Free(reserved: replies)(name == "callAsFunction" ? "reply" : name + "Reply")
+            replies.insert(reply)
             lines.append(method(call, reply, held, isWhole: true))
         }
         return (lines, links)

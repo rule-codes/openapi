@@ -17,8 +17,8 @@ extension OpenAPI.Generator {
             var taken = types.union(Part.allCases.compactMap(\.type))
             var names: [String: String] = [:]
             for type in Part.allCases.compactMap(\.type) where types.contains(type) {
-                var name = type + "Value"
-                while !taken.insert(name).inserted { name += "Value" }
+                let name = OpenAPI.Generator.Name.Free(taken: taken)(type + "Value")
+                taken.insert(name)
                 names[type] = name
             }
             self.names = names

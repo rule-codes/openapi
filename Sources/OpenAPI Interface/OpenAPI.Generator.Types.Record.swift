@@ -67,10 +67,11 @@ extension OpenAPI.Generator.Types {
         var fields: [Field] = []
         var labels: Set<String> = []
         var used: Set<String> = []
+        let spelled = Set(shape.properties.names.map { Name($0).property })
         for (key, schema) in shape.properties {
             hold(key, of: shape)
-            var name = Name(key).property
-            while labels.contains(name) { name += "Value" }
+            let property = Name(key).property
+            let name = labels.contains(property) ? Name.Free(taken: labels.union(spelled))(property) : property
             labels.insert(name)
             if encoding.isForm, let prefix = Shape(schema).prefix {
                 fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix))
@@ -92,8 +93,7 @@ extension OpenAPI.Generator.Types {
             fields.append(Field(key: key, name: name, type: type, optional: optional))
         }
         if !encoding.isWritten, let value = shape.additional, value != .boolean(false) {
-            var name = "additional"
-            while labels.contains(name) { name += "Value" }
+            let name = Name.Free(reserved: labels)("additional")
             var element = encoding.isForm ? "String" : "JSON"
             if case .object(let object) = value, !object.keywords.isEmpty, try !schemas.nullable(value) {
                 element = try type(value, named: name, in: full, encoding, &body, &used)
@@ -158,11 +158,10 @@ extension OpenAPI.Generator.Types {
         let filedNames = Set(files.map(\.name))
         rest.required.removeAll(where: filedNames.contains)
         let values = try record("Values", rest, in: full, encoding)
-        var labels = Set(values.parameters.map(\.label)).union(["values", "files"])
+        var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files"])
         let parts = files.map { file in
-            var name = Name(file.name).property
-            while labels.contains(Name.escaped(name)) { name += "Value" }
-            labels.insert(Name.escaped(name))
+            let name = Name.Free(reserved: labels)(Name(file.name).property)
+            labels.insert(name)
             return (key: file.name, label: Name.escaped(name), optional: !file.isList && !shape.required.contains(file.name), isList: file.isList)
         }
         let file = "HTTP.Body.Multipart.File"
@@ -238,11 +237,11 @@ extension OpenAPI.Generator.Types {
             if isList { lists.append(parameter.name) }
         }
         let values = try record("Values", exact, in: full, encoding)
-        var labels = Set(values.parameters.map(\.label)).union(["values", "prefixed", "names", "lists", "prefixes"])
+        let own = ["values", "prefixed", "names", "lists", "prefixes"]
+        var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(own)
         let fields = prefixes.map { prefix in
-            var name = Name(prefix).property
-            while labels.contains(Name.escaped(name)) { name += "Fields" }
-            labels.insert(Name.escaped(name))
+            let name = Name.Free(reserved: labels, word: "Fields")(Name(prefix).property)
+            labels.insert(name)
             return (prefix: prefix, label: Name.escaped(name))
         }
         let parameters =
@@ -301,8 +300,7 @@ extension OpenAPI.Generator.Types {
             hoist(["    public var description: String { rawValue }\n"], into: full)
             return "    public enum \(name): String, \(encoding.conformances), CustomStringConvertible {\n\(lines.joined())    }\n"
         }
-        var other = "other"
-        while names.contains(other) { other += "Value" }
+        let other = Name.Free(reserved: Set(names))("other")
         var text = "    public enum \(name): \(encoding.conformances), RawRepresentable, CustomStringConvertible {\n"
         for (name, _) in cases { text += "        case \(Name.escaped(name))\n" }
         text += "        case \(other)(String)\n    }\n"

@@ -40,8 +40,8 @@
 
     extension ShopContracts.API.Alerts.Reply {
         public enum Get: Hashable, Sendable, JSON.Coded {
-            indirect case object(ShopContracts.API.Alerts.Reply.Get.Object)
-            indirect case objectValue(ShopContracts.API.Alerts.Reply.Get.ObjectValue)
+            indirect case order(ShopContracts.API.Alerts.Reply.Get.Order)
+            indirect case done(ShopContracts.API.Alerts.Reply.Get.Done)
             case other(JSON)
         }
     }
@@ -50,21 +50,21 @@
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Alerts>, Interface::Interface.Empty<ShopContracts.API.Alerts>>
     }
 
-    extension ShopContracts.API.Alerts.Reply.Get.Object.Event {
+    extension ShopContracts.API.Alerts.Reply.Get.Order.Event {
         public var description: String { rawValue }
     }
 
-    extension ShopContracts.API.Alerts.Reply.Get.Object {
+    extension ShopContracts.API.Alerts.Reply.Get.Order {
         public enum Event: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
             case order
         }
     }
 
-    extension ShopContracts.API.Alerts.Reply.Get.ObjectValue.Event {
+    extension ShopContracts.API.Alerts.Reply.Get.Done.Event {
         public var description: String { rawValue }
     }
 
-    extension ShopContracts.API.Alerts.Reply.Get.ObjectValue {
+    extension ShopContracts.API.Alerts.Reply.Get.Done {
         public enum Event: String, Hashable, Sendable, JSON.Coded, CustomStringConvertible {
             case done
         }
@@ -74,14 +74,14 @@
         public static var coder: Shop.Alternatives<Self> {
             .init(
                 read: { (json: JSON) throws(JSON.Error) in
-                    if json.isObject && json["event"] == .string("order") { return .object(try ShopContracts.API.Alerts.Reply.Get.Object.coder.parse(json: json)) }
-                    if json.isObject && json["event"] == .string("done") { return .objectValue(try ShopContracts.API.Alerts.Reply.Get.ObjectValue.coder.parse(json: json)) }
+                    if json.isObject && json["event"] == .string("order") { return .order(try ShopContracts.API.Alerts.Reply.Get.Order.coder.parse(json: json)) }
+                    if json.isObject && json["event"] == .string("done") { return .done(try ShopContracts.API.Alerts.Reply.Get.Done.coder.parse(json: json)) }
                     return .other(json)
                 },
                 write: { (value: Self) throws(JSON.Error) in
                     switch value {
-                    case .object(let value): try ShopContracts.API.Alerts.Reply.Get.Object.coder.json(value)
-                    case .objectValue(let value): try ShopContracts.API.Alerts.Reply.Get.ObjectValue.coder.json(value)
+                    case .order(let value): try ShopContracts.API.Alerts.Reply.Get.Order.coder.json(value)
+                    case .done(let value): try ShopContracts.API.Alerts.Reply.Get.Done.coder.json(value)
                     case .other(let value): value
                     }
                 }
@@ -91,8 +91,8 @@
 
     extension ShopContracts.API.Alerts.Reply.Get {
         @Coded(keys: .snake, nulls: .omitted)
-        public struct Object: Hashable, Sendable, JSON.Coded {
-            public let event: ShopContracts.API.Alerts.Reply.Get.Object.Event
+        public struct Order: Hashable, Sendable, JSON.Coded {
+            public let event: ShopContracts.API.Alerts.Reply.Get.Order.Event
             public var data: Shop.Answer
 
             public init(data: Shop.Answer) {
@@ -100,7 +100,7 @@
                 self.event = .order
             }
 
-            private init(event: ShopContracts.API.Alerts.Reply.Get.Object.Event, data: Shop.Answer) {
+            private init(event: ShopContracts.API.Alerts.Reply.Get.Order.Event, data: Shop.Answer) {
                 self.event = event
                 self.data = data
             }
@@ -109,8 +109,8 @@
 
     extension ShopContracts.API.Alerts.Reply.Get {
         @Coded(keys: .snake, nulls: .omitted)
-        public struct ObjectValue: Hashable, Sendable, JSON.Coded {
-            public let event: ShopContracts.API.Alerts.Reply.Get.ObjectValue.Event
+        public struct Done: Hashable, Sendable, JSON.Coded {
+            public let event: ShopContracts.API.Alerts.Reply.Get.Done.Event
             public var data: String
 
             public init(data: String) {
@@ -118,7 +118,7 @@
                 self.event = .done
             }
 
-            private init(event: ShopContracts.API.Alerts.Reply.Get.ObjectValue.Event, data: String) {
+            private init(event: ShopContracts.API.Alerts.Reply.Get.Done.Event, data: String) {
                 self.event = event
                 self.data = data
             }

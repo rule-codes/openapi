@@ -58,7 +58,7 @@ extension `OpenAPI.Generator.Union Tests` {
             """
         let text = Shop.all(try Self.output(#"{"application/json": {"schema": \#(schema)}}"#)).joined()
 
-        #expect(text.contains("case numberListList([[Double]])"))
+        #expect(text.contains("case numberLists([[Double]])"))
         #expect(text.contains("case textList([String])"))
     }
 }

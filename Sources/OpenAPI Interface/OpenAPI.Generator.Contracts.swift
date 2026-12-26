@@ -48,7 +48,7 @@ extension OpenAPI.Generator.Contracts {
         var streamed: String?
     }
 
-    private struct Written {
+    fileprivate struct Written {
         var requirements: [String] = []
         var routes: [String] = []
         var requests: [String] = []
@@ -58,6 +58,7 @@ extension OpenAPI.Generator.Contracts {
         var codes = false
         var request = "Request"
         var reply = "Reply"
+        var symbols: Set<String> = []
     }
 
     mutating func write(with types: inout Types) throws(OpenAPI.Error) {
@@ -127,8 +128,9 @@ extension OpenAPI.Generator.Contracts {
         let aliased = drafts.contains { $0.name == "callAsFunction" } ? childTypes.union(["Request"]) : childTypes
         let named = drafts.map { (name: $0.name, labels: $0.labels) } + drafts.compactMap { draft in draft.streamed.map { (name: $0, labels: draft.labels) } }
         let symbols = Set(named.map { Self.symbol($0.name, $0.labels, among: named) })
-        while childTypes.union(symbols).contains(written.reply) { written.reply += "Values" }
-        while aliased.union(symbols).contains(written.request) { written.request += "Values" }
+        written.symbols = symbols
+        written.reply = Name.Free(reserved: childTypes.union(symbols), word: "Values")(written.reply)
+        written.request = Name.Free(reserved: aliased.union(symbols), word: "Values")(written.request)
         for draft in drafts {
             let symbol = Self.symbol(draft.name, draft.labels, among: named)
             let streamed = draft.streamed.map { Self.symbol($0, draft.labels, among: named) }
@@ -214,7 +216,8 @@ extension OpenAPI.Generator.Contracts {
                 if given != nil, isTaken(streamed) || clashes.contains(streamed) || !Name.isProperty(streamed) {
                     refusals.append(.init(kind: .operation, entry: entry, reason: Name.isProperty(streamed) ? .taken : .invalid))
                 }
-                while isTaken(streamed) { streamed += "Value" }
+                let same = drafts.filter { $0.labels == labels }.map(\.name)
+                streamed = Name.Free(reserved: children.union(same))(streamed)
                 draft.streamed = streamed
             }
             drafts.append(draft)
@@ -276,24 +279,26 @@ extension OpenAPI.Generator.Contracts {
         var inputs: [OpenAPI.Generator.Call.Input] = []
         var parts: [String] = []
         if let query = draft.query {
+            let name = written.name("Query", of: symbol, isAlone: !draft.body.isRecord)
             let asked = route.parameters.filter { $0.place == .query }
             let joined = Set(asked.lazy.filter { $0.explode == false && ($0.style ?? .form) == .form }.map(\.name))
             let record = try types.record(
-                "\(symbol)Query",
+                name,
                 query,
                 in: "\(full).\(written.request)",
                 OpenAPI.Generator.Encoding(asked.map(\.style)),
                 joined: joined
             )
             written.requests.append(record.text)
-            let type = "\(full).\(written.request).\(symbol)Query"
+            let type = "\(full).\(written.request).\(name)"
             inputs.append(.init(label: "query", type: type, fields: record.parameters))
             parts.append("HTTP.Query.form(\(type).self)")
         }
         if !draft.headers.isEmpty {
-            let record = try types.headers("\(symbol)Headers", draft.headers, in: "\(full).\(written.request)")
+            let name = written.name("Headers", of: symbol, isAlone: !draft.body.isRecord)
+            let record = try types.headers(name, draft.headers, in: "\(full).\(written.request)")
             written.requests.append(record.text)
-            let type = "\(full).\(written.request).\(symbol)Headers"
+            let type = "\(full).\(written.request).\(name)"
             inputs.append(.init(label: "headers", type: type, fields: record.parameters))
             parts.append("HTTP.Header.record(\(type).self)")
         }
@@ -455,14 +460,15 @@ extension OpenAPI.Generator.Contracts {
             return try answer(route.reply, of: route, symbol, in: full, &types, &written)
         }
         let holder = "\(full).\(written.reply)"
+        let named = (headers: written.name("Headers", of: symbol, isAlone: false), reply: written.name("Reply", of: symbol, isAlone: false))
         var headers = OpenAPI.Generator.Answer.Coded.nothing
         var coded: [String] = []
         if !route.headers.isEmpty {
-            written.replies.append(try types.headers("\(symbol)Headers", route.headers, in: holder, .reply).text)
-            headers = .headers("\(holder).\(symbol)Headers")
+            written.replies.append(try types.headers(named.headers, route.headers, in: holder, .reply).text)
+            headers = .headers("\(holder).\(named.headers)")
             coded.append(OpenAPI.Generator.Offers.headers(headers.output))
         }
-        var used: Set<String> = ["\(symbol)Headers", "\(symbol)Reply"]
+        var used: Set<String> = [named.headers, named.reply]
         var bodies: [(reply: Route.Reply, body: OpenAPI.Generator.Answer.Coded?)] = []
         let first = route.statuses.filter { $0.reply == route.reply }
         for status in first + route.statuses.filter({ $0.reply != route.reply }) {
@@ -478,12 +484,12 @@ extension OpenAPI.Generator.Contracts {
         } else if modelled.count == 1, told.allSatisfy({ $0.1 != nil || $0.0.isEmptied }) {
             body = told.contains { $0.1 == nil } ? modelled[0].optional : modelled[0]
         } else {
-            types.declare("\(symbol)Reply", in: holder)
+            types.declare(named.reply, in: holder)
             written.replies.append(
-                "    public enum \(symbol)Reply: Hashable, Sendable {\n"
+                "    public enum \(named.reply): Hashable, Sendable {\n"
                     + told.map { status, body in "        case \(status.name)\(body.map { "(\($0.output))" } ?? "")\n" }.joined() + "    }\n"
             )
-            let type = "\(holder).\(symbol)Reply"
+            let type = "\(holder).\(named.reply)"
             types.cases[type] = told.reduce(into: [:]) { $0[$1.0.code] = $1.0.name }
             types.hoist([OpenAPI.Generator.Answer.Coded.coder(type, told)], into: type)
             let isJSON = told.allSatisfy { $0.1?.isJSON != false }
@@ -617,5 +623,14 @@ extension OpenAPI.Generator.Contracts {
             \(reply)}
 
             """
+    }
+}
+
+extension OpenAPI.Generator.Contracts.Written {
+
+    fileprivate func name(_ word: String, of symbol: String, isAlone: Bool) -> String {
+        guard symbol.hasSuffix(word) else { return symbol + word }
+        let isTaken = !isAlone || symbols.contains(String(symbol.dropLast(word.count)))
+        return isTaken ? OpenAPI.Generator.Name.Free(taken: symbols.union([symbol]))(symbol) : symbol
     }
 }

@@ -17,10 +17,12 @@ extension OpenAPI.Generator.Types {
             guard let name = earlier[entry.key], Name.isIdentifier(name), taken.insert(name).inserted else { return nil }
             return name
         }
+        let spelled = Set(entries.map(\.name))
         for isSpelledSo in [true, false] {
             for (index, entry) in entries.enumerated() where names[index] == nil && (entry.name == entry.key) == isSpelledSo {
-                var name = entry.name
-                while !taken.insert(name).inserted { name += "Value" }
+                let isTaken = taken.contains(entry.name)
+                let name = isTaken ? Name.Free(reserved: clashes, taken: taken.union(spelled))(entry.name) : entry.name
+                taken.insert(name)
                 names[index] = name
             }
         }

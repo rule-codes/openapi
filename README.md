@@ -157,7 +157,16 @@ Only these words get another name, with `Value` after it:
 
 An area is a part of the address, as `safety` in `API.Safety`. The rename of a call or an area shows in the contract alone: the chain of calls keeps the word (`safety.cases`), and where the type of a step would be `Self`, `Type`, `Protocol` or `Swift`, that type gets `Step`.
 
-Where two of the vendor's words give one name, the one that is spelled so, or else the first, keeps it.
+Where two of the vendor's words give one name, the one that is spelled so, or else the first, keeps it, and each other gets a number, in the order of the description: `pending` and `pending2`, or `sha256` and `sha256_2`.
+
+A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of that schema. The vendor gives an object written in the choice itself no name, so its case and its type are named from what the description says of it, by the first of these that no other member shares:
+
+1. its `title`: `"title": "Text content"` gives `textContent` and `TextContent`;
+2. the fixed value of the property that tells the members apart, which is the discriminator's, or else the one with the most different fixed values: `type: "creation"` gives `creation`;
+3. the named schema it extends with `allOf`;
+4. a property only it has, a required one first: `subject_digests` gives `subjectDigests`.
+
+Where none of these tells members apart, they share the first name there is, or `object`, and get numbers. A plain value or a list is named by its kind and format, as `text`, `uuid`, `integer` or `textList`; where two are alike, by their titles.
 
 ### The record
 
@@ -172,7 +181,7 @@ Where two of the vendor's words give one name, the one that is spelled so, or el
 | `cases` | by type, the cases of each enumeration, by the vendor's value, and of each choice, by what the member is: its schema, or its kind, as `string(uuid)` or `number[]` |
 | `placeholders` | the places of the examples that were replaced |
 
-A recorded type or case keeps its name, whatever the vendor adds beside it. Where the vendor's change makes that impossible, as when a value is taken away, `generate` names each change and writes nothing; so it does where an operation, a call or a nested type would get another name. An entry in the profile keeps the name of an operation, a step or a type. Taking the entry out of the record gives the name up, and the vendor's own word is taken where it is free. A record without `cases` takes the present ones.
+A recorded type or case keeps its name, whatever the vendor adds beside it. So a member added to a choice changes the name of no other, and a type within a choice keeps the name of its case. Where the vendor's change makes that impossible, as when a value is taken away, `generate` names each change and writes nothing; so it does where an operation, a call or a nested type would get another name. An entry in the profile keeps the name of an operation, a step or a type. Taking the entry out of the record gives the name up, and the vendor's own word is taken where it is free. A record without `cases` takes the present ones.
 
 ### Named schemas
 
@@ -237,7 +246,7 @@ A choice of plain values (texts, numbers, flags) in a path, a query, a header or
 
 An integer is of the type its format states: `uint64` is `UInt64`, `uint` is `UInt`, `uint32` is `UInt32`, `int32` is `Int32` and `int64` is `Int64`, in bodies, queries, paths and headers. An integer without a format, or of another, is an `Int64`.
 
-A case of an enumeration is the vendor's word in Swift form, with a run of capitals as one word: `PENDING` is `pending`, `IN_PROGRESS` is `inProgress`. The text sent and read stays the vendor's. Where two words would give one case, the recorded one keeps the name, then the one that is spelled so, and the others get `Value`.
+A case of an enumeration is the vendor's word in Swift form, with a run of capitals as one word: `PENDING` is `pending`, `IN_PROGRESS` is `inProgress`. The text sent and read stays the vendor's. Where two words would give one case, the recorded one keeps the name, then the one that is spelled so, and the others get a number.
 
 A profile's `formatTypes` gives a format of its own a type, with the module that declares it and the modules that code it as JSON and as a form value; the value is `Coder.Text` of it: `{"formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}`. The type conforms to `JSON.Coded` and `Form.Coded`.
 

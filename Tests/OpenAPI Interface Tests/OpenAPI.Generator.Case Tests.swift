@@ -30,7 +30,7 @@ import Testing
     @Test
     func `words that would give one case stay apart, and the one spelled so keeps the name`() throws {
         let text = try Self.text(#""PENDING", "pending""#)
-        #expect(text.contains(#"case "PENDING": .pendingValue"# + "\n"))
+        #expect(text.contains(#"case "PENDING": .pending2"# + "\n"))
         #expect(text.contains(#"case "pending": .pending"# + "\n"))
     }
 

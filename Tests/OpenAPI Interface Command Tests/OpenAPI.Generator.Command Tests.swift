@@ -164,7 +164,7 @@
                 try describe(#""paid", "PAID", "open""#)
                 try await vendor.run("generate")
                 #expect(try vendor.written().contains(#"case "PAID": .paid"# + "\n"))
-                #expect(try vendor.written().contains(#"case "paid": .paidValue"# + "\n"))
+                #expect(try vendor.written().contains(#"case "paid": .paid2"# + "\n"))
                 try describe(#""paid", "PAID""#)
                 let error = await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
                 #expect(error?.description.contains("\nShop.API.Orders.Reply.Get.State open: open would vanish\n") == true)

@@ -173,7 +173,7 @@
         @Test
         func `the largest unsigned 64-bit number is written and read whole in a path, a query, a header and a body`() throws {
             let largest = UInt64.max
-            let counter = Shop.API.Counters.Request.Update(value: largest, small: .min, many: .max, size: .max, steps: [largest], status: .pendingValue)
+            let counter = Shop.API.Counters.Request.Update(value: largest, small: .min, many: .max, size: .max, steps: [largest], status: .pending2)
             let call = Shop.API.Call.counters(.update(.init(counterId: largest, .init(since: largest), .init(xShard: .max), counter)))
             let sent = try Shop.API.router.request(for: call)
             #expect(sent.target.reference == "/v1/counters/18446744073709551615?since=18446744073709551615")
@@ -338,7 +338,7 @@
             var alerts: [Shop.API.Alerts.Reply.Get] = []
             let named = "event: order\ndata: {\"text\":\"a\"}\n\nevent: done\ndata: bye\n\n"
             for try await alert in try await Self.shop(replying: named, as: "text/event-stream").alerts.get() { alerts.append(alert) }
-            #expect(alerts == [.object(.init(data: .init(text: "a"))), .objectValue(.init(data: "bye"))])
+            #expect(alerts == [.order(.init(data: .init(text: "a"))), .done(.init(data: "bye"))])
 
             var lines: [Shop.Answer] = []
             let progress = Self.shop(replying: "{\"text\":\"a\"}\n{\"text\":\"b\",\"done\":true}\n", as: "application/x-ndjson").order("1").progress
