@@ -9,7 +9,6 @@
     @_exported public import IETF_RFC_4291
     @_exported public import IETF_RFC_4648
     @_exported public import IETF_RFC_5646
-    @_exported public import IETF_RFC_6570
     @_exported public import IETF_RFC_791
     @_exported public import IETF_RFC_9562
     @_exported public import ISO_4217
