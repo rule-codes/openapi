@@ -33,7 +33,7 @@ extension OpenAPI.Generator.Output.Surface {
         for kind in Self.kinds where text.contains(kind.type) { passed.formUnion(imported.intersection(kind.modules)) }
         for name in ["JSON", "XML"] where holds(name) { passed.insert(name) }
         for format in formats where text.contains(format.type) {
-            if let modules = format.modules { passed.insert(modules.type) }
+            if let modules = format.modules, modules.passing == .passed { passed.insert(modules.type) }
             guard !format.isBytes else { continue }
             passed.insert("Coder")
             if imported.contains(format.modules?.json ?? "JSON") {

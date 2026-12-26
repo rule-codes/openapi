@@ -196,6 +196,14 @@ extension `OpenAPI.Generator.Format Tests` {
     }
 
     @Test
+    func `the module of a URI template is not exported, for it brings a Dictionary that hides Swift's own`() throws {
+        let template = #"{"type": "object", "properties": {"items": {"type": "string", "format": "uri-template"}}}"#
+        let exports = try Self.exports("", reply: template)
+        #expect(exports.contains("Coder"))
+        #expect(!exports.contains("IETF_RFC_6570"))
+    }
+
+    @Test
     func `the module of an open value in a reply is exported`() throws {
         #expect(try Self.exports("", reply: #"{"type": "object", "properties": {"extra": {}}}"#) == ["JSON", "Shop_Types"])
     }

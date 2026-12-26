@@ -30,7 +30,7 @@ extension OpenAPI.Generator.Format {
             modules: Modules(type: "IETF_RFC_9562", json: "JSON_IETF_RFC_9562", form: "Form_IETF_RFC_4122")
         ),
         Self(name: "uri", value: "IETF.RFC.`3986`.URI", modules: .named("IETF_RFC_3986")),
-        Self(name: "uri-template", value: "IETF.RFC.`6570`.Template", modules: .named("IETF_RFC_6570")),
+        Self(name: "uri-template", value: "IETF.RFC.`6570`.Template", modules: .template),
         Self(name: "email", value: "Email::Email.Address", modules: Modules(type: "Email", json: "Email_JSON", form: "Email_Form")),
         Self(name: "hostname", value: "Domain::Domain", modules: .named("Domain")),
         Self(name: "ipv4", value: "IETF.RFC.`791`.IPv4.Address", modules: .named("IETF_RFC_791")),
