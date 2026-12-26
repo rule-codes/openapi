@@ -18,6 +18,10 @@
       }
     },
     "/orders": {
+      "query": {
+        "requestBody": {"required": true, "content": {"text/plain": {"schema": {"type": "string"}}}},
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/order"}}}}}
+      },
       "get": {
         "parameters": [
           {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["open", "in_transit"]}},

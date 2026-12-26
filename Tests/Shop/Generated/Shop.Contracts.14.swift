@@ -46,7 +46,7 @@
         }
     }
 
-    extension ShopContracts.API.Alerts {
+    extension ShopContracts.API.Alerts.Structure {
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Alerts>, Interface::Interface.Empty<ShopContracts.API.Alerts>>
     }
 

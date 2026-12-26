@@ -32,6 +32,18 @@
         }
     }
 
+    extension Shop.API.Orders.Query.Input: JSON.Coded {
+        public static var coder: some JSON.Coding<Self> {
+            Map.Coder(
+                upstream: JSON.Object(
+                    JSON.Member("request", String.coder)
+                ),
+                forward: { values throws(JSON.Error) in Self(parameters: ((), values)) },
+                backward: { (value: borrowing Self) throws(JSON.Error) in value.parameters.1 }
+            )
+        }
+    }
+
     extension Shop.API.Orders.Update.Input: JSON.Coded {
         public static var coder: some JSON.Coding<Self> {
             Map.Coder(

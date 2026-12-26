@@ -86,6 +86,17 @@
         }
 
         @Test
+        func `a query is sent with the method QUERY and its body as text`() throws {
+            let call = Shop.API.Call.orders(.query("red"))
+            let sent = try Shop.API.router.request(for: call)
+            #expect(sent.method.rawValue == "QUERY")
+            #expect(sent.method.isSafe)
+            #expect(sent.target.reference == "/v1/orders")
+            #expect(Self.text(sent) == "red")
+            #expect(try Shop.API.router.call(for: sent) == call)
+        }
+
+        @Test
         func `a form writes a named object that contains itself, as deep as it is given`() throws {
             let filter = Shop.FilterForm(label: "a", except: .init(.init(label: "b")))
             let sent = try Shop.API.router.request(for: .orders(.update(orderId: "2", .init(filter: filter))))
@@ -336,7 +347,7 @@
             let api = Self.shop(replying: "", as: "application/json").contract
             #expect(
                 ModelContextProtocol.Server.Tool.tools(of: api).map(\.definition.name) == [
-                    "counters_update", "orders_list", "orders_create", "orders_update", "orders_notes_get", "orders_progress_get",
+                    "counters_update", "orders_list", "orders_create", "orders_query", "orders_update", "orders_notes_get", "orders_progress_get",
                     "status_get", "samples_update", "chat_create", "raw_head", "jobs_create",
                     "gates_update", "gates_delete", "gates_open", "gates_all_create", "gates_spare_delete", "gates_spare_open_create", "receipts_create",
                 ]

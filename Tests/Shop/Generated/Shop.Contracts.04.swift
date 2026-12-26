@@ -8,6 +8,7 @@
     public import HTTP_Router_Interface
     public import HTTP_Router_JSON
     public import HTTP_Router_Reply
+    import IETF_RFC_10008
     public import IETF_RFC_9110
     public import Interface
     public import JSON
@@ -25,6 +26,7 @@
                     _ headers: ShopContracts.API.Orders.Request.CreateHeaders,
                     _ request: ShopContracts.API.Orders.Request.Create
                 ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Orders.Reply.CreateHeaders, ShopContracts.API.Orders.Reply.CreateReply>
+                func query(_ request: String) async throws(Shop.Failure) -> Shop.Order
                 func update(orderId: String, _ request: ShopContracts.API.Orders.Request.Update) async throws(Shop.Failure) -> Shop.Event
             }
         }
@@ -57,6 +59,15 @@
             >
         {
             .init(HTTP.Reply.Parts(HTTP.Header.reply(ShopContracts.API.Orders.Reply.CreateHeaders.self), ShopContracts.API.Orders.Reply.CreateReply.coder), or: Shop.Failure.refusal)
+        }
+    }
+
+    extension ShopContracts.API.Orders.Query: HTTP.Operation {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .query
+            "v1/orders"
+            HTTP.Body.Coded(HTTP.Body.Text())
         }
     }
 

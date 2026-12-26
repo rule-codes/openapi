@@ -79,7 +79,7 @@
         }
     }
 
-    extension ShopContracts.API {
+    extension ShopContracts.API.Structure {
         public typealias Offered = Interface::Interface.Offer<
             Interface::Interface.Empty<ShopContracts.API>,
             Interface::Interface.Cons<

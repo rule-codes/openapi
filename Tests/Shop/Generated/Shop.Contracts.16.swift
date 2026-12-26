@@ -55,7 +55,7 @@
         }
     }
 
-    extension ShopContracts.API.Watch {
+    extension ShopContracts.API.Watch.Structure {
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Watch>, Interface::Interface.Empty<ShopContracts.API.Watch>>
     }
 

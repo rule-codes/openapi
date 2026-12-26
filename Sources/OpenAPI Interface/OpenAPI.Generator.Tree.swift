@@ -64,7 +64,7 @@ extension OpenAPI.Generator.Tree {
         }
     }
 
-    static let acting: [OpenAPI.Method] = [.get, .post, .put, .patch, .delete]
+    static let acting: [OpenAPI.Method] = [.get, .post, .put, .patch, .delete, .query]
 
     static let describing: [OpenAPI.Method] = [.head, .options, .trace]
 

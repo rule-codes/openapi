@@ -9,5 +9,6 @@ extension OpenAPI {
         case head
         case patch
         case trace
+        case query
     }
 }

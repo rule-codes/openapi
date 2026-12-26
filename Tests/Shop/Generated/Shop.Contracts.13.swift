@@ -34,7 +34,7 @@
         public static var parts: HTTP.Reply.Stream.Parts<Part> { .markup(Part.markup) }
     }
 
-    extension ShopContracts.API.Selection {
+    extension ShopContracts.API.Selection.Structure {
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Selection>, Interface::Interface.Empty<ShopContracts.API.Selection>>
     }
 #endif

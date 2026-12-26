@@ -30,6 +30,8 @@
             try await self.contract.orders.create(headers, request).body
         }
 
+        public func query(_ request: String) async throws(Shop.Failure) -> Shop.Order { try await self.contract.orders.query(request) }
+
         public func createReply(
             _ headers: ShopContracts.API.Orders.Request.CreateHeaders,
             _ request: ShopContracts.API.Orders.Request.Create

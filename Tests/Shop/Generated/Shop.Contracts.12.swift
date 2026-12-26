@@ -32,7 +32,7 @@
         public static var stream: HTTP.Reply.Stream { .init(.messages()) }
     }
 
-    extension ShopContracts.API.Tail {
+    extension ShopContracts.API.Tail.Structure {
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Tail>, Interface::Interface.Empty<ShopContracts.API.Tail>>
     }
 #endif

@@ -61,7 +61,7 @@
         }
     }
 
-    extension ShopContracts.API.Chat {
+    extension ShopContracts.API.Chat.Structure {
         public typealias Offered = Interface::Interface.Offer<
             Interface::Interface.Cons<ShopContracts.API.Chat.Create, Interface::Interface.Empty<ShopContracts.API.Chat>>,
             Interface::Interface.Empty<ShopContracts.API.Chat>

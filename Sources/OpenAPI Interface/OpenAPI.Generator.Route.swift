@@ -228,7 +228,7 @@ extension OpenAPI.Generator.Route {
         case .post: "create"
         case .put: "replace"
         case .patch: "update"
-        case .delete, .options, .head, .trace: method.rawValue
+        case .delete, .options, .head, .trace, .query: method.rawValue
         }
     }
 

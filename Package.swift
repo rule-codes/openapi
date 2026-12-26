@@ -112,6 +112,7 @@ let package = Package(
                 .trait(name: "JSON", condition: .when(traits: ["Compiled"])),
             ]
         ),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-10008", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4291", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
@@ -249,6 +250,7 @@ let package = Package(
                 .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Stream", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router XML", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 10008", package: "ietf-rfc-10008", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
                 .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form IETF RFC 4122", package: "form", condition: .when(traits: ["Compiled"])),

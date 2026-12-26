@@ -95,7 +95,7 @@
         }
     }
 
-    extension ShopContracts.API.Files {
+    extension ShopContracts.API.Files.Structure {
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Files>, Interface::Interface.Empty<ShopContracts.API.Files>>
     }
 

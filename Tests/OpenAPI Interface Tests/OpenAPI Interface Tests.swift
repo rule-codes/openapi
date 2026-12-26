@@ -289,6 +289,20 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a query is named by its method, takes a body, and imports the document that gives the method`() throws {
+        let body = #"{"required": true, "content": {"text/plain": {"schema": {"type": "string"}}}}"#
+        let query = #"{"requestBody": \#(body), "responses": {}}"#
+        let output = try Self.output(paths: #"{"/orders": {"query": \#(query), "post": \#(Self.operation())}}"#)
+        #expect(output.record.operations["QUERY /orders"] == "orders.query(_:)")
+        #expect(output.record.operations["POST /orders"] == "orders.create()")
+        let contract = try #require(output.contracts["API.Orders"])
+        #expect(contract.contains("func query(_ request: String) async throws(Shop.Failure)\n"))
+        #expect(contract.contains("        .query\n"))
+        #expect(contract.contains("import IETF_RFC_10008\n"))
+        #expect(output.gaps.isEmpty)
+    }
+
+    @Test
     func `an action stays one beside a head, as the call of the interface of its word`() throws {
         let output = try Self.output(
             paths: """

@@ -30,7 +30,7 @@ extension OpenAPI.Generator.Offers {
         let members = above.reversed().reduce(empty) { cons("\(full).Structure.\(Name.escaped(Name($1).property))", $0) }
         return """
 
-            extension \(full) {
+            extension \(full).Structure {
                 public typealias Offered = Interface::Interface.Offer<\(operations), \(members)>
             }
 

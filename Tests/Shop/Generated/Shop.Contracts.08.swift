@@ -42,7 +42,7 @@
         }
     }
 
-    extension ShopContracts.API.Grants {
+    extension ShopContracts.API.Grants.Structure {
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Grants>, Interface::Interface.Empty<ShopContracts.API.Grants>>
     }
 #endif
