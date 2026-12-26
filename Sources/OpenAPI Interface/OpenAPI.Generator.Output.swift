@@ -28,6 +28,10 @@ extension OpenAPI.Generator {
 
         public var alone: [String]
 
+        public var arguments: OpenAPI.Map<String>
+
+        public var left: OpenAPI.Map<String>
+
         var reached: OpenAPI.Map<[String]>
 
         var requests: OpenAPI.Map<String>

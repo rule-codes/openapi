@@ -41,4 +41,8 @@
             HTTP.Body.Optional(HTTP.Body.Coded(HTTP.Body.XML(Shop.Grant.markup, as: XML.Tag("Grant", namespace: "http://shop.example/doc/"))))
         }
     }
+
+    extension ShopContracts.API.Grants {
+        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Grants>, Interface::Interface.Empty<ShopContracts.API.Grants>>
+    }
 #endif

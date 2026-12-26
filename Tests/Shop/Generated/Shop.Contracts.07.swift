@@ -95,6 +95,10 @@
         }
     }
 
+    extension ShopContracts.API.Files {
+        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Files>, Interface::Interface.Empty<ShopContracts.API.Files>>
+    }
+
     extension ShopContracts.API.Files.Request.Create {
         public init?(values: Values, files: [String: [HTTP.Body.Multipart.File]]) {
             guard let file = files["file"]?.first else { return nil }

@@ -22,6 +22,8 @@ extension OpenAPI.Generator {
 
         private(set) var requests: OpenAPI.Map<String> = [:]
 
+        private(set) var offers = Offers()
+
         init(_ profile: Profile) {
             self.profile = profile
         }
@@ -51,6 +53,8 @@ extension OpenAPI.Generator.Contracts {
         var routes: [String] = []
         var requests: [String] = []
         var replies: [String] = []
+        var offers: [OpenAPI.Generator.Offer] = []
+        var coded: [String] = []
         var codes = false
         var request = "Request"
         var reply = "Reply"
@@ -147,6 +151,9 @@ extension OpenAPI.Generator.Contracts {
         text += written.routes.map { "\n" + $0 }.joined()
         text += Self.space(written.request, in: full, written.requests)
         text += Self.space(written.reply, in: full, written.replies)
+        if profile.arguments {
+            text += offers.add(written.offers, replies: written.coded, of: names.joined(separator: "."), full, children: tree.words)
+        }
         files[names.joined(separator: ".")] = text + types.drain()
         if !written.requests.isEmpty { requests[names.joined(separator: ".")] = written.request }
         if written.codes { coding.insert(names.joined(separator: ".")) }
@@ -385,6 +392,7 @@ extension OpenAPI.Generator.Contracts {
             let operation = name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol == "Init" ? "`init`" : symbol)"
             let parts = parts.map { route.streamed?.mark?.marked($0, streams: part != nil) ?? $0 }
             written.routes.append(self.route(call, operation, parts, part))
+            written.offers.append(.init(call, of: operation, in: profile.namespace, body: draft.body, answer: answer))
         }
         if route.streamed?.isAlone != true { add(draft.name, symbol, nil, try answer(route, symbol, in: full, &types, &written)) }
         guard let stream = route.streamed else { return }
@@ -448,9 +456,11 @@ extension OpenAPI.Generator.Contracts {
         }
         let holder = "\(full).\(written.reply)"
         var headers = OpenAPI.Generator.Answer.Coded.nothing
+        var coded: [String] = []
         if !route.headers.isEmpty {
             written.replies.append(try types.headers("\(symbol)Headers", route.headers, in: holder, .reply).text)
             headers = .headers("\(holder).\(symbol)Headers")
+            coded.append(OpenAPI.Generator.Offers.headers(headers.output))
         }
         var used: Set<String> = ["\(symbol)Headers", "\(symbol)Reply"]
         var bodies: [(reply: Route.Reply, body: OpenAPI.Generator.Answer.Coded?)] = []
@@ -476,10 +486,13 @@ extension OpenAPI.Generator.Contracts {
             let type = "\(holder).\(symbol)Reply"
             types.cases[type] = told.reduce(into: [:]) { $0[$1.0.code] = $1.0.name }
             types.hoist([OpenAPI.Generator.Answer.Coded.coder(type, told)], into: type)
-            body = .cases(type)
+            let isJSON = told.allSatisfy { $0.1?.isJSON != false }
+            body = .cases(type, isJSON: isJSON)
+            coded.append(OpenAPI.Generator.Offers.reply(type, told))
         }
         if body.isCoded(outside: profile.namespace) { written.codes = true }
         let whole = OpenAPI.Generator.Answer.Coded.parts(headers, body)
+        if whole.isJSON { written.coded += coded }
         return .init(result: " -> \(whole.output)", body: modelled.isEmpty ? "" : " -> \(body.output)", coder: whole)
     }
 

@@ -38,6 +38,8 @@ extension OpenAPI.Generator {
 
         public var streams: OpenAPI.Map<Stream>
 
+        public var arguments: Bool
+
         public init(
             namespace: String,
             module: String? = nil,
@@ -56,7 +58,8 @@ extension OpenAPI.Generator {
             placeholders: [String] = [],
             formats: OpenAPI.Map<OpenAPI.Map<String>> = [:],
             formatTypes: OpenAPI.Map<FormatType> = [:],
-            streams: OpenAPI.Map<Stream> = [:]
+            streams: OpenAPI.Map<Stream> = [:],
+            arguments: Bool = false
         ) {
             self.namespace = namespace
             self.module = module
@@ -76,6 +79,7 @@ extension OpenAPI.Generator {
             self.formats = formats
             self.formatTypes = formatTypes
             self.streams = streams
+            self.arguments = arguments
         }
     }
 }
@@ -103,6 +107,10 @@ extension OpenAPI.Generator.Profile {
             case "placeholders": profile.placeholders = try member.texts(at: place)
             case "reserved": profile.reserved = try member.texts(at: place)
             case "addresses": profile.addresses = try member.texts(at: place)
+
+            case "arguments":
+                guard let isAsked = member.bool else { throw .unexpected(member, at: place) }
+                profile.arguments = isAsked
 
             case "corrections":
                 guard member.object != nil else { throw .unexpected(member, at: place) }

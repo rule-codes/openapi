@@ -37,4 +37,8 @@
 
         public static var stream: HTTP.Reply.Stream { .init(.events) }
     }
+
+    extension ShopContracts.API.Samples.Changes {
+        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Samples.Changes>, Interface::Interface.Empty<ShopContracts.API.Samples.Changes>>
+    }
 #endif

@@ -74,6 +74,13 @@
         }
     }
 
+    extension ShopContracts.API.Raw {
+        public typealias Offered = Interface::Interface.Offer<
+            Interface::Interface.Cons<ShopContracts.API.Raw.Head, Interface::Interface.Empty<ShopContracts.API.Raw>>,
+            Interface::Interface.Empty<ShopContracts.API.Raw>
+        >
+    }
+
     extension ShopContracts.API.Raw.Reply.GetHeaders {
         public static var names: [String] { ["Content-Type"] }
         public static var lists: [String] { [] }

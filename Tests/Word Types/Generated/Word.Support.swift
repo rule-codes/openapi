@@ -94,6 +94,8 @@
         public typealias Buffer = Form::Form.Node
         public typealias Failure = Form::Form.Error
 
+        public var shape: Form::Form.Shape { .removable(Value.fields.shape) }
+
         public func parse(_ input: inout Form::Form.Node) throws(Form::Form.Error) -> Word.ChangeValue<Value> {
             input == .value("") ? .removed : .set(try Value.fields.parse(&input))
         }

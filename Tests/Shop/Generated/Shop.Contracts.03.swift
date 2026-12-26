@@ -68,4 +68,11 @@
             }
         }
     }
+
+    extension ShopContracts.API.Orders.Progress {
+        public typealias Offered = Interface::Interface.Offer<
+            Interface::Interface.Cons<ShopContracts.API.Orders.Progress.Get, Interface::Interface.Empty<ShopContracts.API.Orders.Progress>>,
+            Interface::Interface.Empty<ShopContracts.API.Orders.Progress>
+        >
+    }
 #endif

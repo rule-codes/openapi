@@ -25,7 +25,7 @@ extension OpenAPI.Generator.Name.Clash {
 
 extension OpenAPI.Generator.Name.Clash {
 
-    private static let derived: Set<String> = ["call", "coproduct", "embedding", "model", "product", "structure"]
+    private static let derived: Set<String> = ["call", "coproduct", "embedding", "model", "offered", "product", "structure"]
 
     private static let members: Set<String> = ["cases", "embed", "folds", "prisms", "product"]
 

@@ -36,7 +36,16 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-5321", branch: "main"),
         .package(url: "https://github.com/rule-codes/json-schema", branch: "main"),
         .package(url: "https://github.com/rule-codes/version", branch: "main", traits: ["Parser"]),
-        .package(url: "https://github.com/rule-codes/command", branch: "main"),
+        .package(
+            url: "https://github.com/rule-codes/command",
+            branch: "main",
+            traits: [.trait(name: "Interface", condition: .when(traits: ["Compiled"]))]
+        ),
+        .package(
+            url: "https://github.com/rule-codes/model-context-protocol",
+            branch: "main",
+            traits: [.trait(name: "Interface", condition: .when(traits: ["Compiled"]))]
+        ),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(
@@ -53,6 +62,7 @@ let package = Package(
             traits: [
                 .trait(name: "IETF_RFC_9562", condition: .when(traits: ["Compiled"])),
                 .trait(name: "IETF_RFC_4648", condition: .when(traits: ["Compiled"])),
+                .trait(name: "JSON", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Macros", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Decimal", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Domain", condition: .when(traits: ["Compiled"])),
@@ -72,6 +82,7 @@ let package = Package(
             branch: "main",
             traits: [
                 .trait(name: "AmazonEventStream", condition: .when(traits: ["Compiled"])),
+                .trait(name: "Arguments", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Either", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Form", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Interface", condition: .when(traits: ["Compiled"])),
@@ -273,6 +284,21 @@ let package = Package(
             ],
             path: "Tests/Shop"
         ),
+        .target(
+            name: "Shop Arguments",
+            dependencies: [
+                .target(name: "Shop"),
+                .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form JSON", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Arguments", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 9562", package: "ietf-rfc-9562", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON IETF RFC 9562", package: "json", condition: .when(traits: ["Compiled"])),
+            ],
+            path: "Tests/Shop Arguments"
+        ),
         .testTarget(
             name: "Shop User Tests",
             dependencies: [
@@ -285,6 +311,11 @@ let package = Package(
                 .target(name: "OpenAPI Interface"),
                 .target(name: "Shop"),
                 .product(name: "Amazon Event Stream", package: "amazon-event-stream", condition: .when(traits: ["Compiled"])),
+                .target(name: "Shop Arguments"),
+                .product(name: "Command", package: "command", condition: .when(traits: ["Compiled"])),
+                .product(name: "Command Interface", package: "command", condition: .when(traits: ["Compiled"])),
+                .product(name: "Model Context Protocol Interface", package: "model-context-protocol", condition: .when(traits: ["Compiled"])),
+                .product(name: "Model Context Protocol Server", package: "model-context-protocol", condition: .when(traits: ["Compiled"])),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),

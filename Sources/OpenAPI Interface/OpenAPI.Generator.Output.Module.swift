@@ -62,12 +62,25 @@ extension OpenAPI.Generator.Output {
             for (name, text) in Self.packed(placed[number], into: limit, named: "Contracts", scope) { files[name] = text }
             modules.append(Module(name: name, files: files))
         }
+        if !arguments.isEmpty { modules.append(argued(limit, scope)) }
         return modules
     }
 
     private func passed(_ declarations: [Declaration]) -> Set<String> {
         let imported = declarations.reduce(into: Set<String>()) { $0.formUnion($1.imports.keys) }
         return Surface(declarations.map(\.text)).modules(importing: imported, formats: formats)
+    }
+
+    private func argued(_ limit: Int, _ scope: OpenAPI.Generator.Scope) -> Module {
+        let contracts = Self.imported(module)
+        let declarations = arguments.map { _, text in
+            var imports = OpenAPI.Generator.Offers.imports(for: text, formats: formats)
+            imports[contracts] = true
+            return Declaration(text: text, imports: imports)
+        }
+        var files: OpenAPI.Map<String> = ["Exports": Self.exports([contracts, "HTTP_Router_Arguments"])]
+        for (name, text) in Self.packed(declarations, into: limit, named: "Arguments", scope) { files[name] = text }
+        return Module(name: "\(module) Arguments", files: files)
     }
 
     private static func exports(_ modules: some Swift::Sequence<String>) -> String {

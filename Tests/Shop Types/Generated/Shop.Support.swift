@@ -128,6 +128,8 @@
         public typealias Buffer = Form.Node
         public typealias Failure = Form.Error
 
+        public var shape: Form.Shape { .array(Element.fields.shape, .joined(by: ",")) }
+
         public func parse(_ input: inout Form.Node) throws(Form.Error) -> Shop.Joined<Element> {
             guard case .value(let text) = input else { throw .shape(path: [], expected: "a list joined by commas") }
             var elements: [Element] = []
@@ -170,6 +172,8 @@
         public typealias Output = Shop.Change<Value>
         public typealias Buffer = Form.Node
         public typealias Failure = Form.Error
+
+        public var shape: Form.Shape { .removable(Value.fields.shape) }
 
         public func parse(_ input: inout Form.Node) throws(Form.Error) -> Shop.Change<Value> {
             input == .value("") ? .removed : .set(try Value.fields.parse(&input))

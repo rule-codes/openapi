@@ -99,6 +99,7 @@
             try save(output.record)
             print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")
             for gap in output.gaps { print(gap) }
+            for (operation, reason) in output.left { print("left out of the arguments: \(operation), since \(reason)") }
         }
 
         private func earlier() throws(OpenAPI.Generator.Command.Error) -> OpenAPI.Generator.Record? {

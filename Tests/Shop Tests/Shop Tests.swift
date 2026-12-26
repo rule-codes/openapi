@@ -1,6 +1,8 @@
 #if Compiled
     import Amazon_Event_Stream
     import Byte
+    import Command
+    import Command_Interface
     import File_System
     import Form
     import HTTP
@@ -14,8 +16,11 @@
     import IETF_RFC_8259
     import IETF_RFC_9110
     import JSON
+    import Model_Context_Protocol_Interface
+    import Model_Context_Protocol_Server
     import OpenAPI_Interface
     import Shop
+    import Shop_Arguments
     import Testing
 
     @Suite struct `Shop Tests` {}
@@ -46,7 +51,7 @@
         func `the code compiled here is what the generator writes, indented under the condition`() throws {
             let description = try #require(try Self.text("Fixtures/Shop/openapi.json"))
             let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(description.utf8.map { Byte($0) }))
-            let profile = OpenAPI.Generator.Profile(namespace: "Shop", formatTypes: ["language": Self.language])
+            let profile = OpenAPI.Generator.Profile(namespace: "Shop", formatTypes: ["language": Self.language], arguments: true)
             for module in try OpenAPI.Generator(document, profile: profile).output().modules() {
                 for (name, text) in module.files {
                     let lines = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()
@@ -269,6 +274,58 @@
                     )
                 })
             )
+        }
+
+        private static func tool(_ name: String, replying text: String) throws -> ModelContextProtocol.Server.Tool {
+            let api = shop(replying: text, as: "application/json").contract
+            return try #require(ModelContextProtocol.Server.Tool.tools(of: api).first { $0.definition.name == name })
+        }
+
+        @Test
+        func `the generated contract is offered as tools, without the calls that cannot be one`() {
+            let api = Self.shop(replying: "", as: "application/json").contract
+            #expect(
+                ModelContextProtocol.Server.Tool.tools(of: api).map(\.definition.name) == [
+                    "counters_update", "orders_list", "orders_create", "orders_update", "orders_notes_get", "orders_progress_get",
+                    "status_get", "samples_update", "chat_create", "raw_head",
+                ]
+            )
+        }
+
+        @Test
+        func `a tool reads the parts of its call as JSON, and tells their shape`() async throws {
+            let tool = try Self.tool("orders_list", replying: "[]")
+            #expect(
+                JSON(tool.definition.inputSchema)["properties"]["query"]["properties"]["tags"]
+                    == (try JSON.parse(#"{"anyOf":[{"type":"array","items":{"type":"string"}},{"type":"null"}]}"#))
+            )
+            let input = try Shop.API.Orders.List.Input(jsonString: #"{"query":{"state":"open","tags":["a","b"],"filter":{"label":"c"}}}"#)
+            #expect(input == .init(.init(state: .open, tags: ["a", "b"], filter: .init(label: "c"))))
+            #expect(try Shop.API.Orders.List.Input(jsonString: "{}") == .init(.init()))
+
+            let update = #"{"order_id":"2","request":{"note":null,"created":{"after":4}}}"#
+            #expect(try Shop.API.Orders.Update.Input(jsonString: update) == .init(orderId: "2", .init(note: .removed, created: .object(.init(after: 4)))))
+
+            let largest = #"{"counter_id":18446744073709551615,"query":{"since":18446744073709551615},"headers":{"x-shard":1},"request":{"value":1}}"#
+            let counter = try Shop.API.Counters.Update.Input(jsonString: largest)
+            #expect(counter == .init(counterId: .max, .init(since: .max), .init(xShard: 1), .init(value: 1)))
+            #expect(counter.json.serialize() == largest)
+        }
+
+        @Test
+        func `a tool answers with the reply, its status and its headers`() async throws {
+            let tool = try Self.tool("orders_create", replying: #"{"object":"order","id":"5"}"#)
+            let result = await tool.call(try JSON.parse(#"{"headers":{"Idempotency-Key":"k"},"request":{"object":"order","id":"5"}}"#))
+            #expect(result.structuredContent.map { JSON($0) }?["body"] == (try JSON.parse(#"{"ok":{"object":"order","id":"5"}}"#)))
+        }
+
+        @Test
+        func `the generated contract is offered as subcommands`() async throws {
+            let api = Self.shop(replying: #"{"object":"buyer","name":"Ada"}"#, as: "application/json").contract
+            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw"])
+            let arguments = ["chat", "create", "--request", #"{"question":"who"}"#]
+            let answer = try await Command.Invocation.parse(arguments, of: api, name: "shop").run()
+            #expect(try JSON.parse(answer) == Shop.Buyer(name: "Ada").json)
         }
 
         @Test

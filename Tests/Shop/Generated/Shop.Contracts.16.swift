@@ -75,6 +75,25 @@
         }
     }
 
+    extension ShopContracts.API {
+        public typealias Offered = Interface::Interface.Offer<
+            Interface::Interface.Empty<ShopContracts.API>,
+            Interface::Interface.Cons<
+                ShopContracts.API.Structure.counters,
+                Interface::Interface.Cons<
+                    ShopContracts.API.Structure.orders,
+                    Interface::Interface.Cons<
+                        ShopContracts.API.Structure.status,
+                        Interface::Interface.Cons<
+                            ShopContracts.API.Structure.samples,
+                            Interface::Interface.Cons<ShopContracts.API.Structure.chat, Interface::Interface.Cons<ShopContracts.API.Structure.raw, Interface::Interface.Empty<ShopContracts.API>>>
+                        >
+                    >
+                >
+            >
+        >
+    }
+
     extension ShopContracts.API.Request.AssumeRole.Tags {
         public static var fields: Shop.Choices<Self> {
             .init(

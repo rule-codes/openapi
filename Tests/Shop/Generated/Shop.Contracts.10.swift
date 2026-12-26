@@ -189,6 +189,13 @@
         }
     }
 
+    extension ShopContracts.API.Samples {
+        public typealias Offered = Interface::Interface.Offer<
+            Interface::Interface.Cons<ShopContracts.API.Samples.Update, Interface::Interface.Empty<ShopContracts.API.Samples>>,
+            Interface::Interface.Empty<ShopContracts.API.Samples>
+        >
+    }
+
     extension ShopContracts.API.Samples.Request.UpdateHeaders {
         public static var names: [String] { ["X-Trace"] }
         public static var lists: [String] { [] }

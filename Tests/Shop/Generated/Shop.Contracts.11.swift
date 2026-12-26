@@ -60,4 +60,11 @@
             }
         }
     }
+
+    extension ShopContracts.API.Chat {
+        public typealias Offered = Interface::Interface.Offer<
+            Interface::Interface.Cons<ShopContracts.API.Chat.Create, Interface::Interface.Empty<ShopContracts.API.Chat>>,
+            Interface::Interface.Empty<ShopContracts.API.Chat>
+        >
+    }
 #endif

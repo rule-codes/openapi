@@ -103,6 +103,29 @@ An event without `payload` is itself the document. An exception and an error in 
 
 A stream whose parts have no type is a gap, which `coverage` lists, and so is a streamed call that the sources do not hold, as `POST /chat (stream)`. That key also names the call in `"operations"`. The vendor's package takes the product `HTTP Router Stream` of http-router with the traits `Stream`, `Interface` and `JSON`.
 
+### Tools and subcommands
+
+With `"arguments": true` in the profile, `generate` writes one more module, `<Namespace> Arguments`, with which the contract is offered as MCP tools and as subcommands, as a hand-written one is:
+
+```swift
+import Command_Interface
+import Model_Context_Protocol_Interface
+import Shop_Arguments
+
+let tools = ModelContextProtocol.Server.Tool.tools(of: api)          // orders_create, orders_list, ...
+let command = try Command.Invocation.parse(arguments, of: api, name: "shop")
+```
+
+The arguments of a call are one JSON object: each value in the path under the vendor's name for it, and `query`, `headers` and `request`. A part whose fields may all be absent may itself be absent, and in a form `null` removes a value.
+
+```sh
+shop orders update --order-id 2 --request '{"note": null}'
+```
+
+`generate` names each call it leaves out, with the reason: one that takes a file or bytes, takes or gives XML, gives bytes, or streams. An upload that can do without its files is offered without them. A value that holds others of its own type is read whole, but its shape is not told.
+
+The vendor's package declares the module as a target and a product of its own, so that only who imports it builds it. The target takes `Form JSON` of `form` (trait `JSON`) and `HTTP Router Arguments` of `http-router` (trait `Arguments`).
+
 ### Placeholders
 
 Where GitHub's secret scanner refuses an example key that a vendor prints in its own description, the profile names the place as a JSON pointer in `"placeholders"`, never the value, and `generate` writes `placeholder` there, in the description file itself, before it is committed. It replaces only texts of examples and defaults, refuses a place the generated code depends on, and lists the places in the record; the note of origin beside the file names that they were replaced.
@@ -125,7 +148,7 @@ Only these words get another name, with `Value` after it:
 | `Fields` | a type within a form's type | `@Form` declares it |
 | `coder`, `fields`, `markup` | a case of a JSON, form or XML choice | the type has a static member of that name, which codes it |
 | `other` | a case of a choice | the case that holds a value the description does not state |
-| `call`, `coproduct`, `embedding`, `model`, `product`, `structure` | a call, an area | `@Interface` declares `Call`, `Coproduct`, `Embedding`, `Model`, `Product` and `Structure`, and the property `product` |
+| `call`, `coproduct`, `embedding`, `model`, `offered`, `product`, `structure` | a call, an area | `@Interface` declares `Call`, `Coproduct`, `Embedding`, `Model`, `Offered`, `Product` and `Structure`, and the property `product` |
 | `cases`, `folds`, `prisms` | a call, an area | `@Interface` gives `Coproduct` the members `cases`, `folds` and `prisms` |
 | `embed` | a call, an area | `@Interface` gives `Embedding` the property `embed` |
 | `self`, `type`, `protocol`, `swift`, `interface` | a call, an area | the type of the call or area would be `Self`, `Type`, `Protocol`, `Swift` or `Interface`; the last is the contract's own protocol |

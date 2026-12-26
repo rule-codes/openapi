@@ -46,6 +46,10 @@
         }
     }
 
+    extension ShopContracts.API.Alerts {
+        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Alerts>, Interface::Interface.Empty<ShopContracts.API.Alerts>>
+    }
+
     extension ShopContracts.API.Alerts.Reply.Get.Object.Event {
         public var description: String { rawValue }
     }

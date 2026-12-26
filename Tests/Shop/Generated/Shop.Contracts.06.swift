@@ -31,4 +31,8 @@
             .init(HTTP.Reply.Octets(), or: Shop.Failure.refusal)
         }
     }
+
+    extension ShopContracts.API.Files.Content {
+        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Files.Content>, Interface::Interface.Empty<ShopContracts.API.Files.Content>>
+    }
 #endif

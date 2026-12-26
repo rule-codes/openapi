@@ -7,43 +7,48 @@ extension OpenAPI.Generator.Answer {
         let type: String
 
         let value: String
+
+        let isJSON: Bool
     }
 }
 
 extension OpenAPI.Generator.Answer.Coded {
 
-    static let nothing = Self(output: "HTTP.Reply.Nothing", type: "HTTP.Reply.Nothing", value: "HTTP.Reply.Nothing()")
+    static let nothing = Self(output: "HTTP.Reply.Nothing", type: "HTTP.Reply.Nothing", value: "HTTP.Reply.Nothing()", isJSON: true)
 
     static func json(_ type: String) -> Self {
-        Self(output: type, type: "HTTP.Reply.JSON<\(type).Codec>", value: "HTTP.Reply.JSON(\(type).coder)")
+        Self(output: type, type: "HTTP.Reply.JSON<\(type).Codec>", value: "HTTP.Reply.JSON(\(type).coder)", isJSON: true)
     }
 
     static func markup(_ type: String, _ coder: String, as tag: String, within outer: String?) -> Self {
         let place = "as: \(tag)" + (outer.map { ", within: \($0)" } ?? "")
-        return Self(output: type, type: "HTTP.Reply.XML<\(type)>", value: "HTTP.Reply.XML(\(coder), \(place))")
+        return Self(output: type, type: "HTTP.Reply.XML<\(type)>", value: "HTTP.Reply.XML(\(coder), \(place))", isJSON: false)
     }
 
-    static func raw(_ raw: OpenAPI.Generator.Raw) -> Self { Self(output: raw.type, type: raw.reply, value: raw.answer) }
+    static func raw(_ raw: OpenAPI.Generator.Raw) -> Self { Self(output: raw.type, type: raw.reply, value: raw.answer, isJSON: raw == .text) }
 
     static func headers(_ type: String) -> Self {
-        Self(output: type, type: "HTTP.Header.Form<HTTP.Router.Response, \(type)>", value: "HTTP.Header.reply(\(type).self)")
+        Self(output: type, type: "HTTP.Header.Form<HTTP.Router.Response, \(type)>", value: "HTTP.Header.reply(\(type).self)", isJSON: true)
     }
 
     func isCoded(outside namespace: String) -> Bool {
         type.contains("HTTP.Reply.JSON<") && !output.hasPrefix("\(namespace).")
     }
 
-    var optional: Self { Self(output: "\(output)?", type: "HTTP.Reply.Optional<\(type)>", value: "HTTP.Reply.Optional(\(value))") }
+    var optional: Self { Self(output: "\(output)?", type: "HTTP.Reply.Optional<\(type)>", value: "HTTP.Reply.Optional(\(value))", isJSON: isJSON) }
 
     static func parts(_ headers: Self, _ body: Self) -> Self {
         Self(
             output: "HTTP.Reply.Message<\(headers.output), \(body.output)>",
             type: "HTTP.Reply.Parts<\(headers.type), \(body.type)>",
-            value: "HTTP.Reply.Parts(\(headers.value), \(body.value))"
+            value: "HTTP.Reply.Parts(\(headers.value), \(body.value))",
+            isJSON: headers.isJSON && body.isJSON
         )
     }
 
-    static func cases(_ type: String) -> Self { Self(output: type, type: "HTTP.Reply.Cases<\(type)>", value: "\(type).coder") }
+    static func cases(_ type: String, isJSON: Bool) -> Self {
+        Self(output: type, type: "HTTP.Reply.Cases<\(type)>", value: "\(type).coder", isJSON: isJSON)
+    }
 
     static func coder(_ type: String, _ cases: [(status: OpenAPI.Generator.Route.Status, body: Self?)]) -> String {
         let known = cases.map(\.status.code).filter { $0 != OpenAPI.Generator.Route.Status.any }
