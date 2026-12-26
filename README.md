@@ -74,7 +74,9 @@ An operation, or a path, with a server of its own is sent there. Where that serv
                   "parameters": [{"name": "X-Account", "in": "header", "required": true}]}}
 ```
 
-A variable there is a required header of the operation. A client of http-client sends these calls to the prefixed host without more; for a local stand-in, `client.origin(address, prefix: .omitted)` leaves the prefix out. Any other server that holds a variable is not read, and the call goes to the client's origin.
+A variable there is a required header of the operation. A client of http-client sends these calls to the prefixed host without more; for a local stand-in, `client.origin(address, prefix: .omitted)` leaves the prefix out.
+
+Where it is another host that shares a variable with the first server's, such as `https://{x-account}.files.{region}.shop.example` beside `https://api.{region}.shop.example`, the call reads the shared names from the client's own host (`HTTP.Target.Host`), and every other variable is a required header of the operation. A server's `x-signing-name` is sent as the header `x-amz-signing-name`, with which the signer of `amazon-signature` signs that call. Any other server that holds a variable is not read, and the call goes to the client's origin.
 
 ### Streamed replies
 

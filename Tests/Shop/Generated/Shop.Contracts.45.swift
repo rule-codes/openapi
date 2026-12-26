@@ -2,23 +2,18 @@
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Order: Sendable {
+        public struct Receipts: Sendable {
             package let contract: ShopContracts.API
-            package let orderId: String
         }
     }
 
     extension Shop.Path {
-        public func order(_ orderId: String) -> Shop.Path.Order { .init(contract: contract, orderId: orderId) }
+        public var receipts: Shop.Path.Receipts { .init(contract: contract) }
     }
 
-    extension Shop.Path.Order {
-        public func update(
-            note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>? = nil,
-            filter: Shop.FilterForm? = nil,
-            created: ShopContracts.API.Orders.Request.Update.Created? = nil
-        ) async throws(Shop.Failure) -> Shop.Event {
-            try await self.contract.orders.update(orderId: self.orderId, ShopContracts.API.Orders.Request.Update(note: note, filter: filter, created: created))
+    extension Shop.Path.Receipts {
+        public func create(_ headers: ShopContracts.API.Receipts.Request.CreateHeaders, _ request: ShopContracts.API.Receipts.Request.Create) async throws(Shop.Failure) -> Shop.Answer {
+            try await self.contract.receipts.create(headers, request)
         }
     }
 #endif

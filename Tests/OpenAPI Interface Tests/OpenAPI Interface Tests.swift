@@ -601,6 +601,27 @@ extension `OpenAPI Interface Tests` {
         #expect(written.contains("HTTP.Target.Origin(") == !url.contains("{"))
         #expect(OpenAPI.Generator.Coverage(output, sources: [written]).isComplete)
     }
+
+    @Test(arguments: [
+        ("https://{x-account}.files.{region}.shop.example", "{x-account}.files.{region}.shop.example"),
+        ("https://other.{region}.shop.example/v2", "other.{region}.shop.example"),
+        ("https://{x-account}.files.shop.example", nil),
+        ("https://{X-Trace}.files.{region}.shop.example", nil),
+        ("http://other.{region}.shop.example", nil),
+    ])
+    func `a server of another host that shares a name with the first one is taken from the client's host`(url: String, host: String?) throws {
+        let parameters = #"[{"name": "X-Account", "in": "header", "required": true}, {"name": "X-Trace", "in": "header"}]"#
+        let text = """
+            {"openapi": "3.1.0", "info": {"title": "Shop", "version": "1"}, "servers": [{"url": "https://api.{region}.shop.example/v1"}],
+             "paths": {"/files": {"get": \(Self.operation(#""servers": [{"url": "\#(url)"}], "parameters": \#(parameters), "#))}}}
+            """
+        let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
+        let output = try OpenAPI.Generator(document, profile: .init(namespace: "Shop")).output()
+        let written = try #require(output.contracts["API.Files"])
+        #expect(written.contains("HTTP.Target.Host(") == (host != nil))
+        if let host { #expect(written.contains("        HTTP.Target.Host(\"\(host)\", from: \"api.{region}.shop.example\")\n    }")) }
+        #expect(OpenAPI.Generator.Coverage(output, sources: [written]).isComplete)
+    }
 }
 
 extension `OpenAPI Interface Tests` {

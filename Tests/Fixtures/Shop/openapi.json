@@ -234,6 +234,14 @@
     },
     "/gates/spare/open": {
       "post": {"responses": {"204": {"description": ""}}}
+    },
+    "/receipts": {
+      "post": {
+        "servers": [{"url": "https://{x-account}.files.{region}.shop.example/v1", "x-signing-name": "files", "variables": {"region": {"default": "eu"}, "x-account": {"default": ""}}}],
+        "parameters": [{"name": "X-Account", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/answer"}}}},
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/answer"}}}}}
+      }
     }
   },
   "components": {

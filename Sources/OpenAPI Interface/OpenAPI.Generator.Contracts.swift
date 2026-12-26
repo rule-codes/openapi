@@ -637,7 +637,12 @@ extension OpenAPI.Generator.Contracts {
                 """
         }
         let host =
-            call.route.prefix.map { "HTTP.Target.Prefix(\(Name.literal($0)))" } ?? call.route.origin.map { "HTTP.Target.Origin(\(Name.literal($0)))" }
+            call.route.prefix.map { "HTTP.Target.Prefix(\(Name.literal($0)))" }
+            ?? call.route.host.map { "HTTP.Target.Host(\(Name.literal($0.host)), from: \(Name.literal($0.from)))" }
+            ?? call.route.origin.map { "HTTP.Target.Origin(\(Name.literal($0)))" }
+        let signed = call.route.signing.map {
+            "HTTP.Header.Exact<HTTP.Router.Request>(.init(unchecked: \"x-amz-signing-name\"), .init(unchecked: \(Name.literal($0))))"
+        }
         let streaming = call.answer.coder == nil ? "HTTP.Streaming" : "HTTP.Headed"
         let conformance = part != nil ? streaming : call.answer.result.isEmpty ? "HTTP.Acknowledged" : "HTTP.Operation"
         let declared = part.map { "    public typealias Part = \($0)\n\n" } ?? ""
@@ -646,7 +651,7 @@ extension OpenAPI.Generator.Contracts {
             \(declared)\
                 @HTTP.Route<Input>.Builder
                 public static var route: HTTP.Route<Input> {
-            \((lines + parts + [host].compactMap(\.self)).map { "        \($0)\n" }.joined())    }
+            \((lines + parts + [signed, host].compactMap(\.self)).map { "        \($0)\n" }.joined())    }
             \(reply)}
 
             """

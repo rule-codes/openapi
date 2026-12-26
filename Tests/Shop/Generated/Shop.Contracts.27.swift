@@ -1,22 +1,23 @@
 #if Compiled
-    public import HTTP
-    public import HTTP_Router
-    public import HTTP_Router_Multipart
+    public import Coder
+    public import Form
+    public import Form_IETF_RFC_4122
+    public import IETF_RFC_9562
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Files: Sendable {
+        public struct Status: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
     extension Shop.Path {
-        public var files: Shop.Path.Files { .init(contract: contract) }
+        public var status: Shop.Path.Status { .init(contract: contract) }
     }
 
-    extension Shop.Path.Files {
-        public func create(file: HTTP.Body.Multipart.File, purpose: String) async throws(Shop.Failure) -> Shop.Attachment {
-            try await self.contract.files.create(ShopContracts.API.Files.Request.Create(file: file, purpose: purpose))
+    extension Shop.Path.Status {
+        public func get(ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) async throws(Shop.Failure) {
+            try await self.contract.status.get(ShopContracts.API.Status.Request.GetQuery(ids: ids))
         }
     }
 #endif

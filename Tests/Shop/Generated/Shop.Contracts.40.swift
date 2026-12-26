@@ -2,12 +2,18 @@
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Gates: Sendable {
+        public struct Jobs: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
     extension Shop.Path {
-        public var gates: Shop.Path.Gates { .init(contract: contract) }
+        public var jobs: Shop.Path.Jobs { .init(contract: contract) }
+    }
+
+    extension Shop.Path.Jobs {
+        public func create(_ headers: ShopContracts.API.Jobs.Request.CreateHeaders, _ request: ShopContracts.API.Jobs.Request.Create) async throws(Shop.Failure) -> Shop.Answer {
+            try await self.contract.jobs.create(headers, request)
+        }
     }
 #endif

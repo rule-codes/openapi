@@ -30,7 +30,7 @@ extension OpenAPI.Generator.Coverage.Route {
 
     private static let pathless = [
         "HTTP.Query", "HTTP.Body", "HTTP.Header", "HTTP.Cookie", "HTTP.Content", "HTTP.Segment.End(", "HTTP.Bearer",
-        "HTTP.Target.Origin(", "HTTP.Target.Prefix(", "HTTP.Segments.Except(",
+        "HTTP.Target.Host(", "HTTP.Target.Origin(", "HTTP.Target.Prefix(", "HTTP.Segments.Except(",
     ]
 
     static func routes(in source: String) -> [Self] {

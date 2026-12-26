@@ -338,7 +338,7 @@
                 ModelContextProtocol.Server.Tool.tools(of: api).map(\.definition.name) == [
                     "counters_update", "orders_list", "orders_create", "orders_update", "orders_notes_get", "orders_progress_get",
                     "status_get", "samples_update", "chat_create", "raw_head", "jobs_create",
-                    "gates_update", "gates_delete", "gates_open", "gates_all_create", "gates_spare_delete", "gates_spare_open_create",
+                    "gates_update", "gates_delete", "gates_open", "gates_all_create", "gates_spare_delete", "gates_spare_open_create", "receipts_create",
                 ]
             )
         }
@@ -373,7 +373,7 @@
         @Test
         func `the generated contract is offered as subcommands`() async throws {
             let api = Self.shop(replying: #"{"object":"buyer","name":"Ada"}"#, as: "application/json").contract
-            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw", "jobs", "gates"])
+            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw", "jobs", "gates", "receipts"])
             let arguments = ["chat", "create", "--request", #"{"question":"who"}"#]
             let answer = try await Command.Invocation.parse(arguments, of: api, name: "shop").run()
             #expect(try JSON.parse(answer) == Shop.Buyer(name: "Ada").json)
@@ -432,11 +432,13 @@
         @Test(arguments: [
             (
                 HTTP.Client.Prefix.written, "https://stream-api.eu.shop.example/v1/watch", "3c22b395bff17b33d32b6fc556386b06120631057bcae21a70f7055c50557133",
-                "https://123456789012.api.eu.shop.example/v1/jobs", "25cf5b13117292419f9d7842844f6331c5554ca3edd625b190a872e3d04dc003"
+                "https://123456789012.api.eu.shop.example/v1/jobs", "25cf5b13117292419f9d7842844f6331c5554ca3edd625b190a872e3d04dc003",
+                "https://123456789012.files.eu.shop.example/v1/receipts", "171de0df0780f3fe3516f82e97d20a2d76b17c69cdaac3cd8f88eb1b1b0e49c9"
             ),
             (
                 HTTP.Client.Prefix.omitted, "https://api.eu.shop.example/v1/watch", "fe1d1e20c8c5a50bb0c401da80260227a2ca55ea87be2527eb4574b498d5000c",
-                "https://api.eu.shop.example/v1/jobs", "92101abefe1f40f08b0d70ad7f02bba2de995590a73d482a15ede2a863e53509"
+                "https://api.eu.shop.example/v1/jobs", "92101abefe1f40f08b0d70ad7f02bba2de995590a73d482a15ede2a863e53509",
+                "https://api.eu.shop.example/v1/receipts", "d46863063ce3afa4a5819a8768afedf3aedb7677c28261f2335fed55956bcb36"
             ),
         ])
         func `one client sends each call to the host of its operation, signed for that host`(
@@ -444,7 +446,9 @@
             watch: String,
             watched: String,
             jobs: String,
-            made: String
+            made: String,
+            receipts: String,
+            filed: String
         ) async throws {
             let wire = Wire()
             let client = HTTP.Client { request throws(HTTP.Client.Error) in
@@ -472,12 +476,15 @@
             #expect(reply.status == .accepted)
             #expect(reply.headers.xShard == "7" && reply.headers.contentType == "application/vnd.amazon.eventstream")
             #expect(try await shop.jobs.create(.init(xAccount: "123456789012"), .init(text: "a")).text == "a")
+            #expect(try await shop.receipts.create(.init(xAccount: "123456789012"), .init(text: "a")).text == "a")
             let sent = await wire.sent
-            #expect(sent.map(\.target.reference) == [watch, jobs])
+            #expect(sent.map(\.target.reference) == [watch, jobs, receipts])
+            #expect(sent.allSatisfy { $0.headers[.init(unchecked: "x-amz-signing-name")].isEmpty })
             let signatures = sent.map { $0.headers[.authorization].first?.text.split(separator: "Signature=").last.map(String.init) }
-            #expect(signatures == [watched, made])
+            #expect(signatures == [watched, made, filed])
             await #expect(throws: Shop.Failure.self) { _ = try await shop.jobs.create(.init(xAccount: "evil.example/"), .init(text: "a")) }
-            #expect(await wire.sent.count == 2)
+            await #expect(throws: Shop.Failure.self) { _ = try await shop.receipts.create(.init(xAccount: "evil.example/"), .init(text: "a")) }
+            #expect(await wire.sent.count == 3)
         }
 
         @Test

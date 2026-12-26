@@ -16,6 +16,10 @@ extension OpenAPI.Generator {
 
         let prefix: String?
 
+        let host: (host: String, from: String)?
+
+        let signing: String?
+
         let words: [Word]
 
         var place: [String]
@@ -139,6 +143,9 @@ extension OpenAPI.Generator.Route {
             base: (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             prefix: server?.prefix(before: schemas.document.servers?.first, knowing: required),
+            host: server?.prefix(before: schemas.document.servers?.first, knowing: required) == nil
+                ? server?.moved(from: schemas.document.servers?.first, knowing: required) : nil,
+            signing: server?.extensions["x-signing-name"]?.string,
             words: words,
             place: Array(Self.place(words, profile).prefix(literals.count - (isAction && !holds ? 1 : 0))),
             name: name + word,

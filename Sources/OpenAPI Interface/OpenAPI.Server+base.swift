@@ -31,6 +31,22 @@ extension OpenAPI.Server {
         return isKnown ? prefix : nil
     }
 
+    func moved(from other: OpenAPI.Server?, knowing names: [String]) -> (host: String, from: String)? {
+        guard origin == nil, let other, let (scheme, authority) = parts, let (otherScheme, otherAuthority) = other.parts,
+            scheme == otherScheme, authority != otherAuthority,
+            let own = OpenAPI.Path.Segment(String(authority)), let their = OpenAPI.Path.Segment(String(otherAuthority))
+        else { return nil }
+        let parameters = { (segment: OpenAPI.Path.Segment) in
+            segment.parts.compactMap { part in if case .parameter(let name) = part { name } else { nil } }
+        }
+        let names = Set(names.map { $0.lowercased() })
+        let shared = Set(parameters(their))
+        let wanted = parameters(own)
+        guard wanted.contains(where: shared.contains), wanted.allSatisfy({ shared.contains($0) || names.contains($0.lowercased()) })
+        else { return nil }
+        return (String(authority), String(otherAuthority))
+    }
+
     private var parts: (scheme: Substring, authority: Substring)? {
         template.firstRange(of: "://").map { (template[..<$0.lowerBound], template[$0.upperBound...].prefix { $0 != "/" }) }
     }
