@@ -2,7 +2,7 @@ extension OpenAPI.Generator.Output {
 
     public static func counted(_ modules: [Module]) -> [Module] {
         modules.compactMap { module in
-            let calls = module.files.flatMap { routes(in: $0.element) }
+            let calls = module.files.flatMap { routes(in: $0.element) + replies(in: $0.element) }
             guard !calls.isEmpty else { return nil }
             return Module(name: module.name, files: ["Routes Tests": text(calls, of: module.name)])
         }
@@ -13,18 +13,41 @@ extension OpenAPI.Generator.Output {
     private static func routes(in text: String) -> [(name: String, count: Int)] {
         var routes: [(name: String, count: Int)] = []
         var isRoute = false
+        var isDotted = false
         for line in text.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n") {
             if line.hasPrefix("extension "), answering.contains(where: line.hasSuffix) {
                 routes.append((line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", 1))
+                isDotted = false
             } else if line.contains(OpenAPI.Generator.Coverage.Route.opening) {
                 isRoute = line.hasSuffix("{")
             } else if line == "    }" {
                 isRoute = false
             } else if isRoute, line.drop(while: \.isWhitespace).first == "\"", let last = routes.indices.last {
                 routes[last].count += 1 + split(line.drop(while: \.isWhitespace).filter { $0 != "\"" })
+            } else if isRoute, let last = routes.indices.last {
+                isDotted = isDotted || line.contains("in: .dotted")
+                if isDotted, line.contains("marks: [\"") { routes[last].count += 1 }
             }
         }
         return routes
+    }
+
+    private static func replies(in text: String) -> [(name: String, count: Int)] {
+        var replies: [(name: String, count: Int)] = []
+        var owner = ""
+        var isMarkup = false
+        for line in text.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n") {
+            if line.hasPrefix("extension ") {
+                owner = String(line.dropFirst("extension ".count).prefix { $0 != ":" })
+            } else if line.contains(" static var reply: ") {
+                isMarkup = line.contains(" static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<")
+            } else if line == "    }" {
+                isMarkup = false
+            } else if isMarkup, line.contains("within: ") {
+                replies.append((owner + ".reply", 5))
+            }
+        }
+        return replies
     }
 
     private static func split(_ run: some StringProtocol) -> Int {

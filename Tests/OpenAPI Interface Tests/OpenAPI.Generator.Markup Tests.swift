@@ -165,6 +165,15 @@ extension `OpenAPI.Generator.Markup Tests` {
     }
 
     @Test
+    func `the counts of a call of the Query protocol hold its marks, and its reply within another element`() throws {
+        let output = try Shop.output(paths: #"{"/?Action=AssumeRole&Version=2011-06-15": {"post": \#(Self.ask)}}"#)
+        let text = try #require(OpenAPI.Generator.Output.counted(output.modules()).first?.files["Routes Tests"])
+
+        #expect(text.contains("Self.record(\"ShopContracts.API.AssumeRole.route\", expected: 2)"))
+        #expect(text.contains("Self.record(\"ShopContracts.API.AssumeRole.reply\", expected: 5)"))
+    }
+
+    @Test
     func `a query that holds the operation's own name gives the call that name`() throws {
         let get = #"{"operationId": "GetOrder", "responses": {}}"#
         let output = try Shop.output(paths: #"{"/orders?x-id=GetOrder": {"get": \#(get)}, "/orders?archive": {"get": \#(get)}}"#)
