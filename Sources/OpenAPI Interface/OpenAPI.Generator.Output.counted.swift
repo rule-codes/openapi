@@ -24,6 +24,8 @@ extension OpenAPI.Generator.Output {
                 isRoute = false
             } else if isRoute, line.drop(while: \.isWhitespace).first == "\"", let last = routes.indices.last {
                 routes[last].count += 1 + split(line.drop(while: \.isWhitespace).filter { $0 != "\"" })
+            } else if isRoute, line.contains("HTTP.Segments.Except("), let last = routes.indices.last {
+                routes[last].count += 1
             } else if isRoute, let last = routes.indices.last {
                 routes[last].count += media(line)
                 isDotted = isDotted || line.contains("in: .dotted")

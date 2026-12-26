@@ -1137,5 +1137,8 @@ extension `OpenAPI Interface Tests` {
         let paths = #"{"/items/{id}": {"post": \#(taking), "get": \#(taking)}, "/items/all": {"post": \#(taken)}}"#
         let text = try #require(try Self.output(paths: paths, profile: .init(namespace: "Shop")).contracts["API.Items"])
         #expect(text.ranges(of: "HTTP.Segments.Except(\"items/all\")").count == 1)
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        let routes = try #require(counted.first?.files["Routes Tests"])
+        #expect(routes.ranges(of: "expected: 3)").count == 1)
     }
 }
