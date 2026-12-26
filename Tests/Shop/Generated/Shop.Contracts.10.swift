@@ -249,6 +249,35 @@
         }
     }
 
+    extension ShopContracts.API.Samples.Request.Update: Swift.CustomReflectable {
+        public var customMirror: Swift.Mirror {
+            Swift.Mirror(
+                self,
+                children: [
+                    "at": at as Any,
+                    "day": day as Any,
+                    "hour": hour as Any,
+                    "key": key as Any,
+                    "link": link as Any,
+                    "pattern": pattern as Any,
+                    "mail": mail as Any,
+                    "host": host as Any,
+                    "near": near as Any,
+                    "far": far as Any,
+                    "price": price as Any,
+                    "total": total as Any,
+                    "currency": currency as Any,
+                    "language": language as Any,
+                    "seal": seal as Any,
+                    "token": token.map { _ in "hidden" } as Any,
+                    "owner": owner as Any,
+                    "extra": extra as Any,
+                ],
+                displayStyle: .struct
+            )
+        }
+    }
+
     extension ShopContracts.API.Samples.Reply.UpdateHeaders {
         public static var names: [String] { ["X-Next"] }
         public static var lists: [String] { [] }

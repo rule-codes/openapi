@@ -138,6 +138,29 @@
             }
         }
 
+        static func printed(_ value: Any) -> [String] {
+            var dumped = ""
+            dump(value, to: &dumped)
+            return [String(describing: value), String(reflecting: value), dumped]
+        }
+
+        @Test
+        func `a value the description calls sensitive is sent, and stands in no text of what holds it`() throws {
+            let key = Shop.API.Call.orders(.create(.init(idempotencyKey: "secret-key", xLabel: ["color": "red"]), .init(id: "2")))
+            let role = Shop.API.Call.assumeRole(.init(role: "secret-role", tags: [.init(key: "team")]))
+            #expect(Self.text(try Shop.API.router.request(for: role)).contains("secret-role"))
+            for text in Self.printed(key) + Self.printed(role) { #expect(!text.contains("secret-")) }
+            for text in Self.printed(key) { #expect(text.contains("hidden") && text.contains("red")) }
+
+            let prefix = Shop.Grant(kind: .user, filter: .prefix("secret-prefix"))
+            for text in Self.printed(prefix) { #expect(!text.contains("secret-") && text.contains("hidden")) }
+            #expect(String(describing: Shop.Grant(kind: .user, filter: .size(3))).contains("size(3)"))
+
+            let given = Shop.Sample(mail: .init(text: "ada@shop.example"), token: .init(bytes: "fo".utf8.map(Byte.init(bitPattern:))))
+            for text in Self.printed(given) { #expect(text.contains("hidden") && text.contains("ada@shop.example")) }
+            for text in Self.printed(Shop.Sample()) { #expect(!text.contains("hidden")) }
+        }
+
         @Test
         func `an upload holds one file and a text field`() throws {
             let file = HTTP.Body.Multipart.File(name: "a.txt", type: nil, content: "hi".utf8.map(Byte.init(bitPattern:)))

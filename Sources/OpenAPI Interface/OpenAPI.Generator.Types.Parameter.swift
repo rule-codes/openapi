@@ -7,6 +7,8 @@ extension OpenAPI.Generator.Types {
         let type: String
 
         var initial = ""
+
+        var isSensitive = false
     }
 }
 

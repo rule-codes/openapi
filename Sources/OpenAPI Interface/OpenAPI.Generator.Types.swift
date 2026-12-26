@@ -105,6 +105,10 @@ extension OpenAPI.Generator.Types {
         nested += texts.map { "extension \(holder) {\n\($0)}\n" }
     }
 
+    mutating func conform(_ type: String, to name: String, _ text: String) {
+        nested.append("extension \(type): \(name) {\n\(text)}\n")
+    }
+
     mutating func named() throws(OpenAPI.Error) -> OpenAPI.Map<String> {
         var files: OpenAPI.Map<String> = [:]
         for schema in profile.records {
@@ -336,7 +340,7 @@ extension OpenAPI.Generator.Types {
         for ((tag, schema), name) in zip(tags ?? [:], tagged) {
             for member in schemas { held.insert(Held(owner: try self.schemas.resolved(member), key: tag)) }
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
-            members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, schema: schema, tag: tag))
+            members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, schema: schema, tag: tag, isSensitive: try self.schemas.isSensitive(schema)))
         }
         let untagged = tags == nil ? schemas : []
         let labels = try labels(of: untagged, told: discriminator)
@@ -345,7 +349,7 @@ extension OpenAPI.Generator.Types {
         for (schema, name) in zip(untagged, given) {
             let type = try type(schema, named: name, in: full, encoding, &body, &used)
             let (test, weight) = try test(schema, told: discriminator)
-            members.append(Member(name: name, type: type, test: test, weight: weight, schema: schema))
+            members.append(Member(name: name, type: type, test: test, weight: weight, schema: schema, isSensitive: try self.schemas.isSensitive(schema)))
         }
         var text = "    public \(encoding.isForm ? "indirect " : "")enum \(name): \(encoding.conformances) {\n"
         for member in members {
@@ -355,6 +359,7 @@ extension OpenAPI.Generator.Types {
         if !encoding.isForm || isPlain { text += "        case other(\(isPlain ? "String" : Self.open(encoding)))\n" }
         let coding = encoding == .xml ? try markup(members) : encoding.isForm ? forms(isPlain ? try ordered(members) : members, encoding, isPlain: isPlain) : alternatives(members)
         hoist([coding] + body, into: full)
+        conceal(members, isOpen: !encoding.isForm || isPlain, in: full)
         return text + "    }\n"
     }
 

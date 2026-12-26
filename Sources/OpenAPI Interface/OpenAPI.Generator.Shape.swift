@@ -34,6 +34,8 @@ extension OpenAPI.Generator {
 
         var nullable = false
 
+        var isSensitive = false
+
         var expands = false
 
         var formats: [OpenAPI.Generator.Format] = OpenAPI.Generator.Format.standard
@@ -66,6 +68,7 @@ extension OpenAPI.Generator.Shape {
             case .items(let schema): items = schema
             case .additionalProperties(let schema): additional = schema
             case .other("x-expansionResources", _): expands = true
+            case .other("x-sensitive", let value): isSensitive = value.bool == true
             case .other("x-prefix", let value): prefix = value.string
             case .other("discriminator", let value): discriminator = value
             default: break
@@ -119,6 +122,7 @@ extension OpenAPI.Generator.Shape {
     mutating func add(_ part: Self) {
         for (name, schema) in part.properties { properties[name] = schema }
         required += part.required
+        isSensitive = isSensitive || part.isSensitive
         varying.formUnion(part.varying)
         for (name, schemas) in part.origins { origins[name, default: []] += schemas }
         var groups = part.groups[...]

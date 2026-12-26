@@ -8,5 +8,6 @@ extension OpenAPI.Generator.Types {
         var isRest = false
         var prefix: String?
         var constant: String?
+        var isSensitive = false
     }
 }

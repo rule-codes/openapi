@@ -154,6 +154,10 @@ shop orders update --order-id 2 --request '{"note": null}'
 
 The vendor's package declares the module as a target and a product of its own, so that only who imports it builds it. The target takes `Form JSON` of `form` (trait `JSON`) and `HTTP Router Arguments` of `http-router` (trait `Arguments`).
 
+### Sensitive values
+
+A schema with `"x-sensitive": true` holds a value that may stand in no log, such as a password. The type is written as any other, and the value is read and sent as it is. A type that holds one has a `customMirror` that gives `hidden` in its place, so `print`, `dump`, a string interpolation of the reply and a failed test do not show it. A list, a map or a choice of such values is hidden whole. The value itself, once taken out of its type, prints as any text, and so does a reply that is nothing but the value.
+
 ### Placeholders
 
 Where GitHub's secret scanner refuses an example key that a vendor prints in its own description, the profile names the place as a JSON pointer in `"placeholders"`, never the value, and `generate` writes `placeholder` there, in the description file itself, before it is committed. It replaces only texts of examples and defaults, refuses a place the generated code depends on, and lists the places in the record; the note of origin beside the file names that they were replaced.

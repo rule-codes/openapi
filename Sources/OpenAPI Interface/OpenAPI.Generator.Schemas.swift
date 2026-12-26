@@ -217,6 +217,18 @@ extension OpenAPI.Generator.Schemas {
         return false
     }
 
+    func isSensitive(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        var visited: Set<IETF.RFC.`3986`.URI> = []
+        var waiting = [schema]
+        while let next = waiting.popLast() {
+            let shape = OpenAPI.Generator.Shape(next)
+            if shape.isSensitive { return true }
+            waiting += (Self.parts(next) ?? []) + shape.members + [shape.items, shape.additional].compactMap(\.self)
+            if let target = Self.reference(next), visited.insert(target).inserted { waiting.append(try document.schema(target)) }
+        }
+        return false
+    }
+
     mutating func constants(
         _ schema: JSON_Schema
     ) throws(OpenAPI.Error) -> OpenAPI.Map<IETF.RFC.`8259`.Value> {

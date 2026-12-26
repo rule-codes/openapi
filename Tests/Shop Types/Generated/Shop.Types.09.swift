@@ -70,6 +70,16 @@
         }
     }
 
+    extension Shop.Grant.Filter: Swift.CustomReflectable {
+        public var customMirror: Swift.Mirror {
+            switch self {
+            case .prefix: Swift.Mirror(self, children: ["prefix": "hidden"], displayStyle: .enum)
+            case .size(let value): Swift.Mirror(self, children: ["size": value as Any], displayStyle: .enum)
+            case .other: Swift.Mirror(self, children: ["other": "hidden"], displayStyle: .enum)
+            }
+        }
+    }
+
     extension Shop.Grant {
         public static var markup: XML.Coder<Self> {
             .init(

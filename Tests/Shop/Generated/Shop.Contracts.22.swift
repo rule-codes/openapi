@@ -149,6 +149,19 @@
         }
     }
 
+    extension ShopContracts.API.Request.AssumeRole: Swift.CustomReflectable {
+        public var customMirror: Swift.Mirror {
+            Swift.Mirror(
+                self,
+                children: [
+                    "role": "hidden",
+                    "tags": tags as Any,
+                ],
+                displayStyle: .struct
+            )
+        }
+    }
+
     extension ShopContracts.API.Reply.AssumeRole {
         public static var markup: XML.Coder<Self> {
             .init(

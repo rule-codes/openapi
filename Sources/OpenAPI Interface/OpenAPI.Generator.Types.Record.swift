@@ -42,7 +42,8 @@ extension OpenAPI.Generator.Types {
             Parameter(
                 label: Name.escaped(field.name),
                 type: field.type + (field.optional && !defaulted(field) ? "?" : ""),
-                initial: defaulted(field) ? " = [:]" : field.optional ? " = nil" : ""
+                initial: defaulted(field) ? " = [:]" : field.optional ? " = nil" : "",
+                isSensitive: field.isSensitive
             )
         }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
@@ -54,6 +55,7 @@ extension OpenAPI.Generator.Types {
         if fields.contains(where: { $0.constant != nil }) { text += Self.reading(fields) }
         text += "    }\n"
         hoist((encoding.isWritten ? [try coding(fields, of: shape, encoding)] : []) + body, into: full)
+        conceal(parameters, in: full)
         return Record(text: text, parameters: parameters)
     }
 
@@ -70,11 +72,12 @@ extension OpenAPI.Generator.Types {
         let spelled = Set(shape.properties.names.map { Name($0).property })
         for (key, schema) in shape.properties {
             hold(key, of: shape)
+            let isSensitive = try schemas.isSensitive(schema)
             let property = Name(key).property
             let name = labels.contains(property) ? Name.Free(taken: labels.union(spelled))(property) : property
             labels.insert(name)
             if encoding.isForm, let prefix = Shape(schema).prefix {
-                fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix))
+                fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix, isSensitive: shape.isSensitive || isSensitive))
                 continue
             }
             if let constant = try constant(key, of: shape, in: full, encoding, &body, &used) {
@@ -90,7 +93,7 @@ extension OpenAPI.Generator.Types {
             }
             let nullable = try schemas.nullable(schema)
             let optional = nullable || !shape.required.contains(key)
-            fields.append(Field(key: key, name: name, type: type, optional: optional))
+            fields.append(Field(key: key, name: name, type: type, optional: optional, isSensitive: shape.isSensitive || isSensitive))
         }
         if !encoding.isWritten, let value = shape.additional, value != .boolean(false) {
             let name = Name.Free(reserved: labels)("additional")
@@ -98,7 +101,8 @@ extension OpenAPI.Generator.Types {
             if case .object(let object) = value, !object.keywords.isEmpty, try !schemas.nullable(value) {
                 element = try type(value, named: name, in: full, encoding, &body, &used)
             }
-            fields.append(Field(key: name, name: name, type: "[String: \(element)]", optional: false, isRest: true))
+            let isSensitive = try schemas.isSensitive(value)
+            fields.append(Field(key: name, name: name, type: "[String: \(element)]", optional: false, isRest: true, isSensitive: shape.isSensitive || isSensitive))
         }
         return fields
     }
@@ -212,6 +216,7 @@ extension OpenAPI.Generator.Types {
         }
         members += parts.isEmpty ? "    }\n" : "        return parts\n    }\n"
         hoist([members, values.text], into: full)
+        conceal(parameters, in: full)
         return Record(text: text, parameters: parameters)
     }
 
@@ -266,6 +271,7 @@ extension OpenAPI.Generator.Types {
         let dictionary = fields.map { "\(Name.literal($0.prefix)): \(Name.member($0.label))" }.joined(separator: ", ")
         members += "    public var prefixed: [String: [String: String]] { [\(fields.isEmpty ? ":" : dictionary)] }\n"
         hoist([members, values.text], into: full)
+        conceal(parameters, in: full)
         return Record(text: text, parameters: parameters)
     }
 

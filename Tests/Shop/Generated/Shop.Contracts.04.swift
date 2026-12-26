@@ -192,6 +192,18 @@
         }
     }
 
+    extension ShopContracts.API.Orders.Request.CreateHeaders.Values: Swift.CustomReflectable {
+        public var customMirror: Swift.Mirror {
+            Swift.Mirror(
+                self,
+                children: [
+                    "idempotencyKey": "hidden"
+                ],
+                displayStyle: .struct
+            )
+        }
+    }
+
     extension ShopContracts.API.Orders.Request.CreateHeaders {
         public static var names: [String] { ["Idempotency-Key"] }
         public static var lists: [String] { [] }
@@ -215,6 +227,19 @@
             public init(idempotencyKey: String) {
                 self.idempotencyKey = idempotencyKey
             }
+        }
+    }
+
+    extension ShopContracts.API.Orders.Request.CreateHeaders: Swift.CustomReflectable {
+        public var customMirror: Swift.Mirror {
+            Swift.Mirror(
+                self,
+                children: [
+                    "idempotencyKey": "hidden",
+                    "xLabel": xLabel as Any,
+                ],
+                displayStyle: .struct
+            )
         }
     }
 

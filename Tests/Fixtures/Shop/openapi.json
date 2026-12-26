@@ -28,7 +28,7 @@
       },
       "post": {
         "parameters": [
-          {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
+          {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "x-sensitive": true}},
           {"name": "X-Label-*", "in": "header", "schema": {"type": "string"}}
         ],
         "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/order"}}}},
@@ -92,7 +92,7 @@
           "type": "object", "required": ["Action", "Version", "Role"], "properties": {
             "Action": {"type": "string", "const": "AssumeRole"},
             "Version": {"type": "string", "const": "1"},
-            "Role": {"type": "string"},
+            "Role": {"type": "string", "x-sensitive": true},
             "Tags": {"type": "array", "xml": {"wrapped": true}, "items": {"type": "object", "required": ["Key"], "xml": {"name": "member"}, "properties": {"Key": {"type": "string"}}}}
           }}}}},
         "responses": {"200": {"description": "", "content": {"text/xml": {"schema": {
@@ -274,7 +274,7 @@
         "Parts": {"type": "array", "items": {"type": "integer", "xml": {"name": "Part"}}},
         "Seal": {"type": "string", "format": "byte"},
         "Filter": {"oneOf": [
-          {"type": "object", "required": ["Prefix"], "additionalProperties": false, "properties": {"Prefix": {"type": "string"}}},
+          {"type": "object", "required": ["Prefix"], "additionalProperties": false, "properties": {"Prefix": {"type": "string", "x-sensitive": true}}},
           {"type": "object", "required": ["Size"], "additionalProperties": false, "properties": {"Size": {"type": "integer"}}}
         ]},
         "Parent": {"$ref": "#/components/schemas/grant"}
@@ -295,7 +295,7 @@
         "currency": {"type": "string", "format": "currency"},
         "language": {"type": "string", "format": "language"},
         "seal": {"type": "string", "format": "byte"},
-        "token": {"type": "string", "format": "base64url"},
+        "token": {"type": "string", "x-sensitive": true, "format": "base64url"},
         "owner": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "integer"}]},
         "extra": {}
       }},
