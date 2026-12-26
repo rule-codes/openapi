@@ -54,6 +54,25 @@ Within a contract, the operations whose path has a word after a parameter, such 
 
 A profile's `"also"` names further descriptions, joined to the first by path and component. Two components of one name agree where they differ only in wording (`description`, `example`, `title`, `x-enum` and the like). Where they differ otherwise, `"renames"` gives the schema of one file another name: `{"renames": {"Tests/Fixtures/oauth.yaml": {"Error": "OAuthError"}}}`.
 
+### Corrections
+
+A profile's `"corrections"` is merged into the description before anything is read: an object merges member by member, any other value takes the place of the one there, and `null` takes a member out.
+
+So a body that the server takes as one value or as a list, while the description states only the list, is stated as a choice of the two. `"type"` and `"items"` go, and `"oneOf"` comes:
+
+```json
+{"corrections": {"components": {"schemas": {"CreateScoresRequest": {
+  "type": null,
+  "items": null,
+  "oneOf": [
+    {"$ref": "#/components/schemas/CreateScoreRequest"},
+    {"type": "array", "items": {"$ref": "#/components/schemas/CreateScoreRequest"}}
+  ]
+}}}}}
+```
+
+The type is then an enumeration with the cases `createScoreRequest`, `list` and `other`, and a call takes either. Where the description states the list in the operation itself and not as a component, the same members are corrected at `paths`, the path, the method, `requestBody`, `content`, the media type and `schema`.
+
 ### Addresses
 
 A server of the description that has an `x-name` is a function of the namespace that gives its address, with an argument for each variable; a variable whose default is empty has no default there. A server without `x-name` is not written.
