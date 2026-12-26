@@ -1011,6 +1011,23 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a route whose place ends in a word is tried before the one that takes the whole place`() throws {
+        let place = #"{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}"#
+        let get = #"{"get": {"parameters": [\#(place)], "responses": {"204": {"description": ""}}}}"#
+        let paths = #"{"/topics/{id}": \#(get), "/topics/{id}:getPolicy": \#(get)}"#
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", spelling: .init(verb: ":"))
+        let output = try Self.output(paths: paths, profile: profile)
+        let text = try #require(output.contracts["API.Topics"])
+        let functions = text.split(separator: "\n").compactMap { line in line.firstRange(of: "func ").map { String(line[$0.lowerBound...]) } }
+        #expect(
+            functions == [
+                "func getPolicy(id: String) async throws(Shop.Failure)",
+                "func get(id: String) async throws(Shop.Failure)",
+            ]
+        )
+    }
+
+    @Test
     func `the profile names the module where it is not the namespace`() throws {
         let paths = "{\"/items\": {\"get\": \(Self.operation())}}"
         let profile = OpenAPI.Generator.Profile(namespace: "Shop", module: "Shop API")

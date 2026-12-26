@@ -50,6 +50,7 @@ extension OpenAPI.Generator.Contracts {
 
     fileprivate struct Written {
         var requirements: [String] = []
+        var following = 0
         var routes: [String] = []
         var requests: [String] = []
         var replies: [String] = []
@@ -124,6 +125,7 @@ extension OpenAPI.Generator.Contracts {
         written.requirements = tree.words.map { word in
             "var \(Name.escaped(Name(word).property)): \(full).\(Name(word).type) { get }"
         }
+        written.following = written.requirements.endIndex
         let drafts = try drafts(tree, &types)
         let aliased = drafts.contains { $0.name == "callAsFunction" } ? childTypes.union(["Request"]) : childTypes
         let named = drafts.map { (name: $0.name, labels: $0.labels) } + drafts.compactMap { draft in draft.streamed.map { (name: $0, labels: draft.labels) } }
@@ -377,7 +379,8 @@ extension OpenAPI.Generator.Contracts {
         }
         root(draft)
         let failure = "\(profile.namespace).Failure"
-        let place = written.requirements.endIndex
+        let hasEnding = route.path.hasEnding
+        let place = hasEnding ? written.following : written.requirements.endIndex
         func add(_ name: String, _ symbol: String, _ part: String?, _ answer: OpenAPI.Generator.Answer) {
             let stream = part == nil ? nil : route.streamed
             let call = OpenAPI.Generator.Call(
@@ -394,6 +397,7 @@ extension OpenAPI.Generator.Contracts {
                 "func \(Name.escaped(name))(\(call.signature.joined(separator: ", "))) async throws(\(failure))\(answer.result)",
                 at: place
             )
+            if hasEnding { written.following += 1 }
             let operation = name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol == "Init" ? "`init`" : symbol)"
             let parts = parts.map { route.streamed?.mark?.marked($0, streams: part != nil) ?? $0 }
             written.routes.append(self.route(call, operation, parts, part))

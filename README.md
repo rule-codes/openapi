@@ -46,6 +46,8 @@ reply.status           // the status the vendor answered with
 
 The contract's own function always gives the whole reply, an `HTTP.Reply.Message` of http-router. An operation that states no success but a redirect (302, 303 and so on, not 304) gives that reply, so `authorize.getReply()` holds its `Location`; the client must then not follow redirects by itself. A redirect beside a success is not read. A header the description requires is not optional, and a reply without it is unreadable. Where a status such as 204 has no body, the body is optional; where statuses have different bodies, it is an enumeration with a case per status. The media type of a reply is no header of it where the description states it; where a reply that declares `Content-Type` states a range such as `*/*`, or no content, as for a HEAD, only the reply knows it, and the header is given as any other. A profile leaves headers out by name with `"omitted"`, of requests and of replies, and `coverage` lists each declared header that is neither written nor left out.
 
+Within a contract, the operations whose path has a word after a parameter, such as `/topics/{id}:publish`, come first: a router tries them in this order, and `/topics/{id}` would take the word as part of the id.
+
 ### Addresses
 
 A server of the description that has an `x-name` is a function of the namespace that gives its address, with an argument for each variable; a variable whose default is empty has no default there. A server without `x-name` is not written.
