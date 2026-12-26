@@ -69,12 +69,13 @@ extension OpenAPI.Generator.Types {
         var fields: [Field] = []
         var labels: Set<String> = []
         var used: Set<String> = []
-        let spelled = Set(shape.properties.names.map { Name($0).property })
+        let taken = Set(shape.properties.names.map(spelled))
         for (key, schema) in shape.properties {
             hold(key, of: shape)
             let isSensitive = try schemas.isSensitive(schema)
-            let property = Name(key).property
-            let name = labels.contains(property) ? Name.Free(taken: labels.union(spelled))(property) : property
+            let property = spelled(key)
+            keys.insert(key)
+            let name = labels.contains(property) ? Name.Free(taken: labels.union(taken))(property) : property
             labels.insert(name)
             if encoding.isForm, let prefix = Shape(schema).prefix {
                 fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix, isSensitive: shape.isSensitive || isSensitive))
@@ -106,6 +107,8 @@ extension OpenAPI.Generator.Types {
         }
         return fields
     }
+
+    private func spelled(_ key: String) -> String { profile.properties[key] ?? Name(key).property }
 
     private static func reading(_ fields: [OpenAPI.Generator.Types.Field]) -> String {
         let parameters = fields.map { Parameter(label: Name.escaped($0.name), type: $0.type + ($0.optional ? "?" : "")) }

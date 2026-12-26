@@ -40,6 +40,34 @@ extension `OpenAPI.Generator.Property Tests` {
     }
 
     @Test
+    func `a property has the name the profile gives the vendor's word, and keeps that word`() throws {
+        let body = #"{"type": "object", "properties": {"ARN": {"type": "string"}, "Name": {"type": "string"}}}"#
+        let profile = try OpenAPI.Generator.Profile(try `OpenAPI.Generator.Profile Tests`.value(#"{"namespace": "Shop", "properties": {"ARN": "arn"}}"#))
+        let output = try Shop.output(paths: Self.post(body), profile: profile)
+        let text = Shop.all(output).joined()
+
+        #expect(text.contains("@Named(\"ARN\")\n        public var arn: String?"))
+        #expect(!text.contains("aRN"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
+    }
+
+    @Test(arguments: [
+        (["ARN": "Arn"] as OpenAPI.Map<String>, "properties ARN: the name is not a Swift name in the generator's form"),
+        (["Gone": "gone"] as OpenAPI.Map<String>, "properties Gone: nothing the generator writes has this entry"),
+    ])
+    func `a name that fits no property is refused`(properties: OpenAPI.Map<String>, refusal: String) throws {
+        let body = #"{"type": "object", "properties": {"ARN": {"type": "string"}}}"#
+        let error = #expect(throws: OpenAPI.Generator.Error.self) {
+            try Shop.output(paths: Self.post(body), profile: .init(namespace: "Shop", properties: properties))
+        }
+        guard case .profile(let refusals)? = error else {
+            Issue.record("the profile was not refused")
+            return
+        }
+        #expect(refusals.map(\.description) == [refusal])
+    }
+
+    @Test
     func `the choices of two parts are both written`() throws {
         let body = """
             {"allOf": [{"anyOf": [{"type": "object", "properties": {"first": {"type": "string"}}}]},

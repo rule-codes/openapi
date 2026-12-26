@@ -14,6 +14,8 @@ extension OpenAPI.Generator {
 
         private var told: Set<String> = []
 
+        var keys: Set<String> = []
+
         private(set) var nestedNames: Set<String> = []
 
         private(set) var refusals: [OpenAPI.Generator.Refusal]
@@ -58,6 +60,9 @@ extension OpenAPI.Generator.Types {
         for schema in schemas where names[schema] == nil {
             guard let kept = record.types[schema], Name.isIdentifier(kept), used.insert(kept).inserted else { continue }
             names[schema] = kept
+        }
+        for (key, name) in profile.properties where !Name.isProperty(name) {
+            refusals.append(.init(kind: .property, entry: key, reason: .invalid))
         }
         used.formUnion(record.types.filter { document.components?.schemas?[$0.name] == nil }.map(\.element))
         let reserved = Name.Clash.types(of: profile.namespace)
@@ -137,6 +142,9 @@ extension OpenAPI.Generator.Types {
         }
         for schema in profile.types.names where !reached.contains(schema) {
             refusals.append(.init(kind: .type, entry: schema, reason: .unknown))
+        }
+        for key in profile.properties.names where !keys.contains(key) {
+            refusals.append(.init(kind: .property, entry: key, reason: .unknown))
         }
         for schema in profile.values.names where !told.contains(schema) {
             refusals.append(.init(kind: .value, entry: schema, reason: .unknown))
