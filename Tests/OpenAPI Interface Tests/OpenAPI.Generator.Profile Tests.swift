@@ -121,7 +121,7 @@ extension `OpenAPI.Generator.Profile Tests` {
         (OpenAPI.Generator.Profile(namespace: "Shop", steps: ["/orders/{id}": "Order"]), "steps", "/orders/{id}", "invalid"),
         (OpenAPI.Generator.Profile(namespace: "Shop", types: ["purchase": "Purchase"]), "types", "purchase", "unknown"),
         (OpenAPI.Generator.Profile(namespace: "Shop", types: ["order": "purchase"]), "types", "order", "invalid"),
-        (OpenAPI.Generator.Profile(namespace: "Shop", types: ["order": "String"]), "types", "order", "taken"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", types: ["order": "Path"]), "types", "order", "taken"),
         (OpenAPI.Generator.Profile(namespace: "Shop", values: ["order": ["id": ["a"]]]), "values", "order", "unknown"),
     ])
     func `an entry that does not fit the description is refused by name`(

@@ -6,9 +6,12 @@ extension OpenAPI {
 
         public var profile: Profile
 
-        public init(_ document: OpenAPI.Document, profile: Profile) {
+        public var record: Record
+
+        public init(_ document: OpenAPI.Document, profile: Profile, record: Record = Record()) {
             self.document = document
             self.profile = profile
+            self.record = record
         }
     }
 }
@@ -28,7 +31,7 @@ extension OpenAPI.Generator {
 
     private func written() throws(OpenAPI.Error) -> (Output, [Refusal]) {
         let (document, unfit) = Formats(profile).applied(to: document)
-        var types = Types(document: document, profile: profile)
+        var types = Types(document: document, profile: profile, record: record)
         var contracts = Contracts(profile)
         try contracts.write(with: &types)
         var chain = Chain(profile)
@@ -45,11 +48,15 @@ extension OpenAPI.Generator {
             }
         }
         let unheld = try types.unheld(below: contracts.roots + records)
-        shared["Support"] = Support(profile, origins: origins, servers: document.servers ?? []).text(for: (shared.map(\.element) + own.map(\.element)))
+        let support = Support(profile, origins: origins, servers: document.servers ?? [], beside: Set(types.written.map(\.element)))
+        for (name, text) in shared { shared[name] = support.renamed(text) }
+        for (name, text) in own { own[name] = support.renamed(text) }
+        shared["Support"] = support.text(for: shared.map(\.element) + own.map(\.element))
         var record = Record(
             calls: chain.names,
             types: types.written,
             nested: types.nestedNames,
+            cases: types.cases,
             placeholders: profile.placeholders.sorted()
         )
         var bases = OpenAPI.Map<String>()

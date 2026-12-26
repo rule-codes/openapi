@@ -69,7 +69,9 @@
         }
 
         public mutating func run() async throws(OpenAPI.Generator.Command.Error) {
-            let generator = try places.generator()
+            let earlier = try earlier()
+            var generator = try places.generator()
+            generator.record = earlier ?? generator.record
             let output = try generator.written()
             let namespace = generator.profile.namespace
             let sources = self.output.isEmpty ? "Sources" : self.output
@@ -77,7 +79,7 @@
             let folders = modules.map { "\(sources)/\($0.name)/Generated" }
             var old: [File] = []
             for folder in folders { old += try OpenAPI.Generator.Command.Places.files(in: folder) }
-            if let earlier = try earlier() {
+            if let earlier {
                 let changes = output.record.changes(since: earlier)
                 guard changes.isEmpty else { throw .changes(changes, record: record) }
             } else if !old.isEmpty {

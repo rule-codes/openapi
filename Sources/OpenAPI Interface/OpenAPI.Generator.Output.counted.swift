@@ -13,7 +13,7 @@ extension OpenAPI.Generator.Output {
     private static func routes(in text: String) -> [(name: String, count: Int)] {
         var routes: [(name: String, count: Int)] = []
         var isRoute = false
-        for line in text.split(separator: "\n") {
+        for line in text.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n") {
             if line.hasPrefix("extension "), answering.contains(where: line.hasSuffix) {
                 routes.append((line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", 1))
             } else if line.contains(OpenAPI.Generator.Coverage.Route.opening) {

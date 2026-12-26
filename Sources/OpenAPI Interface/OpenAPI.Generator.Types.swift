@@ -4,9 +4,13 @@ extension OpenAPI.Generator {
 
         let profile: Profile
 
+        let record: OpenAPI.Generator.Record
+
         var schemas: Schemas
 
-        private let names: [String: String]
+        private var names: [String: String]
+
+        var cases: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
         private var told: Set<String> = []
 
@@ -38,10 +42,10 @@ extension OpenAPI.Generator.Types {
     typealias Encoding = OpenAPI.Generator.Encoding
     typealias Shape = OpenAPI.Generator.Shape
 
-    init(document: OpenAPI.Document, profile: OpenAPI.Generator.Profile) {
+    init(document: OpenAPI.Document, profile: OpenAPI.Generator.Profile, record: OpenAPI.Generator.Record) {
         var names: [String: String] = [:]
         var refusals: [OpenAPI.Generator.Refusal] = []
-        var used: Set<String> = Name.taken.union(Name.shared)
+        var used: Set<String> = Name.Clash.types(of: profile.namespace)
         for (schema, name) in profile.types {
             if !Name.isType(name) {
                 refusals.append(.init(kind: .type, entry: schema, reason: .invalid))
@@ -50,7 +54,13 @@ extension OpenAPI.Generator.Types {
             }
             names[schema] = name
         }
-        for schema in document.components?.schemas?.names ?? [] where names[schema] == nil {
+        let schemas = document.components?.schemas?.names ?? []
+        for schema in schemas where names[schema] == nil {
+            guard let kept = record.types[schema], Name.isIdentifier(kept), used.insert(kept).inserted else { continue }
+            names[schema] = kept
+        }
+        used.formUnion(record.types.filter { document.components?.schemas?[$0.name] == nil }.map(\.element))
+        for schema in schemas where names[schema] == nil {
             var name = Name(schema).type
             while used.contains(name) { name += "Value" }
             used.insert(name)
@@ -58,6 +68,7 @@ extension OpenAPI.Generator.Types {
         }
         self.init(
             profile: profile,
+            record: record,
             schemas: OpenAPI.Generator.Schemas(document, formats: profile.known),
             names: names,
             refusals: refusals,
@@ -67,12 +78,14 @@ extension OpenAPI.Generator.Types {
 
     private init(
         profile: OpenAPI.Generator.Profile,
+        record: OpenAPI.Generator.Record,
         schemas: OpenAPI.Generator.Schemas,
         names: [String: String],
         refusals: [OpenAPI.Generator.Refusal],
         loops: OpenAPI.Generator.Loops
     ) {
         self.profile = profile
+        self.record = record
         self.schemas = schemas
         self.names = names
         self.refusals = refusals
@@ -132,10 +145,10 @@ extension OpenAPI.Generator.Types {
 
 extension OpenAPI.Generator.Types {
 
-    static func fresh(_ name: String, in holder: String, _ used: inout Set<String>) -> String {
+    static func fresh(_ name: String, in holder: String, _ encoding: Encoding, _ used: inout Set<String>) -> String {
         var name = name
-        let own = holder.split(separator: ".").last.map(String.init)
-        while Name.taken.contains(name) || name == own || used.contains(name) { name += "Value" }
+        let clashes = Name.Clash.nested(in: holder, encoding)
+        while clashes.contains(name) || used.contains(name) { name += "Value" }
         used.insert(name)
         return name
     }
@@ -179,11 +192,39 @@ extension OpenAPI.Generator.Types {
         let key = encoding.isForm ? "\(schema) (\(suffix))" : isSecond ? "\(schema) (\(encoding))" : schema
         if !encoding.isForm, !isSecond { encodings[schema] = encoding }
         if let type = written[key] { return type }
+        let used = suffix.isEmpty ? [] : Set(names.values).union(written.map(\.element)).union(Name.Clash.types(of: space))
         var type = type + suffix
-        while !suffix.isEmpty, names.values.contains(type) || written.map(\.element).contains(type) { type += "Value" }
+        if let kept = record.types[key], !suffix.isEmpty, Name.isIdentifier(kept), !used.contains(kept) { type = kept }
+        while used.contains(type) { type += "Value" }
         written[key] = type
         waiting.append((schema, type, encoding))
         return type
+    }
+
+    mutating func isScalar(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let shape = try schemas.shape(schema)
+        let members = try schemas.alternatives(shape).members
+        guard shape.properties.isEmpty, members.count > 1, try schemas.isPlain(members) else { return false }
+        return try !isText(members)
+    }
+
+    mutating func scalar(_ schema: JSON_Schema, of variable: String) throws(OpenAPI.Error) -> String {
+        var body: [String] = []
+        var used: Set<String> = []
+        if let target = OpenAPI.Generator.Schemas.reference(schema), OpenAPI.Components.name(of: target, in: \.schemas) != nil {
+            return try type(schema, named: variable, in: space, .form(.repeated), &body, &used)
+        }
+        var key = "{\(variable)}"
+        var count = 1
+        while let other = schemas.document.components?.schemas?[key], other != schema {
+            count += 1
+            key = "{\(variable)} \(count)"
+        }
+        if names[key] == nil {
+            schemas.add(schema, named: key)
+            names[key] = Name(key).type
+        }
+        return "\(space).\(waited(key, Name(key).type, .form(.repeated)))"
     }
 
     private mutating func isNamed(_ shape: Shape) throws(OpenAPI.Error) -> Bool {
@@ -206,7 +247,7 @@ extension OpenAPI.Generator.Types {
         }
         switch shape.kind {
         case .object where !shape.properties.isEmpty:
-            let name = Self.fresh(Name(property).type, in: holder, &used)
+            let name = Self.fresh(Name(property).type, in: holder, encoding, &used)
             body.append(try record(name, shape, in: holder, encoding).text)
             return "\(holder).\(name)"
 
@@ -247,7 +288,7 @@ extension OpenAPI.Generator.Types {
             return "\(space).Expandable<\(try type(members[1], named: property, in: holder, encoding, &body, &used))>"
         }
         if encoding.isForm, try isText(members) { return "String" }
-        let name = Self.fresh(Name(property).type, in: holder, &used)
+        let name = Self.fresh(Name(property).type, in: holder, encoding, &used)
         body.append(try union(name, members, in: holder, encoding, told: shape.discriminator))
         return "\(holder).\(name)"
     }
@@ -262,10 +303,9 @@ extension OpenAPI.Generator.Types {
     ) -> String {
         let texts = (shape.values ?? []).compactMap(\.string)
         let values = texts.filter { !$0.isEmpty }
-        let cases = Name.caseNames(values)
         guard Set(values.map { Name($0).property }).count == values.count, values.count > 1 else { return "String" }
-        let name = Self.fresh(Name(property).type, in: holder, &used)
-        body.append(enumeration(name, cases, in: holder, encoding))
+        let name = Self.fresh(Name(property).type, in: holder, encoding, &used)
+        body.append(enumeration(name, values, in: holder, encoding))
         let type = "\(holder).\(name)"
         return texts.count > values.count && encoding.isForm ? "\(space).Change<\(type)>" : type
     }
@@ -286,23 +326,26 @@ extension OpenAPI.Generator.Types {
         var used: Set<String> = []
         var members: [Member] = []
         let tags = encoding.isForm ? nil : try self.schemas.tags(schemas)
-        for (tag, schema) in tags ?? [:] {
-            var name = Name.caseName(tag)
-            while name == "other" || members.contains(where: { $0.name == name }) { name += "Value" }
+        let clashes = Name.Clash.cases(encoding).union(["other"])
+        let tagged = named((tags ?? [:]).map { Case(key: $0.name, name: Name.caseName($0.name)) }, of: full, avoiding: clashes)
+        for ((tag, schema), name) in zip(tags ?? [:], tagged) {
             for member in schemas { held.insert(Held(owner: try self.schemas.resolved(member), key: tag)) }
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
             members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, schema: schema, tag: tag))
         }
         var kinds: [JSON_Schema.Kind?] = []
         for schema in tags == nil ? schemas : [] { kinds.append(try self.schemas.kind(schema)) }
-        var held: Set<String> = []
-        for schema in tags == nil ? schemas : [] {
+        var entries: [Case] = []
+        for (schema, key) in tags == nil ? Array(zip(schemas, try keys(of: schemas))) : [] {
             let kind = try self.schemas.kind(schema)
+            entries.append(Case(key: key, name: try label(schema, isAmbiguous: kinds.count { $0 == kind } > 1, spelling: Name.caseName)))
+        }
+        let given = named(entries, of: full, avoiding: clashes)
+        var held: Set<String> = []
+        for (schema, name) in tags == nil ? Array(zip(schemas, given)) : [] {
             var plain = try label(schema, isAmbiguous: false) { Name($0).property }
             while held.contains(plain) { plain += "Value" }
             held.insert(plain)
-            var name = try label(schema, isAmbiguous: kinds.count { $0 == kind } > 1, spelling: Name.caseName)
-            while name == "other" || members.contains(where: { $0.name == name }) { name += "Value" }
             let type = try type(schema, named: plain, in: full, encoding, &body, &used)
             let (test, weight) = try test(schema, told: discriminator)
             members.append(Member(name: name, type: type, test: test, weight: weight, schema: schema))
@@ -311,8 +354,9 @@ extension OpenAPI.Generator.Types {
         for member in members {
             text += "        \(encoding.isForm ? "" : "indirect ")case \(Name.escaped(member.name))(\(member.type))\n"
         }
-        if !encoding.isForm { text += "        case other(\(Self.open(encoding)))\n" }
-        let coding = encoding == .xml ? try markup(members) : encoding.isForm ? forms(members, encoding) : alternatives(members)
+        let isPlain = encoding.isForm ? try self.schemas.isPlain(schemas) : false
+        if !encoding.isForm || isPlain { text += "        case other(\(isPlain ? "String" : Self.open(encoding)))\n" }
+        let coding = encoding == .xml ? try markup(members) : encoding.isForm ? forms(isPlain ? try ordered(members) : members, encoding, isPlain: isPlain) : alternatives(members)
         hoist([coding] + body, into: full)
         return text + "    }\n"
     }
@@ -455,19 +499,37 @@ extension OpenAPI.Generator.Types {
         return text + "        )\n    }\n"
     }
 
-    private func forms(_ members: [Member], _ encoding: Encoding) -> String {
+    private mutating func ordered(_ members: [Member]) throws(OpenAPI.Error) -> [Member] {
+        var ranks: [Int: [Member]] = [:]
+        for member in members {
+            let shape = try schemas.shape(member.schema)
+            let rank =
+                switch shape.kind {
+                case .integer: 0
+                case .number: 1
+                case .string where shape.stated == nil && shape.values == nil: 3
+                default: shape.stated == nil ? 0 : 2
+                }
+            ranks[rank, default: []].append(member)
+        }
+        return (0...3).flatMap { ranks[$0] ?? [] }
+    }
+
+    private func forms(_ members: [Member], _ encoding: Encoding, isPlain: Bool) -> String {
         var text = "    public static var fields: \(space).Choices<Self> {\n        .init(\n"
         text += "            read: { (node: Form.Node) throws(Form.Error) in\n"
         for member in members {
             let coder = encoding.coder(member.type)
             text += "                if let value = \(space).read(\(coder), node) { return .\(Name.escaped(member.name))(value) }\n"
         }
+        if isPlain { text += "                if case .value(let text) = node { return .other(text) }\n" }
         text += "                throw .shape(path: [], expected: \"one of \(members.count) forms\")\n            },\n"
         text += "            write: { (value: Self, node: inout Form.Node) throws(Form.Error) in\n                switch value {\n"
         for member in members {
             let coder = encoding.coder(member.type)
             text += "                case .\(Name.escaped(member.name))(let value): try \(coder).serialize(value, into: &node)\n"
         }
+        if isPlain { text += "                case .other(let value): node = .value(value)\n" }
         return text + "                }\n            }\n        )\n    }\n"
     }
 }

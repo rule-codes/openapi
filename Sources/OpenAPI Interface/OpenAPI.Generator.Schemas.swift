@@ -2,7 +2,7 @@ extension OpenAPI.Generator {
 
     struct Schemas {
 
-        let document: OpenAPI.Document
+        private(set) var document: OpenAPI.Document
 
         var formats: [OpenAPI.Generator.Format]
 
@@ -242,6 +242,23 @@ extension OpenAPI.Generator.Schemas {
             for case .default(let value) in object.keywords { return value }
         }
         return nil
+    }
+
+    mutating func add(_ schema: JSON_Schema, named name: String) {
+        var components = document.components ?? OpenAPI.Components()
+        components.schemas = components.schemas ?? [:]
+        components.schemas?[name] = schema
+        document.components = components
+    }
+
+    mutating func isPlain(_ members: [JSON_Schema]) throws(OpenAPI.Error) -> Bool {
+        for member in members {
+            switch try kind(member) {
+            case .string?, .integer?, .number?, .boolean?: continue
+            case .object?, .array?, .null?, nil: return false
+            }
+        }
+        return !members.isEmpty
     }
 
     mutating func isFlag(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {

@@ -83,7 +83,7 @@ extension OpenAPI.Generator.Chain {
         for (entry, parent, given) in named {
             if !Name.isProperty(given) {
                 refusals.append(.init(kind: .step, entry: entry, reason: .invalid))
-            } else if Name.reserved.contains(given) || beside[parent, default: []].contains(given) {
+            } else if Name.Clash.areas(besideRun: false).contains(given) || beside[parent, default: []].contains(given) {
                 refusals.append(.init(kind: .step, entry: entry, reason: .taken))
             } else {
                 beside[parent, default: []].insert(given)
@@ -120,7 +120,7 @@ extension OpenAPI.Generator.Chain {
     ) -> (members: [String], links: [Link]) {
         var lines: [String] = []
         var links: [Link] = []
-        var used = Set(node.words.map { Name($0).type })
+        var used = Set(node.words.map(Self.type)).union(Name.Clash.everywhere)
 
         let offers = node.words.flatMap { node.children[$0]?.steps ?? [] }.compactMap(\.name)
         let shared = Set(offers.filter { offer in offers.count { $0 == offer } > 1 })
@@ -128,10 +128,10 @@ extension OpenAPI.Generator.Chain {
         for word in node.words {
             guard let child = node.children[word] else { continue }
             let name = Name(word)
-            let entry = "public var \(Name.escaped(name.property)): \(full).\(name.type) { \(Self.value(held)) }"
+            let entry = "public var \(Name.escaped(name.property)): \(full).\(Self.type(word)) { \(Self.value(held)) }"
             let isOwn = { (step: Node.Step) in step.given == nil && step.name.map(shared.contains) ?? true }
             let own = child.steps.filter(isOwn)
-            links.append(Link(name: name.type, entry: entry, node: child, held: held, own: own, trail: trail + [name.property]))
+            links.append(Link(name: Self.type(word), entry: entry, node: child, held: held, own: own, trail: trail + [name.property]))
             named += child.steps.filter { !isOwn($0) }
         }
         for (step, name) in named.map({ ($0, $0.name) }) + own.map({ ($0, $0.given) }) {
@@ -140,9 +140,9 @@ extension OpenAPI.Generator.Chain {
             var type = name.map(Name.capitalized) ?? "Item"
             while used.contains(type) { type += "Step" }
             used.insert(type)
-            let list = parameters.map { "_ \($0.label): \($0.type)" }.joined(separator: ", ")
+            let list = parameters.map { "_ \(Name.local($0.label)): \($0.type)" }.joined(separator: ", ")
             let function = name.map(Name.escaped) ?? "callAsFunction"
-            let entry = "public func \(function)(\(list)) -> \(full).\(type) { \(Self.value(held + parameters)) }"
+            let entry = "public func \(function)(\(list)) -> \(full).\(type) { \(Self.value(held, adding: parameters)) }"
             let labels = "(" + parameters.map { _ in "_:" }.joined() + ")"
             let place = name.map { trail + [$0 + labels] } ?? trail.dropLast() + [(trail.last ?? "") + labels]
             links.append(Link(name: type, entry: entry, node: step.node, held: held + parameters, own: [], trail: place))
@@ -181,18 +181,24 @@ extension OpenAPI.Generator.Chain {
         }
     }
 
-    private static func value(_ held: [Call.Parameter]) -> String {
-        ".init(" + (["contract"] + held.map(\.label)).map { "\(Name.argument($0)): \($0)" }.joined(separator: ", ") + ")"
+    private static func type(_ word: String) -> String {
+        let type = Name(word).type
+        return Name.Clash.everywhere.contains(type) ? type + "Step" : type
+    }
+
+    private static func value(_ held: [Call.Parameter], adding parameters: [Call.Parameter] = []) -> String {
+        let values = held.map { ($0.label, Name.member($0.label)) } + parameters.map { ($0.label, Name.local($0.label)) }
+        return ".init(" + ([("contract", "contract")] + values).map { "\(Name.argument($0.0)): \($0.1)" }.joined(separator: ", ") + ")"
     }
 
     private func method(_ call: Call, _ name: String, _ held: [Call.Parameter], isWhole: Bool = false) -> String {
         let rest = call.parameters.dropFirst(held.count)
-        var parameters = rest.map { "\(Name.argument($0.label)): \($0.type)" }
+        var parameters = rest.map { "\(Name.parameter($0.label)): \($0.type)" }
         var arguments =
-            held.map { "\(Name.argument($0.label)): self.\($0.label)" } + rest.map { "\(Name.argument($0.label)): \($0.label)" }
+            held.map { "\(Name.argument($0.label)): self.\($0.label)" } + rest.map { "\(Name.argument($0.label)): \(Name.local($0.label))" }
         if call.inputs.count == 1, let fields = call.inputs[0].fields {
             parameters += fields.map(\.declaration)
-            let values = fields.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
+            let values = fields.map(\.argument).joined(separator: ", ")
             arguments.append("\(call.inputs[0].type)(\(values))")
         } else {
             parameters += call.inputs.map { "_ \($0.label): \($0.type)\($0.type.hasSuffix("?") ? " = nil" : "")" }

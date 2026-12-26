@@ -18,6 +18,8 @@ extension OpenAPI.Generator {
 
         private var kinds: [String: String] = [:]
 
+        private var unions: [String: JSON_Schema] = [:]
+
         private(set) var requests: OpenAPI.Map<String> = [:]
 
         init(_ profile: Profile) {
@@ -57,6 +59,9 @@ extension OpenAPI.Generator.Contracts {
     mutating func write(with types: inout Types) throws(OpenAPI.Error) {
         let tree = try Tree(profile, &types.schemas, gaps: &gaps)
         try agree(tree, &types)
+        for (place, schema) in unions.sorted(by: { $0.key < $1.key }) where kinds[place] == Self.union {
+            kinds[place] = try types.scalar(schema, of: place.split(separator: "/").last.map { String($0.dropFirst().dropLast()) } ?? "")
+        }
         try write(tree, at: [], &types)
     }
 
@@ -66,11 +71,22 @@ extension OpenAPI.Generator.Contracts {
         }
         for route in tree.routes {
             for name in route.variables {
-                let type = try type(of: name, in: route, &types)
                 let place = Self.place(of: name, in: route)
+                var type = try type(of: name, in: route, &types)
+                if let schema = try union(of: name, in: route, &types) {
+                    type = unions[place].map { $0 == schema } ?? true ? Self.union : type
+                    unions[place] = unions[place] ?? schema
+                }
                 kinds[place] = Self.agreed(kinds[place] ?? type, type)
             }
         }
+    }
+
+    private static let union = "union"
+
+    private func union(of name: String, in route: Route, _ types: inout Types) throws(OpenAPI.Error) -> JSON_Schema? {
+        guard isWhole(name, in: route), let schema = route.parameters.first(where: { $0.place == .path && $0.name == name })?.schema else { return nil }
+        return try types.isScalar(schema) ? schema : nil
     }
 
     private static func agreed(_ one: String, _ other: String) -> String {
@@ -89,8 +105,7 @@ extension OpenAPI.Generator.Contracts {
     private func type(of name: String, in route: Route, _ types: inout Types) throws(OpenAPI.Error) -> String {
         let parameter = route.parameters.first { $0.place == .path && $0.name == name }
         let shape = try parameter?.schema.map { schema throws(OpenAPI.Error) in try types.schemas.shape(schema) }
-        let isWhole = Self.isWhole(name, in: route) && !profile.addresses.contains(name) && !profile.reserved.contains(name) && parameter?.reserved != true
-        return isWhole ? shape?.stated?.type ?? Self.scalar(shape) : Self.scalar(shape)
+        return isWhole(name, in: route) ? shape?.stated?.type ?? Self.scalar(shape) : Self.scalar(shape)
     }
 
     private mutating func write(_ tree: Tree, at place: [String], _ types: inout Types) throws(OpenAPI.Error) {
@@ -101,17 +116,18 @@ extension OpenAPI.Generator.Contracts {
         let full = ([profile.namespace] + names).joined(separator: ".")
         var written = Written()
         let childTypes = Set(tree.words.map { Name($0).type })
-        while childTypes.contains(written.reply) { written.reply += "Values" }
         written.requirements = tree.words.map { word in
             "var \(Name.escaped(Name(word).property)): \(full).\(Name(word).type) { get }"
         }
         let drafts = try drafts(tree, &types)
         let aliased = drafts.contains { $0.name == "callAsFunction" } ? childTypes.union(["Request"]) : childTypes
-        while aliased.contains(written.request) { written.request += "Values" }
+        let named = drafts.map { (name: $0.name, labels: $0.labels) } + drafts.compactMap { draft in draft.streamed.map { (name: $0, labels: draft.labels) } }
+        let symbols = Set(named.map { Self.symbol($0.name, $0.labels, among: named) })
+        while childTypes.union(symbols).contains(written.reply) { written.reply += "Values" }
+        while aliased.union(symbols).contains(written.request) { written.request += "Values" }
         for draft in drafts {
-            let names = drafts.map { (name: $0.name, labels: $0.labels) } + drafts.compactMap { draft in draft.streamed.map { (name: $0, labels: draft.labels) } }
-            let symbol = Self.symbol(draft.name, draft.labels, among: names)
-            let streamed = draft.streamed.map { Self.symbol($0, draft.labels, among: names) }
+            let symbol = Self.symbol(draft.name, draft.labels, among: named)
+            let streamed = draft.streamed.map { Self.symbol($0, draft.labels, among: named) }
             try write(draft, symbol, streamed, in: full, &types, &written)
         }
         let holder = ([profile.namespace] + names.dropLast()).joined(separator: ".")
@@ -119,7 +135,7 @@ extension OpenAPI.Generator.Contracts {
         var text = """
             extension \(holder) {
                 @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-                public struct \(name): \(name).Interface, Sendable {
+                public struct \(name): \(OpenAPI.Generator.Scope.qualifies(name) ? full : name).Interface, Sendable {
                     public protocol Interface {
             \(written.requirements.map { "            \($0)\n" }.joined())        }
                 }
@@ -153,6 +169,7 @@ extension OpenAPI.Generator.Contracts {
 
     private mutating func drafts(_ tree: Tree, _ types: inout Types) throws(OpenAPI.Error) -> [Draft] {
         let children = Set(tree.words.map { Name($0).property })
+        let clashes = Name.Clash.calls(besideRun: tree.routes.contains { $0.name == "callAsFunction" })
         var drafts: [Draft] = []
         for route in tree.routes {
             let query = Self.query(route)
@@ -167,7 +184,7 @@ extension OpenAPI.Generator.Contracts {
             if !headers.isEmpty { labels.append("headers") }
             if body.isModelled { labels.append("request") }
             let isGiven = profile.operations[route.key] != nil
-            let isReserved = Name.reserved.contains(route.name)
+            let isReserved = clashes.contains(route.name)
             var name = isReserved ? route.name + "Value" : route.name
             let isTaken = children.contains(name) || drafts.contains { $0.name == name && $0.labels == labels }
             if isGiven, isTaken || isReserved || !Name.isProperty(name) {
@@ -187,7 +204,7 @@ extension OpenAPI.Generator.Contracts {
                 let given = profile.operations[entry]
                 var streamed = given ?? Route.Stream.name(name)
                 let isTaken = { (name: String) in children.contains(name) || drafts.contains { $0.name == name && $0.labels == labels } }
-                if given != nil, isTaken(streamed) || Name.reserved.contains(streamed) || !Name.isProperty(streamed) {
+                if given != nil, isTaken(streamed) || clashes.contains(streamed) || !Name.isProperty(streamed) {
                     refusals.append(.init(kind: .operation, entry: entry, reason: Name.isProperty(streamed) ? .taken : .invalid))
                 }
                 while isTaken(streamed) { streamed += "Value" }
@@ -214,8 +231,10 @@ extension OpenAPI.Generator.Contracts {
         return shape.properties.isEmpty ? nil : shape
     }
 
-    private static func isWhole(_ variable: String, in route: Route) -> Bool {
-        route.path.segments.contains { segment in
+    private func isWhole(_ variable: String, in route: Route) -> Bool {
+        let parameter = route.parameters.first { $0.place == .path && $0.name == variable }
+        guard !profile.addresses.contains(variable), !profile.reserved.contains(variable), parameter?.reserved != true else { return false }
+        return route.path.segments.contains { segment in
             guard segment.parts.count == 1, case .parameter(variable)? = segment.parts.first else { return false }
             return true
         }
@@ -363,7 +382,7 @@ extension OpenAPI.Generator.Contracts {
                 "func \(Name.escaped(name))(\(call.signature.joined(separator: ", "))) async throws(\(failure))\(answer.result)",
                 at: place
             )
-            let operation = name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol)"
+            let operation = name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol == "Init" ? "`init`" : symbol)"
             let parts = parts.map { route.streamed?.mark?.marked($0, streams: part != nil) ?? $0 }
             written.routes.append(self.route(call, operation, parts, part))
         }
@@ -454,6 +473,7 @@ extension OpenAPI.Generator.Contracts {
                     + told.map { status, body in "        case \(status.name)\(body.map { "(\($0.output))" } ?? "")\n" }.joined() + "    }\n"
             )
             let type = "\(holder).\(symbol)Reply"
+            types.cases[type] = told.reduce(into: [:]) { $0[$1.0.code] = $1.0.name }
             types.hoist([OpenAPI.Generator.Answer.Coded.coder(type, told)], into: type)
             body = .cases(type)
         }
@@ -537,7 +557,7 @@ extension OpenAPI.Generator.Contracts {
                 if following > 0 { arguments.append("following: \(following)") }
                 if !ending.isEmpty { arguments.append("ending: \(Name.literal(ending))") }
                 lines.append("HTTP.Segments.Reserved<\(parameter.type)>(\(arguments.joined(separator: ", ")))")
-            } else if formatted.contains(parameter.type) {
+            } else if formatted.contains(parameter.type) || parameter.type.hasPrefix("\(profile.namespace).") {
                 lines.append("HTTP.Segment.form(\(parameter.type).self)")
             } else {
                 lines.append(

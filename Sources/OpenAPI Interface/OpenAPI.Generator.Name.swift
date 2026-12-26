@@ -39,29 +39,10 @@ extension OpenAPI.Generator.Name {
 
     var property: String {
         let words = words.isEmpty ? ["empty"] : words
-        let name = words[0] + words.dropFirst().map(Self.capitalized).joined()
-        switch name {
-        case "self": return "itself"
-        case "init": return "initial"
-        default: return Self.started(name)
-        }
+        return Self.started(words[0] + words.dropFirst().map(Self.capitalized).joined())
     }
 
     static func caseName(_ text: String) -> String { Self(text, joiningCapitals: true).property }
-
-    static func caseNames(_ values: [String]) -> OpenAPI.Map<String> {
-        var taken = Set(values.filter { caseName($0) == $0 })
-        var names: OpenAPI.Map<String> = [:]
-        for value in values {
-            var name = caseName(value)
-            if name != value {
-                while taken.contains(name) { name += "Value" }
-                taken.insert(name)
-            }
-            names[name] = value
-        }
-        return names
-    }
 
     var type: String {
         Self.started(words.isEmpty ? "Empty" : words.map(Self.capitalized).joined())
@@ -78,6 +59,16 @@ extension OpenAPI.Generator.Name {
     static func argument(_ label: String) -> String {
         let bare = label.replacing("`", with: "")
         return ["inout", "let", "var"].contains(bare) ? label : bare
+    }
+
+    static func parameter(_ label: String) -> String { label == "`self`" ? "self _self" : argument(label) }
+
+    static func local(_ label: String) -> String { label == "`self`" ? "_self" : label }
+
+    static func member(_ label: String) -> String { label == "`self`" ? "self.`self`" : label }
+
+    static func isIdentifier(_ name: String) -> Bool {
+        name.first?.isNumber == false && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
     }
 
     static func literal(_ text: String) -> String {
@@ -100,18 +91,6 @@ extension OpenAPI.Generator.Name {
         "struct", "subscript", "typealias", "var", "break", "case", "catch", "continue", "default", "defer", "do", "else",
         "fallthrough", "for", "guard", "if", "in", "repeat", "return", "throw", "switch", "where", "while", "as", "false",
         "is", "nil", "self", "Self", "super", "throws", "true", "try", "Any", "Type", "Protocol",
-    ]
-
-    static let taken: Set<String> = [
-        "Self", "Type", "Protocol", "Coder", "Codec", "String", "Bool", "Double", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Fields", "Any", "API", "Path",
-        "Interface", "Array", "Optional", "JSON", "XML", "Form", "Never", "Error", "Rest", "Swift", "Body",
-    ]
-
-    static let shared: Set<String> = ["Change", "Joined", "Expandable", "Alternatives", "Indirect", "Nested", "Looped", "Failure"]
-
-    static let reserved: Set<String> = [
-        "call", "coproduct", "embed", "embedding", "model", "product", "structure", "cases", "prisms", "folds", "input",
-        "output",
     ]
 }
 

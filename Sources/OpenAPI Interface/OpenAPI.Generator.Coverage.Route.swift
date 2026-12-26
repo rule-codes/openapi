@@ -36,7 +36,7 @@ extension OpenAPI.Generator.Coverage.Route {
     static func routes(in source: String) -> [Self] {
         var routes: [Self] = []
         var isStream = false
-        var lines = source.split(separator: "\n").makeIterator()
+        var lines = source.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n").makeIterator()
         while let line = lines.next() {
             if let start = line.firstRange(of: answering), let last = routes.indices.last {
                 routes[last].replies += line[start.upperBound...].split(separator: ".self").prefix(1).map(String.init)

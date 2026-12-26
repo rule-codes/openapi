@@ -6,6 +6,6 @@ extension OpenAPI.Generator.Call {
 
         let type: String
 
-        let fields: [(label: String, declaration: String)]?
+        let fields: [OpenAPI.Generator.Types.Parameter]?
     }
 }

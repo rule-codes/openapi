@@ -28,21 +28,21 @@ extension OpenAPI.Generator.Support {
 
 extension OpenAPI.Generator.Support.Part {
 
-    var names: [String] {
+    var type: String? {
         switch self {
-        case .expandable: ["Expandable<"]
-        case .indirect: ["Indirect<"]
-        case .nested: ["Nested<"]
-        case .looped: ["Looped<"]
-        case .change: ["Change<"]
-        case .joined: ["Joined<"]
-        case .alternatives: ["Alternatives<"]
-        case .choices: ["Choices<"]
-        case .has: ["has("]
-        case .read: ["read("]
-        case .markup: ["markup(of: "]
+        case .expandable: "Expandable"
+        case .indirect: "Indirect"
+        case .nested: "Nested"
+        case .looped: "Looped"
+        case .change: "Change"
+        case .joined: "Joined"
+        case .alternatives: "Alternatives"
+        case .choices: "Choices"
+        case .has, .read, .markup: nil
         }
     }
+
+    var function: String { self == .has ? "has(" : self == .read ? "read(" : "markup(of: " }
 
     func text(_ space: String) -> String {
         switch self {

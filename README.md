@@ -97,6 +97,50 @@ A stream whose parts have no type is a gap, which `coverage` lists, and so is a 
 
 Where GitHub's secret scanner refuses an example key that a vendor prints in its own description, the profile names the place as a JSON pointer in `"placeholders"`, never the value, and `generate` writes `placeholder` there, in the description file itself, before it is committed. It replaces only texts of examples and defaults, refuses a place the generated code depends on, and lists the places in the record; the note of origin beside the file names that they were replaced.
 
+### Names
+
+A name is the vendor's word in Swift form. A word Swift reserves is written in backticks: `self`, `init` and `default` are properties, cases and calls, and a vendor's `String`, `Error`, `Optional`, `JSON` or `Any` is the type `Shop.String` and so on. The generated code beside such a type names Swift's own as `Swift.String`, and a type of another package by its module, as `JSON::JSON`. A type the generator adds for its own use (`Alternatives`, `Change`, `Choices`, `Expandable`, `Indirect`, `Joined`, `Looped`, `Nested`) is written only where it is used, and it takes another name where the vendor has that one.
+
+Only these words get another name, with `Value` after it:
+
+| Word | Where | Why |
+|---|---|---|
+| `Type`, `Protocol` | every type | Swift reads `Shop.Type` and `Shop.Protocol` as the metatype, in backticks too |
+| `Self` | every type | the code within `Shop`, that of the macros included, would read `Self` as this type |
+| `Swift` | every type | the macros write `Swift.String` and the like |
+| the namespace's own name | every type | the code within it would read `Shop.Order` as a member of this type |
+| `API`, `Path`, `Failure` | the types of the namespace | the root contract, the chain of calls and the package's failure have these names |
+| the name of the type around it | a type within a type | the macros name the outer type by that one word |
+| `Coder`, `Codec` | a type within a JSON type | `@Coded` declares `Coder`; `Codec` is what `JSON.Coded` calls it |
+| `Fields` | a type within a form's type | `@Form` declares it |
+| `coder`, `fields`, `markup` | a case of a JSON, form or XML choice | the type has a static member of that name, which codes it |
+| `other` | a case of a choice | the case that holds a value the description does not state |
+| `call`, `coproduct`, `embedding`, `model`, `product`, `structure` | a call, an area | `@Interface` declares `Call`, `Coproduct`, `Embedding`, `Model`, `Product` and `Structure`, and the property `product` |
+| `cases`, `folds`, `prisms` | a call, an area | `@Interface` gives `Coproduct` the members `cases`, `folds` and `prisms` |
+| `embed` | a call, an area | `@Interface` gives `Embedding` the property `embed` |
+| `self`, `type`, `protocol`, `swift`, `interface` | a call, an area | the type of the call or area would be `Self`, `Type`, `Protocol`, `Swift` or `Interface`; the last is the contract's own protocol |
+| `any` | a call | `@Interface` refuses the type `Any` for a call |
+| `application`, `failure`, `input`, `output`, `primary`, and for a call `request` | beside a call that has no name of its own, as `run(id)` | `@Interface` then declares `Application`, `Failure`, `Input`, `Output`, `Primary` and `Request` |
+
+An area is a part of the address, as `safety` in `API.Safety`. The rename of a call or an area shows in the contract alone: the chain of calls keeps the word (`safety.cases`), and where the type of a step would be `Self`, `Type`, `Protocol` or `Swift`, that type gets `Step`.
+
+Where two of the vendor's words give one name, the one that is spelled so, or else the first, keeps it.
+
+### The record
+
+`generate` writes the names it gave into `Tests/Fixtures/record.json`, and reads them back the next time:
+
+| Member | Holds |
+|---|---|
+| `operations` | by method and path, the function of the contract |
+| `calls` | by method and path, the call in the chain |
+| `types` | by schema, the type; a type for a form has `(Form)` and the like after its schema, and a path parameter that is a choice of plain values has its name in braces |
+| `nested` | the types within other types |
+| `cases` | by type, the cases of each enumeration, by the vendor's value, and of each choice, by what the member is: its schema, or its kind, as `string(uuid)` or `number[]` |
+| `placeholders` | the places of the examples that were replaced |
+
+A recorded type or case keeps its name, whatever the vendor adds beside it. Where the vendor's change makes that impossible, as when a value is taken away, `generate` names each change and writes nothing; so it does where an operation, a call or a nested type would get another name. An entry in the profile keeps the name of an operation, a step or a type. Taking the entry out of the record gives the name up, and the vendor's own word is taken where it is free. A record without `cases` takes the present ones.
+
 ### Named schemas
 
 A named schema of an object or of a choice has one type for each coding, in `<Namespace> Types`, and every request and reply that refers to it uses that type. JSON keeps the plain name; `Form`, `IndexedForm` (a query with `deepObject`) and `DottedForm` follow the name of a form's type, and `XML` or `JSON` that of a second markup type. A type that contains itself refers to itself through `Indirect`, `Nested` or, in a form, `Looped`. A module of types that holds a form type takes `Form Macros` of `form`.
@@ -156,9 +200,11 @@ A string of any other format is a `String`. So is a path parameter that is only 
 
 Why the text is kept: a vendor sends values that break the format its own description states, and one of them must not make a whole reply unreadable. The examples in the descriptions of GitHub, Docker and Mailgun (25 December 2026) break it in 8 of 2,407 date-times and 5 of 13,266 URIs. No example of the other formats breaks it, but those are few (60 emails, 49 dates, 33 templates, 5 UUIDs) or none, which does not show that a vendor never sends one. The date-time type alone would also rewrite 83 valid texts, such as one that ends in `.000Z`. Base64 has no such count, and stays the plain type.
 
+A choice of plain values (texts, numbers, flags) in a path, a query, a header or a form has the type of its schema, as `PointIdForm` with the cases `integer` and `text`. Numbers are read first and free text last. The case `other` holds the text of a value the description does not state, so that one the vendor adds later stays readable. A choice of texts alone, without a format, is a `String`.
+
 An integer is of the type its format states: `uint64` is `UInt64`, `uint` is `UInt`, `uint32` is `UInt32`, `int32` is `Int32` and `int64` is `Int64`, in bodies, queries, paths and headers. An integer without a format, or of another, is an `Int64`.
 
-A case of an enumeration is the vendor's word in Swift form, with a run of capitals as one word: `PENDING` is `pending`, `IN_PROGRESS` is `inProgress`. The text sent and read stays the vendor's. Where two words would give one case, the one that is spelled so keeps the name and the others get `Value`.
+A case of an enumeration is the vendor's word in Swift form, with a run of capitals as one word: `PENDING` is `pending`, `IN_PROGRESS` is `inProgress`. The text sent and read stays the vendor's. Where two words would give one case, the recorded one keeps the name, then the one that is spelled so, and the others get `Value`.
 
 A profile's `formatTypes` gives a format of its own a type, with the module that declares it and the modules that code it as JSON and as a form value; the value is `Coder.Text` of it: `{"formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}`. The type conforms to `JSON.Coded` and `Form.Coded`.
 

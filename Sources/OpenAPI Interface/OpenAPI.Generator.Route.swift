@@ -16,7 +16,7 @@ extension OpenAPI.Generator {
 
         let words: [Word]
 
-        let place: [String]
+        var place: [String]
 
         let name: String
 
@@ -178,7 +178,15 @@ extension OpenAPI.Generator.Route {
     }
 
     private static func member(_ word: String) -> String {
-        OpenAPI.Generator.Name.reserved.contains(OpenAPI.Generator.Name(word).property) ? "\(word) value" : word
+        OpenAPI.Generator.Name.Clash.areas(besideRun: false).contains(OpenAPI.Generator.Name(word).property) ? "\(word) value" : word
+    }
+
+    mutating func yield(beside runs: Set<[String]>) {
+        let clashes = OpenAPI.Generator.Name.Clash.areas(besideRun: true)
+        let given = place
+        for index in given.indices where runs.contains(Array(given[..<index])) {
+            if clashes.contains(OpenAPI.Generator.Name(given[index]).property) { place[index] = "\(given[index]) value" }
+        }
     }
 
     private static func isAction(_ words: [Word], _ item: OpenAPI.Item, hasParameter: Bool) -> Bool {

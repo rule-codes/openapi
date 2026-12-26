@@ -148,6 +148,30 @@
         }
 
         @Test
+        func `the command keeps the cases of the record, and writes nothing when the vendor takes one away`() async throws {
+            try await Self.inside { vendor in
+                func describe(_ values: String) throws {
+                    let schema = #"{"type": "object", "properties": {"state": {"type": "string", "enum": [\#(values)]}}}"#
+                    let get = #"{"get": {"responses": {"200": {"description": "", "content": {"application/json": {"schema": \#(schema)}}}}}}"#
+                    try vendor.write(
+                        #"{"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "paths": {"/orders": \#(get)}}"#,
+                        to: "openapi.json"
+                    )
+                }
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try describe(#""PAID", "open""#)
+                try await vendor.run("generate")
+                try describe(#""paid", "PAID", "open""#)
+                try await vendor.run("generate")
+                #expect(try vendor.written().contains(#"case "PAID": .paid"# + "\n"))
+                #expect(try vendor.written().contains(#"case "paid": .paidValue"# + "\n"))
+                try describe(#""paid", "PAID""#)
+                let error = await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
+                #expect(error?.description.contains("\nShop.API.Orders.Reply.Get.State open: open would vanish\n") == true)
+            }
+        }
+
+        @Test
         func `the command leaves a folder alone that holds files it did not write`() async throws {
             try await Self.inside { vendor in
                 try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")

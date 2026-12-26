@@ -16,6 +16,7 @@ extension OpenAPI.Generator.Output {
 
     func modules(files limit: Int, types: Int, contracts size: Int, calls: Int = 400_000) -> [Module] {
         let layers = Layers(self.types, of: namespace, within: types)
+        let scope = scope
         let lower = layers.names.map(Self.imported)
         var modules: [Module] = []
         var below: Set<String> = []
@@ -31,8 +32,8 @@ extension OpenAPI.Generator.Output {
             let passed = passed(declarations).subtracting(below)
             below.formUnion(passed)
             if isTop && number > 0 || !passed.isEmpty { files["Exports"] = Self.exports((isTop ? lower.dropLast() : []) + passed) }
-            if number == 0, let support = self.types["Support"], !support.isEmpty { files["Support"] = support }
-            for (name, text) in Self.packed(declarations, into: limit, named: "Types") { files[name] = text }
+            if number == 0, let support = self.types["Support"], !support.isEmpty { files["Support"] = scope.text(support) }
+            for (name, text) in Self.packed(declarations, into: limit, named: "Types", scope) { files[name] = text }
             if files.isEmpty { files["Support"] = "extension \(namespace) {}\n" }
             modules.append(Module(name: name, files: files))
         }
@@ -58,7 +59,7 @@ extension OpenAPI.Generator.Output {
             let own = number <= root || isLast ? lower.suffix(1) + areas : []
             if !own.isEmpty || !passed.isEmpty { files["Exports"] = Self.exports(own + passed) }
             if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: lower[0]) }
-            for (name, text) in Self.packed(placed[number], into: limit, named: "Contracts") { files[name] = text }
+            for (name, text) in Self.packed(placed[number], into: limit, named: "Contracts", scope) { files[name] = text }
             modules.append(Module(name: name, files: files))
         }
         return modules
@@ -188,7 +189,8 @@ extension OpenAPI.Generator.Output {
     private static func packed(
         _ declarations: [Declaration],
         into limit: Int,
-        named name: String
+        named name: String,
+        _ scope: OpenAPI.Generator.Scope
     ) -> [(String, String)] {
         var remaining = declarations.reduce(0) { $0 + $1.text.utf8.count }
         var files: [[Declaration]] = []
@@ -209,18 +211,18 @@ extension OpenAPI.Generator.Output {
         let width = String(files.count).count
         return files.enumerated().map { index, file in
             let number = String(index + 1)
-            return ("\(name).\(String(repeating: "0", count: width - number.count))\(number)", text(file))
+            return ("\(name).\(String(repeating: "0", count: width - number.count))\(number)", text(file, scope))
         }
     }
 
-    private static func text(_ file: [Declaration]) -> String {
+    private static func text(_ file: [Declaration], _ scope: OpenAPI.Generator.Scope) -> String {
         let imports = file.reduce(into: [String: Bool]()) { imports, declaration in
             imports.merge(declaration.imports) { $0 || $1 }
         }
         let lines = imports.sorted { $0.key < $1.key }
             .map { "\($0.value ? "public " : "")import \($0.key)\n" }
             .joined()
-        let text = OpenAPI.Generator.Layout().text(file.map(\.text).joined(separator: "\n"))
+        let text = OpenAPI.Generator.Layout().text(scope.text(file.map(\.text).joined(separator: "\n")))
         return lines.isEmpty ? text : lines + "\n" + text
     }
 

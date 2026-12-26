@@ -8,22 +8,57 @@ extension OpenAPI.Generator {
 
         let servers: [OpenAPI.Server]
 
-        init(_ profile: Profile, origins: [String], servers: [OpenAPI.Server]) {
+        private let names: [String: String]
+
+        init(_ profile: Profile, origins: [String], servers: [OpenAPI.Server], beside types: Set<String>) {
             self.profile = profile
             self.origins = origins
             self.servers = servers
+            var taken = types.union(Part.allCases.compactMap(\.type))
+            var names: [String: String] = [:]
+            for type in Part.allCases.compactMap(\.type) where types.contains(type) {
+                var name = type + "Value"
+                while !taken.insert(name).inserted { name += "Value" }
+                names[type] = name
+            }
+            self.names = names
         }
     }
 }
 
 extension OpenAPI.Generator.Support {
 
+    func renamed(_ text: String) -> String {
+        names.reduce(text) { text, name in text.replacing("\(profile.namespace).\(name.key)<", with: "\(profile.namespace).\(name.value)<") }
+    }
+
+    private func renamed(part text: String) -> String {
+        names.reduce(text) { text, name in
+            [("struct ", "<"), ("enum ", "<"), (".", "<"), (".", "."), (".", " "), (".", ":")].reduce(text) { text, ends in
+                text.replacing("\(ends.0)\(name.key)\(ends.1)", with: "\(ends.0)\(name.value)\(ends.1)")
+            }
+        }
+    }
+
     static func file(_ text: String, codes: Bool = false, formats: [OpenAPI.Generator.Format]) -> String {
         let imports = imports(for: text, codes: codes, formats: formats)
         return imports.isEmpty ? text : imports + "\n" + text
     }
 
-    private static func imports(for text: String, codes: Bool, formats: [OpenAPI.Generator.Format]) -> String {
+    private static func without(_ module: String, in text: String) -> String {
+        var written = ""
+        for piece in text.split(separator: module, omittingEmptySubsequences: false) {
+            let isWhole = piece.first.map { $0.isLetter || $0.isNumber || $0 == "_" } != true
+            let isDeclared = written.hasSuffix("struct ") || written.hasSuffix("enum ")
+            let isMember = written.last == "." && !["HTTP.Reply.", "HTTP.Body.", "HTTP.Header."].contains(where: written.hasSuffix)
+            if piece.startIndex > text.startIndex, !isWhole || !isDeclared && !isMember { written += module }
+            written += piece
+        }
+        return written
+    }
+
+    private static func imports(for source: String, codes: Bool, formats: [OpenAPI.Generator.Format]) -> String {
+        let text = ["Form", "HTTP", "JSON", "XML"].reduce(source) { without($1, in: $0) }
         let has = { (part: String) in text.contains(part) }
         let isContract = has("@Interface(")
         let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.Multipart.")
@@ -39,7 +74,9 @@ extension OpenAPI.Generator.Support {
         let namesJSON = declares("JSON", text)
         let namesXML = ["XML.Coder", "HTTP.Body.XML(", "HTTP.Reply.XML<", "XML.Member("].contains(where: has) || declares("XML", text)
         let offersXML = has("XML.Coded") || declares("XML", text.replacing("XML.", with: ""))
-        let namesForm = names(text, "Form") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has(".Joined<\($0)>") } || has(".Joined<Coder::Coder.Text<")
+        let namesForm =
+            names(text, "Form") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has("Joined<\($0)>") || has("JoinedValue<\($0)>") }
+            || has("Joined<Coder::Coder.Text<") || has("JoinedValue<Coder::Coder.Text<")
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),
@@ -68,13 +105,13 @@ extension OpenAPI.Generator.Support {
             ("JSON_Macros", true, has("@Coded(")),
         ]
         let isRead = isJSON || has("@Coded(") || has(".coder")
-        let isForm = has("@Form(") || has(".markup(of: ") || has("HTTP.Segment.form(") || has(".fields") || has(".Joined<")
+        let isForm = has("@Form(") || has(".markup(of: ") || has("HTTP.Segment.form(") || has(".fields") || has("Joined<") || has("JoinedValue<")
         var stated: [String: Bool] = [:]
         for format in formats where has(format.type) {
             guard let modules = format.modules else { continue }
             stated[modules.type] = true
             if isRead { stated[modules.json] = false }
-            if isForm { stated[modules.form] = stated[modules.form] == true || has(".Joined<\(format.type)>") }
+            if isForm { stated[modules.form] = stated[modules.form] == true || has("Joined<\(format.type)>") || has("JoinedValue<\(format.type)>") }
         }
         let all = imports.filter(\.isUsed).map { (module: $0.module, isPublic: $0.isPublic) } + stated.sorted { $0.key < $1.key }.map { (module: $0.key, isPublic: $0.value) }
         return all.reduce(into: "") { lines, line in
@@ -109,9 +146,9 @@ extension OpenAPI.Generator.Support {
         var parameters: [String] = []
         for (key, variable) in server.variables ?? [:] {
             let label = OpenAPI.Generator.Name(key).property
-            address = address.replacing("{\(key)}", with: "\\(\(OpenAPI.Generator.Name.escaped(label)))")
+            address = address.replacing("{\(key)}", with: "\\(\(OpenAPI.Generator.Name.local(OpenAPI.Generator.Name.escaped(label))))")
             let given = variable.default.isEmpty ? "" : " = \(OpenAPI.Generator.Name.literal(variable.default))"
-            parameters.append("\(OpenAPI.Generator.Name.argument(label)): String\(given)")
+            parameters.append("\(OpenAPI.Generator.Name.parameter(OpenAPI.Generator.Name.escaped(label))): String\(given)")
         }
         let function = OpenAPI.Generator.Name.escaped(OpenAPI.Generator.Name(name).property)
         return "    public static func \(function)(\(parameters.joined(separator: ", "))) -> String {\n        \(address)\n    }\n"
@@ -122,8 +159,8 @@ extension OpenAPI.Generator.Support {
         let uses = { (texts: [String], name: String) in texts.contains { $0.contains("\(space).\(name)") } }
         var parts: [String] = []
         var written = sources
-        for part in Part.allCases where part.names.contains(where: { uses(written, $0) }) {
-            let text = part.text(space)
+        for part in Part.allCases where uses(written, part.type.map { "\(names[$0] ?? $0)<" } ?? part.function) {
+            let text = renamed(part: part.text(space))
             parts.insert(text, at: 0)
             written.append(text)
         }

@@ -9,14 +9,15 @@ extension `OpenAPI Interface Tests` {
     static func output(
         paths: String,
         schemas: String = "{}",
-        profile: OpenAPI.Generator.Profile = .init(namespace: "Shop")
+        profile: OpenAPI.Generator.Profile = .init(namespace: "Shop"),
+        record: OpenAPI.Generator.Record = .init()
     ) throws -> OpenAPI.Generator.Output {
         let text = """
             {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
              "paths": \(paths), "components": {"schemas": \(schemas)}}
             """
         let document = try OpenAPI.Document(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
-        return try OpenAPI.Generator(document, profile: profile).output()
+        return try OpenAPI.Generator(document, profile: profile, record: record).output()
     }
 
     static func operation(reply schema: String? = nil, _ rest: String = "") -> String {
@@ -519,13 +520,13 @@ extension `OpenAPI Interface Tests` {
 extension `OpenAPI Interface Tests` {
 
     @Test
-    func `a type named Body keeps clear of the coder's own Body`() throws {
+    func `a type named Body keeps its name, as the macro names it in full where the coder has a Body`() throws {
         let one = Self.operation(reply: ##"{"$ref": "#/components/schemas/Body"}"##)
         let output = try Self.output(
             paths: #"{"/mail": {"get": \#(one)}}"#,
             schemas: #"{"Body": {"type": "object", "properties": {"text": {"type": "string"}}}}"#
         )
-        #expect(output.record.types["Body"] == "BodyValue")
+        #expect(output.record.types["Body"] == "Body")
     }
 
     @Test

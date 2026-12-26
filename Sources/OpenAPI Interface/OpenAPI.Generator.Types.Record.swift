@@ -2,7 +2,7 @@ extension OpenAPI.Generator.Types {
 
     struct Record {
         let text: String
-        let parameters: [(label: String, declaration: String)]
+        let parameters: [Parameter]
     }
 }
 
@@ -39,12 +39,14 @@ extension OpenAPI.Generator.Types {
             text += "        public \(binding) \(Name.escaped(field.name)): \(field.type)\(field.optional ? "?" : "")\n"
         }
         let parameters = fields.filter { $0.constant == nil }.map { field in
-            let label = Name.escaped(field.name)
-            let value = defaulted(field) ? " = [:]" : field.optional ? "? = nil" : ""
-            return (label: label, declaration: "\(Name.argument(label)): \(field.type)\(value)")
+            Parameter(
+                label: Name.escaped(field.name),
+                type: field.type + (field.optional && !defaulted(field) ? "?" : ""),
+                initial: defaulted(field) ? " = [:]" : field.optional ? " = nil" : ""
+            )
         }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
-        for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
+        for parameter in parameters { text += "            \(parameter.assignment)\n" }
         for field in fields {
             if let constant = field.constant { text += "            self.\(Name.escaped(field.name)) = .\(constant)\n" }
         }
@@ -102,9 +104,9 @@ extension OpenAPI.Generator.Types {
     }
 
     private static func reading(_ fields: [OpenAPI.Generator.Types.Field]) -> String {
-        let declarations = fields.map { "\(Name.argument(Name.escaped($0.name))): \($0.type)\($0.optional ? "?" : "")" }
-        var text = "\n        private init(\(declarations.joined(separator: ", "))) {\n"
-        for field in fields { text += "            self.\(Name.escaped(field.name)) = \(Name.escaped(field.name))\n" }
+        let parameters = fields.map { Parameter(label: Name.escaped($0.name), type: $0.type + ($0.optional ? "?" : "")) }
+        var text = "\n        private init(\(parameters.map(\.declaration).joined(separator: ", "))) {\n"
+        for parameter in parameters { text += "            \(parameter.assignment)\n" }
         return text + "        }\n"
     }
 
@@ -118,12 +120,13 @@ extension OpenAPI.Generator.Types {
     ) throws(OpenAPI.Error) -> (type: String, name: String)? {
         guard encoding != .reply, let value = try schemas.fixed(key, of: shape), encoding == .json || value.string != nil else { return nil }
         let text = value.string ?? "\(value.bool == true)"
-        let name = Self.fresh(Name(key).type, in: full, &used)
+        let name = Self.fresh(Name(key).type, in: full, encoding, &used)
         declare(name, in: full)
         let type = "\(full).\(name)"
-        let label = Name.escaped(Name.caseName(text))
+        let given = named([Case(key: text, name: Name.caseName(text))], of: type, avoiding: Name.Clash.cases(encoding)).first ?? text
+        let label = Name.escaped(given)
         if value.string != nil {
-            let raw = Name.caseName(text) == text ? "" : " = \(Name.literal(text))"
+            let raw = given == text ? "" : " = \(Name.literal(text))"
             body.append("    public enum \(name): String, \(encoding.conformances), CustomStringConvertible {\n        case \(label)\(raw)\n    }\n")
             hoist(["    public var description: String { rawValue }\n"], into: type)
         } else {
@@ -164,27 +167,23 @@ extension OpenAPI.Generator.Types {
         }
         let file = "HTTP.Body.Multipart.File"
         let declarations = parts.map { part in
-            (
+            Parameter(
                 label: part.label,
-                declaration: part.isList ? "\(Name.argument(part.label)): [\(file)] = []" : "\(Name.argument(part.label)): \(file)\(part.optional ? "? = nil" : "")"
+                type: part.isList ? "[\(file)]" : "\(file)\(part.optional ? "?" : "")",
+                initial: part.isList ? " = []" : part.optional ? " = nil" : ""
             )
         }
-        let isDefaulted = { (parameter: (label: String, declaration: String)) in
-            parameter.declaration.hasSuffix(" = nil") || parameter.declaration.hasSuffix(" = []") || parameter.declaration.hasSuffix(" = [:]")
-        }
+        let isDefaulted = { (parameter: Parameter) in !parameter.initial.isEmpty }
         let all = declarations + values.parameters
         let parameters = all.filter { !isDefaulted($0) } + all.filter(isDefaulted)
         var text = "    public struct \(name): Hashable, Sendable, HTTP.Body.Multipart.Upload {\n"
-        for parameter in parameters {
-            let property = parameter.declaration.replacing(" = nil", with: "").replacing(" = []", with: "").replacing(" = [:]", with: "")
-            text += "        public var \(property)\n"
-        }
+        for parameter in parameters { text += "        public var \(parameter.property)\n" }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
-        for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
+        for parameter in parameters { text += "            \(parameter.assignment)\n" }
         text += "        }\n    }\n"
         var members = "    public init?(values: Values, files: [String: [\(file)]]) {\n"
         for part in parts where !part.optional && !part.isList {
-            members += "        guard let \(part.label) = files[\(Name.literal(part.key))]?.first else { return nil }\n"
+            members += "        guard let \(Name.local(part.label)) = files[\(Name.literal(part.key))]?.first else { return nil }\n"
         }
         let filed = [String: (key: String, optional: Bool, isList: Bool)](
             parts.map { ($0.label, ($0.key, $0.optional, $0.isList)) },
@@ -192,24 +191,24 @@ extension OpenAPI.Generator.Types {
         )
         let arguments = parameters.map { parameter in
             guard let part = filed[parameter.label] else {
-                return "\(Name.argument(parameter.label)): values.\(parameter.label)"
+                return parameter.argument(of: "values")
             }
             if part.isList { return "\(Name.argument(parameter.label)): files[\(Name.literal(part.key))] ?? []" }
-            return "\(Name.argument(parameter.label)): \(part.optional ? "files[\(Name.literal(part.key))]?.first" : parameter.label)"
+            return "\(Name.argument(parameter.label)): \(part.optional ? "files[\(Name.literal(part.key))]?.first" : Name.local(parameter.label))"
         }
         members += "        self.init(\(arguments.joined(separator: ", ")))\n    }\n\n"
-        let held = values.parameters.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
+        let held = values.parameters.map { "\(Name.argument($0.label)): \(Name.member($0.label))" }.joined(separator: ", ")
         members += "    public var values: Values { .init(\(held)) }\n\n"
         members += "    public var files: [String: [\(file)]] {\n"
         members += "        \(parts.isEmpty ? "let" : "var") parts: [String: [\(file)]] = [:]\n"
         for part in parts {
             let key = Name.literal(part.key)
             if part.isList {
-                members += "        if !\(part.label).isEmpty { parts[\(key)] = \(part.label) }\n"
+                members += "        if !\(Name.member(part.label)).isEmpty { parts[\(key)] = \(Name.member(part.label)) }\n"
             } else if part.optional {
-                members += "        parts[\(key)] = \(part.label).map { [$0] }\n"
+                members += "        parts[\(key)] = \(Name.member(part.label)).map { [$0] }\n"
             } else {
-                members += "        parts[\(key)] = [\(part.label)]\n"
+                members += "        parts[\(key)] = [\(Name.member(part.label))]\n"
             }
         }
         members += "        return parts\n    }\n"
@@ -248,27 +247,24 @@ extension OpenAPI.Generator.Types {
         }
         let parameters =
             values.parameters
-            + fields.map { (label: $0.label, declaration: "\(Name.argument($0.label)): [String: String] = [:]") }
+            + fields.map { Parameter(label: $0.label, type: "[String: String]", initial: " = [:]") }
         let list = { (texts: [String]) in "[" + texts.map(Name.literal).joined(separator: ", ") + "]" }
         var text = "    public struct \(name): Hashable, Sendable, HTTP.Header.Record {\n"
-        for parameter in parameters {
-            let property = parameter.declaration.replacing(" = nil", with: "").replacing(" = [:]", with: "")
-            text += "        public var \(property)\n"
-        }
+        for parameter in parameters { text += "        public var \(parameter.property)\n" }
         text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
-        for parameter in parameters { text += "            self.\(parameter.label) = \(parameter.label)\n" }
+        for parameter in parameters { text += "            \(parameter.assignment)\n" }
         text += "        }\n    }\n"
         var members = "    public static var names: [String] { \(list(exact.properties.names)) }\n"
         members += "    public static var lists: [String] { \(list(lists)) }\n"
         members += "    public static var prefixes: [String] { \(list(prefixes)) }\n\n"
         let arguments =
-            values.parameters.map { "\(Name.argument($0.label)): values.\($0.label)" }
+            values.parameters.map { $0.argument(of: "values") }
             + fields.map { "\(Name.argument($0.label)): prefixed[\(Name.literal($0.prefix))] ?? [:]" }
         members += "    public init(values: Values, prefixed: [String: [String: String]]) {\n"
         members += "        self.init(\(arguments.joined(separator: ", ")))\n    }\n\n"
-        let held = values.parameters.map { "\(Name.argument($0.label)): \($0.label)" }.joined(separator: ", ")
+        let held = values.parameters.map { "\(Name.argument($0.label)): \(Name.member($0.label))" }.joined(separator: ", ")
         members += "    public var values: Values { .init(\(held)) }\n\n"
-        let dictionary = fields.map { "\(Name.literal($0.prefix)): \($0.label)" }.joined(separator: ", ")
+        let dictionary = fields.map { "\(Name.literal($0.prefix)): \(Name.member($0.label))" }.joined(separator: ", ")
         members += "    public var prefixed: [String: [String: String]] { [\(fields.isEmpty ? ":" : dictionary)] }\n"
         hoist([members, values.text], into: full)
         return Record(text: text, parameters: parameters)
@@ -291,9 +287,13 @@ extension OpenAPI.Generator.Types {
         }
     }
 
-    mutating func enumeration(_ name: String, _ cases: OpenAPI.Map<String>, in holder: String, _ encoding: Encoding) -> String {
+    mutating func enumeration(_ name: String, _ values: [String], in holder: String, _ encoding: Encoding) -> String {
         declare(name, in: holder)
         let full = "\(holder).\(name)"
+        let keepsOther = encoding.keepsOther && record.cases[full]?.contains { $0.element == "other" } == false
+        let clashes = Name.Clash.cases(encoding).union(keepsOther ? ["other"] : [])
+        let names = named(values.map { Case(key: $0, name: Name.caseName($0)) }, of: full, avoiding: clashes)
+        let cases = Array(zip(names, values))
         guard encoding.keepsOther else {
             let lines = cases.map { name, value in
                 "        case \(Name.escaped(name))\(name == value ? "" : " = \(Name.literal(value))")\n"
@@ -302,7 +302,7 @@ extension OpenAPI.Generator.Types {
             return "    public enum \(name): String, \(encoding.conformances), CustomStringConvertible {\n\(lines.joined())    }\n"
         }
         var other = "other"
-        while cases[other] != nil { other += "Value" }
+        while names.contains(other) { other += "Value" }
         var text = "    public enum \(name): \(encoding.conformances), RawRepresentable, CustomStringConvertible {\n"
         for (name, _) in cases { text += "        case \(Name.escaped(name))\n" }
         text += "        case \(other)(String)\n    }\n"
