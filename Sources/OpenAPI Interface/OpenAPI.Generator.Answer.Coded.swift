@@ -20,6 +20,11 @@ extension OpenAPI.Generator.Answer.Coded {
         Self(output: type, type: "HTTP.Reply.JSON<\(type).Codec>", value: "HTTP.Reply.JSON(\(type).coder)", isJSON: true)
     }
 
+    static func nullable(_ type: String) -> Self {
+        let coded = "Swift.Optional<\(type)>"
+        return Self(output: "\(type)?", type: "HTTP.Reply.JSON<\(coded).Codec>", value: "HTTP.Reply.JSON(\(coded).coder)", isJSON: true)
+    }
+
     static func markup(_ type: String, _ coder: String, as tag: String, within outer: String?) -> Self {
         let place = "as: \(tag)" + (outer.map { ", within: \($0)" } ?? "")
         return Self(output: type, type: "HTTP.Reply.XML<\(type)>", value: "HTTP.Reply.XML(\(coder), \(place))", isJSON: false)

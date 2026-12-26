@@ -555,7 +555,8 @@ extension OpenAPI.Generator.Contracts {
 
         case .value(let schema):
             let type = try types.type(schema, named: name, in: holder, .json, &written.replies, &used)
-            return .json(type)
+            guard type != "JSON", try types.schemas.nullable(schema) else { return .json(type) }
+            return .nullable(type)
 
         case .markup(let schema):
             guard let (tag, outer) = try types.root(schema) else {

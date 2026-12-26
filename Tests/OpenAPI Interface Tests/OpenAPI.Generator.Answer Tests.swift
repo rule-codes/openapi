@@ -45,6 +45,15 @@ extension `OpenAPI.Generator.Answer Tests` {
     }
 
     @Test
+    func `a reply that may be null is optional, and an open value holds null itself`() throws {
+        let string = try Self.output(Self.status("200", #""content": {"application/json": {"schema": {"type": ["string", "null"]}}}"#))
+        #expect(Self.text(string).contains("func get() async throws(Shop.Failure) -> String?\n"))
+
+        let open = try Self.output(Self.status("200", #""content": {"application/json": {"schema": {}}}"#))
+        #expect(Self.text(open).contains("func get() async throws(Shop.Failure) -> JSON\n"))
+    }
+
+    @Test
     func `the call gives the body, and its reply also the headers`() throws {
         let headers = [
             Self.header("Link"), Self.header("X-Remaining", required: true, #"{"type": "integer"}"#),
