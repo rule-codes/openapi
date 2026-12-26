@@ -831,6 +831,18 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("Self.record(\"ShopContracts.API.Orders.All.Get.route\", expected: 2)"))
         #expect(text.contains("Self.record(\"ShopContracts.API.Orders.Items.Get.route\", expected: 3)"))
     }
+
+    @Test
+    func `the count of a route has one more for a word above 15 bytes that is split from others`() throws {
+        let get = Self.operation(reply: #"{"type": "string"}"#)
+        let output = try Self.output(
+            paths: #"{"/orders/fifteen-letters": {"get": \#(get)}, "/orders/sixteen-letters-": {"get": \#(get)}, "/{order_id}/regenerate_secret": {"get": \#(get)}}"#
+        )
+        let text = try #require(OpenAPI.Generator.Output.counted(output.modules()).first?.files["Routes Tests"])
+        let counts = text.split(separator: "\n").filter { $0.contains("Self.record(") }.compactMap { $0.split(separator: "expected: ").last?.first }
+
+        #expect(counts == ["2", "3", "2"])
+    }
 }
 
 extension `OpenAPI Interface Tests` {

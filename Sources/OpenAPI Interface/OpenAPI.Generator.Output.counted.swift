@@ -21,10 +21,15 @@ extension OpenAPI.Generator.Output {
             } else if line == "    }" {
                 isRoute = false
             } else if isRoute, line.drop(while: \.isWhitespace).first == "\"", let last = routes.indices.last {
-                routes[last].count += 1
+                routes[last].count += 1 + split(line.drop(while: \.isWhitespace).filter { $0 != "\"" })
             }
         }
         return routes
+    }
+
+    private static func split(_ run: some StringProtocol) -> Int {
+        let words = run.split(separator: "/")
+        return words.count > 1 ? words.count { $0.utf8.count > 15 } : 0
     }
 
     private static func text(_ calls: [(name: String, count: Int)], of module: String) -> String {
