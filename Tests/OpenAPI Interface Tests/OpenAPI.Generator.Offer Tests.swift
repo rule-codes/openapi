@@ -42,17 +42,19 @@ extension `OpenAPI.Generator.Offer Tests` {
     }
 
     @Test
-    func `a value that holds others of its own type tells no shape, and one that holds them in a box does`() throws {
+    func `a form value that holds others of its own type tells no shape, and a JSON value does`() throws {
         let schemas = ##"""
             {"Rule": {"type": "object", "properties": {"all": {"type": "array", "items": {"$ref": "#/components/schemas/Rule"}}}},
              "Note": {"type": "object", "properties": {"reply": {"$ref": "#/components/schemas/Note"}}}}
             """##
-        let written = { (name: String) throws in
+        let written = { (name: String, media: String) throws in
             let body = ##"{"type": "object", "properties": {"held": {"$ref": "#/components/schemas/\##(name)"}}}"##
-            return try Shop.output(paths: Self.post(body), schemas: schemas, profile: .init(namespace: "Shop", arguments: true)).arguments["API.Rules"] ?? ""
+            let paths = Self.post(body).replacing("application/json", with: media)
+            return try Shop.output(paths: paths, schemas: schemas, profile: .init(namespace: "Shop", arguments: true)).arguments["API.Rules"] ?? ""
         }
 
-        #expect(try written("Rule").contains(#"JSON.Member("request", JSON.Unshaped("#))
-        #expect(try written("Note").contains(#"JSON.Member("request", Shop.API.Rules.Request.Create.coder"#))
+        #expect(try written("Rule", "application/json").contains(#"JSON.Member("request", Shop.API.Rules.Request.Create.coder"#))
+        #expect(try written("Note", "application/json").contains(#"JSON.Member("request", Shop.API.Rules.Request.Create.coder"#))
+        #expect(try written("Rule", "application/x-www-form-urlencoded").contains(#"JSON.Member("request", JSON.Unshaped("#))
     }
 }

@@ -74,7 +74,8 @@ extension OpenAPI.Generator.Offer {
         let nested = types.indices.reduce("()") { "(\($0), \(value($1)))" }
         let read = types.indices.reversed().map { "value.parameters" + String(repeating: ".0", count: $0) + ".1" }
         let lines = members.map { member in
-            let coder = unshaped.contains(member.type) ? "JSON.Unshaped(\(member.coder))" : member.coder
+            let isForm = member.coder.hasPrefix("Form.JSON(")
+            let coder = isForm && unshaped.contains(member.type) ? "JSON.Unshaped(\(member.coder))" : member.coder
             return "                JSON.Member(\(Name.literal(member.key)), \(coder)\(member.isOptional ? ", absent: .init()" : ""))"
         }
         let given = types.isEmpty ? "(_: Void)" : "values"
