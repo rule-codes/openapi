@@ -26,6 +26,7 @@ let package = Package(
         ),
     ],
     dependencies: [
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
         .package(url: "https://github.com/rule-codes/amazon-event-stream", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/amazon-signature",
@@ -151,12 +152,14 @@ let package = Package(
                 .product(name: "IETF RFC 5321", package: "ietf-rfc-5321"),
                 .product(name: "JSON Schema", package: "json-schema"),
                 .product(name: "Version", package: "version"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .target(
             name: "OpenAPI Interface",
             dependencies: [
-                .target(name: "OpenAPI")
+                .target(name: "OpenAPI"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .target(

@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI {
 
+    @Memberwise
     public struct Example: Sendable, Hashable {
 
         public var summary: String?
@@ -10,21 +13,7 @@ extension OpenAPI {
 
         public var external: String?
 
-        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
-
-        public init(
-            summary: String? = nil,
-            description: String? = nil,
-            content: IETF.RFC.`8259`.Value? = nil,
-            external: String? = nil,
-            extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
-        ) {
-            self.summary = summary
-            self.description = description
-            self.content = content
-            self.external = external
-            self.extensions = extensions
-        }
+        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
     }
 }
 

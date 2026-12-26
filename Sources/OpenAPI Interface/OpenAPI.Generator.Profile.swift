@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI.Generator {
 
+    @Memberwise
     public struct Profile: Sendable, Hashable {
 
         public var namespace: String
@@ -8,91 +11,43 @@ extension OpenAPI.Generator {
 
         public var outer: String?
 
-        public var root: OpenAPI.Path
+        public var root: OpenAPI.Path = OpenAPI.Path([])
 
-        public var spelling: Spelling
+        public var spelling: Spelling = Spelling()
 
-        public var operations: OpenAPI.Map<String>
+        public var operations: OpenAPI.Map<String> = [:]
 
-        public var steps: OpenAPI.Map<String>
+        public var steps: OpenAPI.Map<String> = [:]
 
-        public var types: OpenAPI.Map<String>
+        public var types: OpenAPI.Map<String> = [:]
 
-        public var properties: OpenAPI.Map<String>
+        public var properties: OpenAPI.Map<String> = [:]
 
-        public var records: [String]
+        public var records: [String] = []
 
-        public var values: OpenAPI.Map<OpenAPI.Map<[String]>>
+        public var values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:]
 
-        public var also: [String]
+        public var also: [String] = []
 
-        public var renames: OpenAPI.Map<OpenAPI.Map<String>>
+        public var renames: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
-        public var omitted: [String]
+        public var omitted: [String] = []
 
-        public var reserved: [String]
+        public var reserved: [String] = []
 
-        public var addresses: [String]
+        public var addresses: [String] = []
 
         public var corrections: IETF.RFC.`8259`.Value?
 
-        public var placeholders: [String]
+        public var placeholders: [String] = []
 
-        public var formats: OpenAPI.Map<OpenAPI.Map<String>>
+        public var formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
-        public var formatTypes: OpenAPI.Map<FormatType>
+        public var formatTypes: OpenAPI.Map<FormatType> = [:]
 
-        public var streams: OpenAPI.Map<Stream>
+        public var streams: OpenAPI.Map<Stream> = [:]
 
-        public var arguments: Bool
-
-        public init(
-            namespace: String,
-            module: String? = nil,
-            outer: String? = nil,
-            root: OpenAPI.Path = OpenAPI.Path([]),
-            spelling: Spelling = Spelling(),
-            operations: OpenAPI.Map<String> = [:],
-            steps: OpenAPI.Map<String> = [:],
-            types: OpenAPI.Map<String> = [:],
-            properties: OpenAPI.Map<String> = [:],
-            records: [String] = [],
-            values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:],
-            also: [String] = [],
-            renames: OpenAPI.Map<OpenAPI.Map<String>> = [:],
-            omitted: [String] = [],
-            reserved: [String] = [],
-            addresses: [String] = [],
-            corrections: IETF.RFC.`8259`.Value? = nil,
-            placeholders: [String] = [],
-            formats: OpenAPI.Map<OpenAPI.Map<String>> = [:],
-            formatTypes: OpenAPI.Map<FormatType> = [:],
-            streams: OpenAPI.Map<Stream> = [:],
-            arguments: Bool = false
-        ) {
-            self.namespace = namespace
-            self.module = module
-            self.outer = outer
-            self.root = root
-            self.spelling = spelling
-            self.operations = operations
-            self.steps = steps
-            self.types = types
-            self.properties = properties
-            self.records = records
-            self.values = values
-            self.also = also
-            self.renames = renames
-            self.omitted = omitted
-            self.reserved = reserved
-            self.addresses = addresses
-            self.corrections = corrections
-            self.placeholders = placeholders
-            self.formats = formats
-            self.formatTypes = formatTypes
-            self.streams = streams
-            self.arguments = arguments
-        }
+        public var arguments: Bool = false
     }
 }
 

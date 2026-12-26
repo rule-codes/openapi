@@ -1,34 +1,21 @@
+import Product_Macro
+
 extension OpenAPI.Generator {
 
+    @Memberwise
     public struct Record: Sendable, Hashable {
 
-        public var operations: OpenAPI.Map<String>
+        public var operations: OpenAPI.Map<String> = [:]
 
-        public var calls: OpenAPI.Map<String>
+        public var calls: OpenAPI.Map<String> = [:]
 
-        public var types: OpenAPI.Map<String>
+        public var types: OpenAPI.Map<String> = [:]
 
-        public var nested: Set<String>
+        public var nested: Set<String> = []
 
-        public var cases: OpenAPI.Map<OpenAPI.Map<String>>
+        public var cases: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
-        public var placeholders: [String]
-
-        public init(
-            operations: OpenAPI.Map<String> = [:],
-            calls: OpenAPI.Map<String> = [:],
-            types: OpenAPI.Map<String> = [:],
-            nested: Set<String> = [],
-            cases: OpenAPI.Map<OpenAPI.Map<String>> = [:],
-            placeholders: [String] = []
-        ) {
-            self.operations = operations
-            self.calls = calls
-            self.types = types
-            self.nested = nested
-            self.cases = cases
-            self.placeholders = placeholders
-        }
+        public var placeholders: [String] = []
     }
 }
 

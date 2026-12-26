@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI {
 
+    @Memberwise
     public struct Components: Sendable, Hashable {
 
         public var schemas: OpenAPI.Map<JSON_Schema>?
@@ -22,33 +25,7 @@ extension OpenAPI {
 
         public var items: OpenAPI.Map<OpenAPI.Component<OpenAPI.Item>>?
 
-        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
-
-        public init(
-            schemas: OpenAPI.Map<JSON_Schema>? = nil,
-            responses: OpenAPI.Map<OpenAPI.Component<OpenAPI.Response>>? = nil,
-            parameters: OpenAPI.Map<OpenAPI.Component<OpenAPI.Parameter>>? = nil,
-            examples: OpenAPI.Map<OpenAPI.Component<OpenAPI.Example>>? = nil,
-            bodies: OpenAPI.Map<OpenAPI.Component<OpenAPI.Body>>? = nil,
-            headers: OpenAPI.Map<OpenAPI.Component<OpenAPI.Header>>? = nil,
-            schemes: OpenAPI.Map<OpenAPI.Component<OpenAPI.Security.Scheme>>? = nil,
-            links: OpenAPI.Map<OpenAPI.Component<OpenAPI.Link>>? = nil,
-            callbacks: OpenAPI.Map<OpenAPI.Component<OpenAPI.Callback>>? = nil,
-            items: OpenAPI.Map<OpenAPI.Component<OpenAPI.Item>>? = nil,
-            extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
-        ) {
-            self.schemas = schemas
-            self.responses = responses
-            self.parameters = parameters
-            self.examples = examples
-            self.bodies = bodies
-            self.headers = headers
-            self.schemes = schemes
-            self.links = links
-            self.callbacks = callbacks
-            self.items = items
-            self.extensions = extensions
-        }
+        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
     }
 }
 

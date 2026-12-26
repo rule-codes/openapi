@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI {
 
+    @Memberwise
     public struct Media: Sendable, Hashable {
 
         public var schema: JSON_Schema?
@@ -10,21 +13,7 @@ extension OpenAPI {
 
         public var encoding: OpenAPI.Map<OpenAPI.Media.Encoding>?
 
-        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
-
-        public init(
-            schema: JSON_Schema? = nil,
-            example: IETF.RFC.`8259`.Value? = nil,
-            examples: OpenAPI.Map<OpenAPI.Component<OpenAPI.Example>>? = nil,
-            encoding: OpenAPI.Map<OpenAPI.Media.Encoding>? = nil,
-            extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
-        ) {
-            self.schema = schema
-            self.example = example
-            self.examples = examples
-            self.encoding = encoding
-            self.extensions = extensions
-        }
+        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
     }
 }
 

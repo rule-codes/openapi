@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI {
 
+    @Memberwise
     public struct Response: Sendable, Hashable {
 
         public var description: String
@@ -10,21 +13,7 @@ extension OpenAPI {
 
         public var links: OpenAPI.Map<OpenAPI.Component<OpenAPI.Link>>?
 
-        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
-
-        public init(
-            description: String,
-            headers: OpenAPI.Map<OpenAPI.Component<OpenAPI.Header>>? = nil,
-            content: OpenAPI.Map<OpenAPI.Media>? = nil,
-            links: OpenAPI.Map<OpenAPI.Component<OpenAPI.Link>>? = nil,
-            extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
-        ) {
-            self.description = description
-            self.headers = headers
-            self.content = content
-            self.links = links
-            self.extensions = extensions
-        }
+        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
     }
 }
 

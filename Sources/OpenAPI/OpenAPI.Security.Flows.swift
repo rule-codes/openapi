@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI.Security {
 
+    @Memberwise
     public struct Flows: Sendable, Hashable {
 
         public var implicit: OpenAPI.Security.Flow?
@@ -10,21 +13,7 @@ extension OpenAPI.Security {
 
         public var authorizationCode: OpenAPI.Security.Flow?
 
-        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
-
-        public init(
-            implicit: OpenAPI.Security.Flow? = nil,
-            password: OpenAPI.Security.Flow? = nil,
-            clientCredentials: OpenAPI.Security.Flow? = nil,
-            authorizationCode: OpenAPI.Security.Flow? = nil,
-            extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
-        ) {
-            self.implicit = implicit
-            self.password = password
-            self.clientCredentials = clientCredentials
-            self.authorizationCode = authorizationCode
-            self.extensions = extensions
-        }
+        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
     }
 }
 

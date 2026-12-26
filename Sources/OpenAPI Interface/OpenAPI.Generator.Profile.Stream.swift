@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI.Generator.Profile {
 
+    @Memberwise
     public struct Stream: Sendable, Hashable {
 
         public var kind: Kind?
@@ -10,15 +13,7 @@ extension OpenAPI.Generator.Profile {
 
         public var mark: Mark?
 
-        public var isOmitted: Bool
-
-        public init(kind: Kind? = nil, part: String? = nil, end: End? = nil, mark: Mark? = nil, isOmitted: Bool = false) {
-            self.kind = kind
-            self.part = part
-            self.end = end
-            self.mark = mark
-            self.isOmitted = isOmitted
-        }
+        public var isOmitted: Bool = false
     }
 }
 

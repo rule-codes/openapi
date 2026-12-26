@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI.Media {
 
+    @Memberwise
     public struct Encoding: Sendable, Hashable {
 
         public var type: String?
@@ -12,23 +15,7 @@ extension OpenAPI.Media {
 
         public var reserved: Bool?
 
-        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
-
-        public init(
-            type: String? = nil,
-            headers: OpenAPI.Map<OpenAPI.Component<OpenAPI.Header>>? = nil,
-            style: OpenAPI.Style? = nil,
-            explode: Bool? = nil,
-            reserved: Bool? = nil,
-            extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
-        ) {
-            self.type = type
-            self.headers = headers
-            self.style = style
-            self.explode = explode
-            self.reserved = reserved
-            self.extensions = extensions
-        }
+        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
     }
 }
 

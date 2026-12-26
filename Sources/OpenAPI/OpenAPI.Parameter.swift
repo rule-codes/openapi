@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI {
 
+    @Memberwise
     public struct Parameter: Sendable, Hashable {
 
         public var name: String
@@ -28,39 +31,7 @@ extension OpenAPI {
 
         public var content: OpenAPI.Map<OpenAPI.Media>?
 
-        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
-
-        public init(
-            name: String,
-            place: OpenAPI.Parameter.Place,
-            description: String? = nil,
-            required: Bool? = nil,
-            deprecated: Bool? = nil,
-            empty: Bool? = nil,
-            style: OpenAPI.Style? = nil,
-            explode: Bool? = nil,
-            reserved: Bool? = nil,
-            schema: JSON_Schema? = nil,
-            example: IETF.RFC.`8259`.Value? = nil,
-            examples: OpenAPI.Map<OpenAPI.Component<OpenAPI.Example>>? = nil,
-            content: OpenAPI.Map<OpenAPI.Media>? = nil,
-            extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
-        ) {
-            self.name = name
-            self.place = place
-            self.description = description
-            self.required = required
-            self.deprecated = deprecated
-            self.empty = empty
-            self.style = style
-            self.explode = explode
-            self.reserved = reserved
-            self.schema = schema
-            self.example = example
-            self.examples = examples
-            self.content = content
-            self.extensions = extensions
-        }
+        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
     }
 }
 

@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI {
 
+    @Memberwise
     public struct Document: Sendable, Hashable {
 
         public var version: Version.Semantic
@@ -22,33 +25,7 @@ extension OpenAPI {
 
         public var documentation: OpenAPI.Documentation?
 
-        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value>
-
-        public init(
-            version: Version.Semantic,
-            info: OpenAPI.Info,
-            dialect: IETF.RFC.`3986`.URI? = nil,
-            servers: [OpenAPI.Server]? = nil,
-            paths: OpenAPI.Paths? = nil,
-            webhooks: OpenAPI.Map<OpenAPI.Component<OpenAPI.Item>>? = nil,
-            components: OpenAPI.Components? = nil,
-            security: [OpenAPI.Security.Requirement]? = nil,
-            tags: [OpenAPI.Tag]? = nil,
-            documentation: OpenAPI.Documentation? = nil,
-            extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
-        ) {
-            self.version = version
-            self.info = info
-            self.dialect = dialect
-            self.servers = servers
-            self.paths = paths
-            self.webhooks = webhooks
-            self.components = components
-            self.security = security
-            self.tags = tags
-            self.documentation = documentation
-            self.extensions = extensions
-        }
+        public var extensions: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
     }
 }
 
