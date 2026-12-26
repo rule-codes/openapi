@@ -25,6 +25,7 @@ extension OpenAPI.Generator.Output {
             } else if isRoute, line.drop(while: \.isWhitespace).first == "\"", let last = routes.indices.last {
                 routes[last].count += 1 + split(line.drop(while: \.isWhitespace).filter { $0 != "\"" })
             } else if isRoute, let last = routes.indices.last {
+                routes[last].count += media(line)
                 isDotted = isDotted || line.contains("in: .dotted")
                 if isDotted, line.contains("marks: [\"") { routes[last].count += 1 }
             }
@@ -53,6 +54,11 @@ extension OpenAPI.Generator.Output {
     private static func split(_ run: some StringProtocol) -> Int {
         let words = run.split(separator: "/")
         return words.count > 1 ? words.count { $0.utf8.count > 15 } : 0
+    }
+
+    private static func media(_ line: some StringProtocol) -> Int {
+        guard line.contains("HTTP.Body.Octets(type: ") else { return 0 }
+        return line.split(separator: "\"").enumerated().count { $0.offset % 2 == 1 && $0.element.utf8.count > 15 }
     }
 
     private static func text(_ calls: [(name: String, count: Int)], of module: String) -> String {

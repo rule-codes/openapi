@@ -877,6 +877,20 @@ extension `OpenAPI Interface Tests` {
 
         #expect(counts == ["2", "3", "2"])
     }
+
+    @Test
+    func `the count of a route has one more for a word of its media type above 15 bytes`() throws {
+        let body = { (type: String) in
+            #"{"post": {"requestBody": {"content": {"\#(type)": {}}}, "responses": {"200": {"description": "done"}}}}"#
+        }
+        let output = try Self.output(
+            paths: #"{"/short": \#(body("application/x-tar")), "/long": \#(body("application/offset+octet-stream"))}"#
+        )
+        let text = try #require(OpenAPI.Generator.Output.counted(output.modules()).first?.files["Routes Tests"])
+        let counts = text.split(separator: "\n").filter { $0.contains("Self.record(") }.compactMap { $0.split(separator: "expected: ").last?.first }
+
+        #expect(counts == ["2", "3"])
+    }
 }
 
 extension `OpenAPI Interface Tests` {
