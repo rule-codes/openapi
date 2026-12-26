@@ -102,6 +102,18 @@ extension `OpenAPI.Generator.Contracts Tests` {
     }
 
     @Test
+    func `a text of JSON that the description states is sent as it is, as a part of that type`() throws {
+        let schema = #"{"type": "object", "properties": {"file": {"type": "string", "format": "binary"}, "meta": {"type": "string"}}}"#
+        let body = #""requestBody": {"content": {"multipart/form-data": {"schema": \#(schema), "encoding": {"meta": {"contentType": "application/json"}}}}}, "#
+        let paths = "{\"/items\": {\"post\": \(`OpenAPI Interface Tests`.operation(reply: nil, body))}}"
+        let text = Self.text(try `OpenAPI Interface Tests`.output(paths: paths))
+
+        #expect(text.contains("public var meta: String?\n"))
+        #expect(!text.contains("Encoded<"))
+        #expect(text.contains(#"public static var contentTypes: [String: String] { ["meta": "application/json"] }"#))
+    }
+
+    @Test
     func `an object whose encoding the description states keeps its form fields`() throws {
         let text = try Self.upload(#", "encoding": {"meta": {"style": "deepObject", "explode": true}}"#)
 

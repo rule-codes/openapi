@@ -188,7 +188,7 @@ Leave the list out (`nil`) to send no filter. Only a list that is itself a param
 
 ### Parts of a multipart body
 
-A property of a multipart body that is an object is one part of type `application/json`, held as `<Namespace>.Encoded<Value>`: `meta: .init(.init(note: "hi"))`. Where the description states an encoding for the property, that goes first: a `style` or `explode` gives the bracketed form fields (`meta[note]`), as a vendor that documents them needs; correct the description so where it states nothing and the vendor documents the brackets.
+A property of a multipart body that is an object is one part of type `application/json`, held as `<Namespace>.Encoded<Value>`: `meta: .init(.init(note: "hi"))`. A text whose stated encoding is JSON is already JSON: it stays a `String`, sent as it is in a part of that type. Where the description states an encoding for the property, that goes first: a `style` or `explode` gives the bracketed form fields (`meta[note]`), as a vendor that documents them needs; correct the description so where it states nothing and the vendor documents the brackets.
 
 ### Sensitive values
 

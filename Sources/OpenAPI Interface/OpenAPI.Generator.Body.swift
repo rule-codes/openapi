@@ -6,7 +6,7 @@ extension OpenAPI.Generator {
 
         case record(Shape, Encoding, media: String)
 
-        case upload(Shape, files: [(name: String, isList: Bool)], Encoding, json: Set<String>)
+        case upload(Shape, files: [(name: String, isList: Bool)], Encoding, json: [String: Bool])
 
         case value(JSON_Schema, media: String)
 
@@ -110,14 +110,14 @@ extension OpenAPI.Generator.Body {
             }
         }
         let styles = (media.encoding ?? [:]).map { _, encoding in encoding.style }
-        var json: Set<String> = []
+        var json: [String: Bool] = [:]
         for (name, property) in shape.properties where !files.contains(where: { $0.name == name }) {
             let stated = media.encoding?[name]
             guard stated?.style == nil, stated?.explode == nil else { continue }
             if let type = stated?.type {
-                if type.contains("json") { json.insert(name) }
+                if type.contains("json") { json[name] = try schemas.kind(property) != .string }
             } else if try schemas.isObject(property) {
-                json.insert(name)
+                json[name] = true
             }
         }
         return .upload(shape, files: files, OpenAPI.Generator.Encoding(styles), json: json)

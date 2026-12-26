@@ -165,7 +165,7 @@ extension OpenAPI.Generator.Types {
         files: [(name: String, isList: Bool)],
         in holder: String,
         _ encoding: Encoding,
-        json: Set<String> = []
+        json: [String: Bool] = [:]
     ) throws(OpenAPI.Error) -> Record {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
@@ -176,7 +176,7 @@ extension OpenAPI.Generator.Types {
         }
         let filedNames = Set(files.map(\.name))
         rest.required.removeAll(where: filedNames.contains)
-        let values = try record("Values", rest, in: full, encoding, json: json)
+        let values = try record("Values", rest, in: full, encoding, json: Set(json.filter(\.value).keys))
         var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files"])
         let parts = files.map { file in
             let name = Name.Free(reserved: labels)(Name(file.name).property)
@@ -230,7 +230,7 @@ extension OpenAPI.Generator.Types {
             }
         }
         members += parts.isEmpty ? "    }\n" : "        return parts\n    }\n"
-        let typed = shape.properties.names.filter(json.contains).map { "\(Name.literal($0)): \"application/json\"" }
+        let typed = shape.properties.names.filter { json[$0] != nil }.map { "\(Name.literal($0)): \"application/json\"" }
         if !typed.isEmpty { members += "\n    public static var contentTypes: [String: String] { [\(typed.joined(separator: ", "))] }\n" }
         hoist([members, values.text], into: full)
         conceal(parameters, in: full)
