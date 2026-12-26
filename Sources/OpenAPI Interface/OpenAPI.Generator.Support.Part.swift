@@ -454,7 +454,12 @@ extension OpenAPI.Generator.Support.Part {
             public typealias Buffer = Form.Node
             public typealias Failure = Form.Error
 
-            public var shape: Form.Shape { .removable(Value.fields.shape) }
+            public var shape: Form.Shape {
+                var trail = Form.Shape.Trail()
+                return shape(in: &trail)
+            }
+
+            public func shape(in trail: inout Form.Shape.Trail) -> Form.Shape { .removable(Value.fields.shape(in: &trail)) }
 
             public func parse(_ input: inout Form.Node) throws(Form.Error) -> \(space).Change<Value> {
                 input == .value("") ? .removed : .set(try Value.fields.parse(&input))

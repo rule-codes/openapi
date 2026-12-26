@@ -42,7 +42,7 @@ extension `OpenAPI.Generator.Offer Tests` {
     }
 
     @Test
-    func `a form value that holds others of its own type tells no shape, and a JSON value does`() throws {
+    func `a form value that holds others of its own type is offered as it is, as a JSON value is`() throws {
         let schemas = ##"""
             {"Rule": {"type": "object", "properties": {"all": {"type": "array", "items": {"$ref": "#/components/schemas/Rule"}}}},
              "Note": {"type": "object", "properties": {"reply": {"$ref": "#/components/schemas/Note"}}}}
@@ -55,6 +55,6 @@ extension `OpenAPI.Generator.Offer Tests` {
 
         #expect(try written("Rule", "application/json").contains(#"JSON.Member("request", Shop.API.Rules.Request.Create.coder"#))
         #expect(try written("Note", "application/json").contains(#"JSON.Member("request", Shop.API.Rules.Request.Create.coder"#))
-        #expect(try written("Rule", "application/x-www-form-urlencoded").contains(#"JSON.Member("request", JSON.Unshaped("#))
+        #expect(try written("Rule", "application/x-www-form-urlencoded").contains(#"JSON.Member("request", Form.JSON("#))
     }
 }

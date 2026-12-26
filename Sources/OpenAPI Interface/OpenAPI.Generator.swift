@@ -50,7 +50,7 @@ extension OpenAPI.Generator {
         let unheld = try types.unheld(below: contracts.roots + records)
         let support = Support(profile, origins: origins, servers: document.servers ?? [], beside: Set(types.written.map(\.element)))
         var offers = contracts.offers
-        offers.write(types: shared.map(\.element) + own.map(\.element), renamed: support.renamed)
+        offers.write(renamed: support.renamed)
         for (name, text) in shared { shared[name] = support.renamed(text) }
         for (name, text) in own { own[name] = support.renamed(text) }
         shared["Support"] = support.text(for: shared.map(\.element) + own.map(\.element))

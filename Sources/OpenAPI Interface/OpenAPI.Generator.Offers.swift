@@ -37,12 +37,9 @@ extension OpenAPI.Generator.Offers {
             """
     }
 
-    mutating func write(types: [String], renamed: (String) -> String) {
-        let circles = OpenAPI.Generator.Circles(types)
+    mutating func write(renamed: (String) -> String) {
         for (name, offers, replies) in offers {
-            let taken = Set(offers.flatMap(\.members).map(\.type))
-            let unshaped = taken.filter(circles.reaches)
-            files[name] = renamed((offers.map { $0.text(unshaped: unshaped) } + replies).joined(separator: "\n"))
+            files[name] = renamed((offers.map { $0.text() } + replies).joined(separator: "\n"))
         }
     }
 }
@@ -94,7 +91,7 @@ extension OpenAPI.Generator.Offers {
             imports["Form"] = false
             imports["Form_JSON"] = false
         }
-        if text.contains("Unshaped(") || text.contains("HTTP.") { imports["HTTP_Router_Arguments"] = false }
+        if text.contains("HTTP.") { imports["HTTP_Router_Arguments"] = false }
         if text.contains("HTTP.Header.Arguments<") || text.contains("HTTP.Reply.Named<") {
             for module in ["HTTP", "HTTP_Router_Arguments"] { imports[module] = true }
         } else if text.contains("HTTP.") {

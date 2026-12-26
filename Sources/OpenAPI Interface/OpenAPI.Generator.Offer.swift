@@ -68,15 +68,13 @@ extension OpenAPI.Generator.Offer {
         }
     }
 
-    func text(unshaped: Set<String>) -> String {
+    func text() -> String {
         let types = members.map(\.type)
         let value = { (index: Int) in types.count == 1 ? "values" : "values.\(index)" }
         let nested = types.indices.reduce("()") { "(\($0), \(value($1)))" }
         let read = types.indices.reversed().map { "value.parameters" + String(repeating: ".0", count: $0) + ".1" }
         let lines = members.map { member in
-            let isForm = member.coder.hasPrefix("Form.JSON(")
-            let coder = isForm && unshaped.contains(member.type) ? "JSON.Unshaped(\(member.coder))" : member.coder
-            return "                JSON.Member(\(Name.literal(member.key)), \(coder)\(member.isOptional ? ", absent: .init()" : ""))"
+            return "                JSON.Member(\(Name.literal(member.key)), \(member.coder)\(member.isOptional ? ", absent: .init()" : ""))"
         }
         let given = types.isEmpty ? "(_: Void)" : "values"
         let taken = types.isEmpty ? "_: borrowing Self" : "value: borrowing Self"
