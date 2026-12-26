@@ -1217,3 +1217,16 @@ extension `OpenAPI Interface Tests` {
         #expect(routes.ranges(of: "expected: 3)").count == 1)
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test(arguments: [(1, 4), (3, 6), (10, 13), (17, 21)])
+    func `the count of a route has one for each list minimum and one for their list, however its lines break`(lists: Int, expected: Int) throws {
+        let parameters = (1...lists).map { #"{"name": "identifier_number_\#($0)", "in": "query", "schema": {"type": "array", "items": {"type": "string"}}}"# }
+        let delete = Self.operation(reply: nil, #""parameters": [\#(parameters.joined(separator: ", "))], "#)
+        let output = try Self.output(paths: "{\"/items\": {\"delete\": \(delete)}}")
+        let text = try #require(OpenAPI.Generator.Output.counted(output.modules()).first?.files["Routes Tests"])
+
+        #expect(text.contains("Self.record(\"ShopContracts.API.Items.Delete.route\", expected: \(expected))"))
+    }
+}

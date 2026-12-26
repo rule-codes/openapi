@@ -14,25 +14,62 @@ extension OpenAPI.Generator.Output {
         var routes: [(name: String, count: Int)] = []
         var isRoute = false
         var isDotted = false
+        var part = ""
+        var minimums = 0
         for line in text.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n") {
             if line.hasPrefix("extension "), answering.contains(where: line.hasSuffix) {
                 routes.append((line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", 1))
                 isDotted = false
             } else if line.contains(OpenAPI.Generator.Coverage.Route.opening) {
                 isRoute = line.hasSuffix("{")
+                part = ""
+                minimums = 0
             } else if line == "    }" {
+                if isRoute, let last = routes.indices.last { routes[last].count += checked(minimums) }
                 isRoute = false
-            } else if isRoute, line.drop(while: \.isWhitespace).first == "\"", let last = routes.indices.last {
-                routes[last].count += 1 + split(line.drop(while: \.isWhitespace).filter { $0 != "\"" })
-            } else if isRoute, line.contains("HTTP.Segments.Except("), let last = routes.indices.last {
-                routes[last].count += 1
             } else if isRoute, let last = routes.indices.last {
-                routes[last].count += media(line)
-                isDotted = isDotted || line.contains("in: .dotted")
-                if isDotted, line.contains("marks: [\"") { routes[last].count += 1 }
+                part += part.isEmpty ? line : line.drop(while: \.isWhitespace)
+                guard depth(of: part) <= 0 else { continue }
+                let whole = part.drop(while: \.isWhitespace)
+                part = ""
+                if whole.first == "\"" {
+                    routes[last].count += 1 + split(whole.filter { $0 != "\"" })
+                } else if whole.contains("HTTP.Segments.Except(") {
+                    routes[last].count += 1
+                } else {
+                    routes[last].count += media(whole)
+                    minimums += whole.ranges(of: ".atLeast(").count
+                    isDotted = isDotted || whole.contains("in: .dotted")
+                    if isDotted, whole.contains("marks: [\"") { routes[last].count += 1 }
+                }
             }
         }
         return routes
+    }
+
+    private static func checked(_ minimums: Int) -> Int {
+        guard minimums > 0 else { return 0 }
+        var capacity = 16
+        var lists = 1
+        while capacity < minimums {
+            capacity *= 2
+            lists += 1
+        }
+        return minimums + lists
+    }
+
+    private static func depth(of text: some StringProtocol) -> Int {
+        var depth = 0
+        var isQuoted = false
+        for character in text {
+            switch character {
+            case "\"": isQuoted.toggle()
+            case "(", "{", "[": depth += isQuoted ? 0 : 1
+            case ")", "}", "]": depth -= isQuoted ? 0 : 1
+            default: break
+            }
+        }
+        return depth
     }
 
     private static func replies(in text: String) -> [(name: String, count: Int)] {
