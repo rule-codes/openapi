@@ -37,6 +37,7 @@ extension OpenAPI.Generator.Format {
         Self(name: "ipv6", value: "IETF.RFC.`4291`.IPv6.Address", modules: .named("IETF_RFC_4291")),
         Self(name: "decimal", value: "Decimal::Decimal.Format128", modules: .named("Decimal")),
         Self(name: "int64", value: "Int64", modules: nil),
+        Self(name: "uint64", value: "UInt64", modules: nil),
         Self(name: "currency", value: "ISO.`4217`.Code", modules: .named("ISO_4217")),
         Self(name: "google-duration", value: "Google.ProtocolBuffers.Duration", modules: .googleProtocolBuffers),
         Self(name: "google-fieldmask", value: "Google.ProtocolBuffers.FieldMask", modules: .googleProtocolBuffers),

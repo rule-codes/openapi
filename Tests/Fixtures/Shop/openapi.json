@@ -48,6 +48,7 @@
         "parameters": [{"name": "order_id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "requestBody": {"content": {"application/x-www-form-urlencoded": {"schema": {"type": "object", "properties": {
           "note": {"anyOf": [{"type": "string", "enum": ["gift", "plain"]}, {"type": "string", "enum": [""]}]},
+          "quota": {"type": "string", "format": "uint64"},
           "filter": {"$ref": "#/components/schemas/filter"},
           "created": {"anyOf": [{"type": "object", "properties": {"after": {"type": "integer"}}}, {"type": "integer"}]}
         }}}}},
@@ -304,6 +305,7 @@
         "far": {"type": "string", "format": "ipv6"},
         "price": {"type": "string", "format": "decimal"},
         "total": {"type": "string", "format": "int64"},
+        "ceiling": {"type": "string", "format": "uint64"},
         "currency": {"type": "string", "format": "currency"},
         "language": {"type": "string", "format": "language"},
         "seal": {"type": "string", "format": "byte"},

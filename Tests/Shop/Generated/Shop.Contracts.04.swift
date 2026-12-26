@@ -1,4 +1,5 @@
 #if Compiled
+    public import Coder
     import Coder_Macros
     public import Form
     public import Form_Macros
@@ -159,11 +160,18 @@
         @Form(keys: .snake, arrays: .repeated)
         public struct Update: Hashable, Sendable, Form.Coded {
             public var note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>?
+            public var quota: Coder::Coder.Text<UInt64>?
             public var filter: Shop.FilterForm?
             public var created: ShopContracts.API.Orders.Request.Update.Created?
 
-            public init(note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>? = nil, filter: Shop.FilterForm? = nil, created: ShopContracts.API.Orders.Request.Update.Created? = nil) {
+            public init(
+                note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>? = nil,
+                quota: Coder::Coder.Text<UInt64>? = nil,
+                filter: Shop.FilterForm? = nil,
+                created: ShopContracts.API.Orders.Request.Update.Created? = nil
+            ) {
                 self.note = note
+                self.quota = quota
                 self.filter = filter
                 self.created = created
             }

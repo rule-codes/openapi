@@ -22,6 +22,7 @@ import Testing
         ("ipv6", "IETF.RFC.`4291`.IPv6.Address", "IETF_RFC_4291"),
         ("decimal", "Decimal::Decimal.Format128", "Decimal"),
         ("int64", "Int64", "Coder"),
+        ("uint64", "UInt64", "Coder"),
         ("currency", "ISO.`4217`.Code", "ISO_4217"),
         ("google-duration", "Google.ProtocolBuffers.Duration", "Google_Protocol_Buffers"),
         ("google-fieldmask", "Google.ProtocolBuffers.FieldMask", "Google_Protocol_Buffers"),

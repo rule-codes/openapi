@@ -3,6 +3,7 @@
     import Amazon_Signature
     import Amazon_Signature_HTTP_Client
     import Byte
+    import Coder
     import Command
     import Command_Interface
     import File_System
@@ -147,6 +148,38 @@
             #expect(throws: HTTP.Router.Error.refused(.init(.query("since"), expected: "UInt64", reason: "invalid value"))) {
                 try Shop.API.router.call(for: request)
             }
+        }
+
+        @Test
+        func `a text of format uint64 holds the largest value, and keeps the text of one that does not fit`() throws {
+            let largest = Coder.Text(UInt64.max) { String($0) }
+            let sample = Shop.Sample(ceiling: largest)
+            let read = try Shop.Sample.deserialize(sample.json)
+            #expect(read.ceiling?.value == .max)
+            #expect(read.ceiling?.text == "18446744073709551615")
+
+            let call = Shop.API.Call.orders(.update(orderId: "2", .init(quota: largest)))
+            var sent = try Shop.API.router.request(for: call)
+            #expect(Self.text(sent) == "quota=18446744073709551615")
+            #expect(try Shop.API.router.call(for: sent) == call)
+
+            let larger = Coder.Text("18446744073709551616") { (text: String) throws(Shop.Failure) -> UInt64 in UInt64(text) ?? 0 }
+            sent.content = "quota=18446744073709551616".utf8.map(Byte.init(bitPattern:))
+            #expect(try Shop.API.router.call(for: sent) == .orders(.update(orderId: "2", .init(quota: larger))))
+
+            var node = Form.Node.empty
+            try Shop.API.Orders.Request.Update.fields.serialize(.init(quota: largest), into: &node)
+            #expect(try Shop.API.Orders.Request.Update.fields.parse(&node).quota?.value == .max)
+
+            node = .empty
+            try Shop.API.Orders.Request.Update.fields.serialize(.init(quota: larger), into: &node)
+            let held = try Shop.API.Orders.Request.Update.fields.parse(&node).quota
+            #expect(held?.value == nil)
+            #expect(held?.text == "18446744073709551616")
+
+            let replied = try Shop.Sample.deserialize(Shop.Sample(ceiling: larger).json)
+            #expect(replied.ceiling?.value == nil)
+            #expect(replied.ceiling?.text == "18446744073709551616")
         }
 
         static func printed(_ value: Any) -> [String] {

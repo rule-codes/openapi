@@ -42,6 +42,7 @@
             public var far: Coder::Coder.Text<IETF.RFC.`4291`.IPv6.Address>?
             public var price: Coder::Coder.Text<Decimal::Decimal.Format128>?
             public var total: Coder::Coder.Text<Int64>?
+            public var ceiling: Coder::Coder.Text<UInt64>?
             public var currency: Coder::Coder.Text<ISO.`4217`.Code>?
             public var language: Coder::Coder.Text<IETF.RFC.`5646`.Tag>?
             public var seal: IETF.RFC.`4648`.Base64.Bytes?
@@ -62,6 +63,7 @@
                 far: Coder::Coder.Text<IETF.RFC.`4291`.IPv6.Address>? = nil,
                 price: Coder::Coder.Text<Decimal::Decimal.Format128>? = nil,
                 total: Coder::Coder.Text<Int64>? = nil,
+                ceiling: Coder::Coder.Text<UInt64>? = nil,
                 currency: Coder::Coder.Text<ISO.`4217`.Code>? = nil,
                 language: Coder::Coder.Text<IETF.RFC.`5646`.Tag>? = nil,
                 seal: IETF.RFC.`4648`.Base64.Bytes? = nil,
@@ -81,6 +83,7 @@
                 self.far = far
                 self.price = price
                 self.total = total
+                self.ceiling = ceiling
                 self.currency = currency
                 self.language = language
                 self.seal = seal
@@ -135,6 +138,7 @@
                     "far": far as Any,
                     "price": price as Any,
                     "total": total as Any,
+                    "ceiling": ceiling as Any,
                     "currency": currency as Any,
                     "language": language as Any,
                     "seal": seal as Any,

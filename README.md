@@ -262,6 +262,7 @@ A string whose `format` the description states is a typed value. `byte` and `bas
 | `ipv6` | ``IETF.RFC.`4291`.IPv6.Address`` |
 | `decimal` | `Decimal.Format128` |
 | `int64` in text | `Int64` |
+| `uint64` in text | `UInt64` |
 | `currency` | ``ISO.`4217`.Code`` |
 | `google-duration` | `Google.ProtocolBuffers.Duration` |
 | `google-fieldmask` | `Google.ProtocolBuffers.FieldMask` |
