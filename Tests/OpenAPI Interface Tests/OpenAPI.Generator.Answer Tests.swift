@@ -139,6 +139,26 @@ extension `OpenAPI.Generator.Answer Tests` {
     }
 
     @Test
+    func `an operation that only redirects gives the headers of the redirect`() throws {
+        let headers = [Self.header("Location")]
+        let text = Self.text(try Self.output(Self.status("302", headers: headers), Self.status("303", headers: headers), Self.status("400")))
+        #expect(text.contains("-> HTTP.Reply.Message<Shop.API.Order.Reply.GetHeaders, HTTP.Reply.Nothing>"))
+        #expect(text.contains("HTTP.Reply.Parts(HTTP.Header.reply(Shop.API.Order.Reply.GetHeaders.self), HTTP.Reply.Nothing(), redirects: true)"))
+    }
+
+    @Test(arguments: [("302", true), ("304", false)])
+    func `a redirect without a described header is a reply, and an unchanged document is none`(code: String, isReply: Bool) throws {
+        #expect(Self.text(try Self.output(Self.status(code))).contains("redirects: true") == isReply)
+    }
+
+    @Test
+    func `an operation that succeeds or redirects is read by its success`() throws {
+        let text = Self.text(try Self.output(Self.status("200", Self.order), Self.status("303", headers: [Self.header("Location")])))
+        #expect(text.contains("func get() async throws(Shop.Failure) -> Shop.Order\n"))
+        #expect(!text.contains("redirects: true"))
+    }
+
+    @Test
     func `a list of values in a reply header keeps a value it does not have`() throws {
         let tier = Self.header("X-Tier", #"{"type": "string", "enum": ["flex", "priority"]}"#)
         let text = Self.text(try Self.output(Self.status("200", Self.order, headers: [tier])))
@@ -160,6 +180,14 @@ extension `OpenAPI.Generator.Answer Tests` {
         let lines = try #require(output.contracts["API.Order"]).split(separator: "\n")
         #expect(lines.contains("import JSON"))
         #expect(lines.contains("import HTTP_Router_JSON"))
+    }
+
+    @Test
+    func `an XML document that is stated as binary is given as its bytes`() throws {
+        let document = #""content": {"application/xml": {"schema": {"type": "string", "format": "binary"}}}"#
+        let output = try Self.output(Self.status("200", document))
+        #expect(output.gaps.isEmpty)
+        #expect(Self.text(output).contains(#"HTTP.Reply.Octets(type: "application", subtype: "xml")"#))
     }
 
     @Test

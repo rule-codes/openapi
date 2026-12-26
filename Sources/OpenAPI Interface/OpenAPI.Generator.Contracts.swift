@@ -456,7 +456,8 @@ extension OpenAPI.Generator.Contracts {
         _ types: inout Types,
         _ written: inout Written
     ) throws(OpenAPI.Error) -> OpenAPI.Generator.Answer {
-        guard route.statuses.count > 1 || !route.headers.isEmpty else {
+        let redirects = route.statuses.contains(where: \.isRedirect)
+        guard route.statuses.count > 1 || !route.headers.isEmpty || redirects else {
             return try answer(route.reply, of: route, symbol, in: full, &types, &written)
         }
         let holder = "\(full).\(written.reply)"
@@ -497,7 +498,7 @@ extension OpenAPI.Generator.Contracts {
             coded.append(OpenAPI.Generator.Offers.reply(type, told))
         }
         if body.isCoded(outside: profile.namespace) { written.codes = true }
-        let whole = OpenAPI.Generator.Answer.Coded.parts(headers, body)
+        let whole = OpenAPI.Generator.Answer.Coded.parts(headers, body, redirects: redirects)
         if whole.isJSON { written.coded += coded }
         return .init(result: " -> \(whole.output)", body: modelled.isEmpty ? "" : " -> \(body.output)", coder: whole)
     }

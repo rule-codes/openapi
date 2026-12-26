@@ -35,7 +35,7 @@ extension OpenAPI.Generator.Types {
         let given = labels
         for (index, member) in members.enumerated() {
             guard let label = given[index], given.count(where: { $0 == label }) > 1 else { continue }
-            let name = OpenAPI.Generator.Schemas.component(member).map(Name.caseName) ?? Self.title(member)
+            let name = component(member).map(Name.caseName) ?? Self.title(member)
             guard let name, !labels.contains(name) else { continue }
             labels[index] = name
         }

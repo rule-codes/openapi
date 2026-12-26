@@ -44,7 +44,7 @@ reply.headers.link     // the header Link, or nil where the reply has none
 reply.status           // the status the vendor answered with
 ```
 
-The contract's own function always gives the whole reply, an `HTTP.Reply.Message` of http-router. A header the description requires is not optional, and a reply without it is unreadable. Where a status such as 204 has no body, the body is optional; where statuses have different bodies, it is an enumeration with a case per status. The media type of a reply is no header of it where the description states it; where a reply that declares `Content-Type` states a range such as `*/*`, or no content, as for a HEAD, only the reply knows it, and the header is given as any other. A profile leaves headers out by name with `"omitted"`, of requests and of replies, and `coverage` lists each declared header that is neither written nor left out.
+The contract's own function always gives the whole reply, an `HTTP.Reply.Message` of http-router. An operation that states no success but a redirect (302, 303 and so on, not 304) gives that reply, so `authorize.getReply()` holds its `Location`; the client must then not follow redirects by itself. A redirect beside a success is not read. A header the description requires is not optional, and a reply without it is unreadable. Where a status such as 204 has no body, the body is optional; where statuses have different bodies, it is an enumeration with a case per status. The media type of a reply is no header of it where the description states it; where a reply that declares `Content-Type` states a range such as `*/*`, or no content, as for a HEAD, only the reply knows it, and the header is given as any other. A profile leaves headers out by name with `"omitted"`, of requests and of replies, and `coverage` lists each declared header that is neither written nor left out.
 
 ### Addresses
 
@@ -159,7 +159,7 @@ An area is a part of the address, as `safety` in `API.Safety`. The rename of a c
 
 Where two of the vendor's words give one name, the one that is spelled so, or else the first, keeps it, and each other gets a number, in the order of the description: `pending` and `pending2`, or `sha256` and `sha256_2`.
 
-A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of that schema. The vendor gives an object written in the choice itself no name, so its case and its type are named from what the description says of it, by the first of these that no other member shares:
+A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of that schema, or the one the profile's `types` gives it. The vendor gives an object written in the choice itself no name, so its case and its type are named from what the description says of it, by the first of these that no other member shares:
 
 1. its `title`: `"title": "Text content"` gives `textContent` and `TextContent`;
 2. the fixed value of the property that tells the members apart, which is the discriminator's, or else the one with the most different fixed values: `type: "creation"` gives `creation`;
@@ -199,6 +199,8 @@ A body or a reply in XML has a type as one in JSON has, coded by `XML.Coded` of 
 | an array with `wrapped` | those elements within one of the property's name |
 | `x-entries`: `{"name": "entry", "key": "key", "value": "value"}` | a dictionary whose entries are elements; without `name` each entry has the property's name |
 | `x-within` on a reply | the outer element in which the reply stands |
+
+A reply whose schema has the format `binary` is given as its bytes, whatever its XML holds.
 
 A body whose `required` is not `true` is an optional argument, because XML has no empty value as JSON has `{}`. A root without a name (no `name`, and no component that gives one) is a gap. A reply with another root element is refused. Elements the description does not state are not kept.
 

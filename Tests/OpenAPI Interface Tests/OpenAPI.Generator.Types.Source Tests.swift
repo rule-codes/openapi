@@ -41,6 +41,19 @@ import Testing
 extension `OpenAPI.Generator.Types.Source Tests` {
 
     @Test
+    func `a member whose schema the profile renames is named by its new name`() throws {
+        let output = try Shop.output(
+            paths: ##"""
+                {"/items": {"get": {"responses": {"200": {"description": "", "content": {"application/json": {
+                    "schema": {"oneOf": [{"$ref": "#/components/schemas/Rule"}, {"$ref": "#/components/schemas/Limit"}]}}}}}}}}
+                """##,
+            schemas: "{\(Self.schemas)}",
+            profile: .init(namespace: "Shop", types: ["Rule": "Policy"])
+        )
+        #expect(output.record.cases.map(\.element).contains(["Rule": "policy", "Limit": "limit"]))
+    }
+
+    @Test
     func `the title of a member comes first, and names its type too`() throws {
         let members = [Self.fixed("a", title: "Text content"), Self.fixed("b", title: "image_content")]
         #expect(try Self.names(members) == ["textContent", "imageContent"])

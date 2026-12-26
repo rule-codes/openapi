@@ -29,5 +29,9 @@ extension OpenAPI.Generator.Route.Status {
         }
     }
 
+    static func redirects(_ code: String) -> Bool { code.hasPrefix("3") && code != "304" }
+
+    var isRedirect: Bool { Self.redirects(code) }
+
     var isEmptied: Bool { code == "204" || code == "205" }
 }

@@ -358,6 +358,10 @@ extension OpenAPI.Generator.Types {
         return text + "    }\n"
     }
 
+    func component(_ schema: JSON_Schema) -> String? {
+        OpenAPI.Generator.Schemas.component(schema).map { profile.types[$0] ?? $0 }
+    }
+
     mutating func label(
         _ schema: JSON_Schema,
         isAmbiguous: Bool
@@ -365,7 +369,7 @@ extension OpenAPI.Generator.Types {
         let shape = try schemas.shape(schema)
         switch shape.kind {
         case .object:
-            guard let name = OpenAPI.Generator.Schemas.component(schema) else { return try labels(of: [schema], told: nil)[0] }
+            guard let name = component(schema) else { return try labels(of: [schema], told: nil)[0] }
             let constants = try schemas.constants(schema)
             let label = Name.caseName(constants["object"]?.string ?? name)
             return constants["deleted"]?.bool == true ? "deleted" + Name.capitalized(label) : label
@@ -388,7 +392,7 @@ extension OpenAPI.Generator.Types {
             return item + (item.hasSuffix("List") ? "s" : "List")
 
         case .null, nil:
-            guard isAmbiguous, let name = OpenAPI.Generator.Schemas.component(schema) else { return "any" }
+            guard isAmbiguous, let name = component(schema) else { return "any" }
             return Name.caseName(name)
         }
     }

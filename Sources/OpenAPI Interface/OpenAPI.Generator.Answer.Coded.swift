@@ -37,11 +37,11 @@ extension OpenAPI.Generator.Answer.Coded {
 
     var optional: Self { Self(output: "\(output)?", type: "HTTP.Reply.Optional<\(type)>", value: "HTTP.Reply.Optional(\(value))", isJSON: isJSON) }
 
-    static func parts(_ headers: Self, _ body: Self) -> Self {
+    static func parts(_ headers: Self, _ body: Self, redirects: Bool) -> Self {
         Self(
             output: "HTTP.Reply.Message<\(headers.output), \(body.output)>",
             type: "HTTP.Reply.Parts<\(headers.type), \(body.type)>",
-            value: "HTTP.Reply.Parts(\(headers.value), \(body.value))",
+            value: "HTTP.Reply.Parts(\(headers.value), \(body.value)\(redirects ? ", redirects: true" : ""))",
             isJSON: headers.isJSON && body.isJSON
         )
     }

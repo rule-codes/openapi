@@ -264,7 +264,9 @@ extension OpenAPI.Generator.Route {
     ) throws(OpenAPI.Error) -> [(code: String, response: OpenAPI.Response)] {
         guard let statuses = operation.responses?.statuses else { return [] }
         var successes: [(code: String, response: OpenAPI.Response)] = []
-        for code in statuses.names.sorted() where code.count == 3 && code.hasPrefix("2") {
+        let codes = statuses.names.sorted().filter { $0.count == 3 }
+        let successful = codes.filter { $0.hasPrefix("2") }
+        for code in successful.isEmpty ? codes.filter(Status.redirects) : successful {
             guard let component = statuses[code] else { continue }
             successes.append((code, try document.resolve(component, in: \.responses)))
         }
@@ -278,7 +280,7 @@ extension OpenAPI.Generator.Route {
         streams: Bool = false
     ) throws(OpenAPI.Error) -> [Status] {
         try successes(operation, document).map { success throws(OpenAPI.Error) in
-            let reply = method == .head ? Reply.none : try reply(success.response.content ?? [:], document, streams: streams)
+            let reply = method == .head || Status.redirects(success.code) ? Reply.none : try reply(success.response.content ?? [:], document, streams: streams)
             return Status(code: success.code, reply: reply)
         }
     }
@@ -312,13 +314,13 @@ extension OpenAPI.Generator.Route {
             return .value(media.schema ?? .object(JSON_Schema.Object()))
         }
         for (type, media) in content {
-            if OpenAPI.Generator.Raw.isXML(type), let schema = media.schema {
-                var schemas = OpenAPI.Generator.Schemas(document)
-                return try schemas.isMarkup(schema) ? .markup(schema) : .other(type)
-            }
             let format = try media.schema.flatMap { schema throws(OpenAPI.Error) in
                 var schemas = OpenAPI.Generator.Schemas(document)
                 return try schemas.shape(schema).format
+            }
+            if OpenAPI.Generator.Raw.isXML(type), format != "binary", let schema = media.schema {
+                var schemas = OpenAPI.Generator.Schemas(document)
+                return try schemas.isMarkup(schema) ? .markup(schema) : .other(type)
             }
             return OpenAPI.Generator.Raw(reply: type, format: format).map(Reply.raw) ?? .other(type)
         }

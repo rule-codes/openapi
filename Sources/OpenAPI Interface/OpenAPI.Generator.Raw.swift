@@ -16,7 +16,7 @@ extension OpenAPI.Generator.Raw {
 
     init?(reply type: String, format: String?) {
         let essence = Self.essence(type)
-        guard !Self.isXML(type) else { return nil }
+        guard !Self.isXML(type) || format == "binary" else { return nil }
         if essence.hasPrefix("text/") {
             self = .text
         } else if essence == "application/octet-stream" {
