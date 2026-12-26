@@ -22,6 +22,8 @@ extension OpenAPI.Generator {
 
         public var also: [String]
 
+        public var renames: OpenAPI.Map<OpenAPI.Map<String>>
+
         public var omitted: [String]
 
         public var reserved: [String]
@@ -51,6 +53,7 @@ extension OpenAPI.Generator {
             records: [String] = [],
             values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:],
             also: [String] = [],
+            renames: OpenAPI.Map<OpenAPI.Map<String>> = [:],
             omitted: [String] = [],
             reserved: [String] = [],
             addresses: [String] = [],
@@ -71,6 +74,7 @@ extension OpenAPI.Generator {
             self.records = records
             self.values = values
             self.also = also
+            self.renames = renames
             self.omitted = omitted
             self.reserved = reserved
             self.addresses = addresses
@@ -103,6 +107,12 @@ extension OpenAPI.Generator.Profile {
             case "values": profile.values = try Self.values(member, at: place)
             case "records": profile.records = try member.texts(at: place)
             case "also": profile.also = try member.texts(at: place)
+
+            case "renames":
+                for (file, names) in try OpenAPI.Map(members: member, at: place) {
+                    profile.renames[file] = try OpenAPI.Map(texts: names, at: place.appending(file))
+                }
+
             case "omitted": profile.omitted = try member.texts(at: place)
             case "placeholders": profile.placeholders = try member.texts(at: place)
             case "reserved": profile.reserved = try member.texts(at: place)

@@ -41,6 +41,40 @@ extension `OpenAPI.Generator.Profile Tests` {
         }
     }
 
+    @Test
+    func `components that differ in wording agree, and a renamed one stands beside the first`() throws {
+        let profile = try Self.profile(
+            #"{"namespace": "Shop", "also": ["more.json"], "renames": {"more.json": {"error": "other"}}}"#
+        )
+        let described = try profile.description(
+            try Self.value(
+                #"{"paths": {}, "components": {"schemas": {"page": {"description": "a", "type": "object"}, "error": {"type": "object"}}}}"#
+            ),
+            with: [
+                try Self.value(
+                    ##"{"paths": {"/b": {"$ref": "#/components/schemas/error"}}, "components": {"schemas": {"page": {"description": "b", "type": "object"}, "error": {"type": "string"}}}}"##
+                )
+            ]
+        )
+        #expect(
+            described
+                == (try Self.value(
+                    ##"{"paths": {"/b": {"$ref": "#/components/schemas/other"}}, "components": {"schemas": {"page": {"description": "a", "type": "object"}, "error": {"type": "object"}, "other": {"type": "string"}}}}"##
+                ))
+        )
+    }
+
+    @Test
+    func `components that differ in a field named description do not agree`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop")
+        #expect(throws: OpenAPI.Error.self) {
+            try profile.description(
+                try Self.value(#"{"components": {"schemas": {"a": {"properties": {"description": {"type": "string"}}}}}}"#),
+                with: [try Self.value(#"{"components": {"schemas": {"a": {"properties": {}}}}}"#)]
+            )
+        }
+    }
+
     typealias Shop = `OpenAPI Interface Tests`
 
     static func profile(_ text: String) throws -> OpenAPI.Generator.Profile {

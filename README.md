@@ -48,6 +48,10 @@ The contract's own function always gives the whole reply, an `HTTP.Reply.Message
 
 Within a contract, the operations whose path has a word after a parameter, such as `/topics/{id}:publish`, come first: a router tries them in this order, and `/topics/{id}` would take the word as part of the id.
 
+### More than one description
+
+A profile's `"also"` names further descriptions, joined to the first by path and component. Two components of one name agree where they differ only in wording (`description`, `example`, `title`, `x-enum` and the like). Where they differ otherwise, `"renames"` gives the schema of one file another name: `{"renames": {"Tests/Fixtures/oauth.yaml": {"Error": "OAuthError"}}}`.
+
 ### Addresses
 
 A server of the description that has an `x-name` is a function of the namespace that gives its address, with an argument for each variable; a variable whose default is empty has no default there. A server without `x-name` is not written.

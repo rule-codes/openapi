@@ -5,8 +5,10 @@ extension OpenAPI.Generator.Profile {
         with others: [IETF.RFC.`8259`.Value] = []
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         var described = first
-        for other in others {
-            described = try Self.joined(described, other, at: JSON_Schema.Location(), depth: 0)
+        for (index, other) in others.enumerated() {
+            let names = also.indices.contains(index) ? renames[also[index]] : nil
+            let added = names.map { Self.renamed(other, by: $0) } ?? other
+            described = try Self.joined(described, added, at: JSON_Schema.Location(), depth: 0)
         }
         guard let corrections else { return described }
         return Self.corrected(described, by: corrections)
@@ -34,9 +36,62 @@ extension OpenAPI.Generator.Profile {
             if descends {
                 object[member.key] = try joined(held, member.value, at: place, depth: depth + 1)
             } else {
-                guard held == member.value else { throw .unexpected(member.value, at: place) }
+                guard Self.agree(held, member.value, areNames: false) else { throw .unexpected(member.value, at: place) }
             }
         }
+        return .object(object)
+    }
+
+    private static let annotations: Set<String> = ["description", "example", "examples", "externalDocs", "title", "x-enum"]
+
+    private static func agree(_ first: IETF.RFC.`8259`.Value, _ other: IETF.RFC.`8259`.Value, areNames: Bool) -> Bool {
+        if let first = first.object, let other = other.object {
+            let ignored: Set<String> = areNames ? [] : annotations
+            let kept = first.map(\.key).filter { !ignored.contains($0) }
+            guard Set(kept) == Set(other.map(\.key).filter { !ignored.contains($0) }) else { return false }
+            return kept.allSatisfy { key in
+                guard let left = first[key], let right = other[key] else { return false }
+                return agree(left, right, areNames: !areNames && (key == "properties" || key == "patternProperties"))
+            }
+        }
+        if let first = first.array, let other = other.array {
+            return first.count == other.count && zip(first, other).allSatisfy { agree($0, $1, areNames: false) }
+        }
+        return first == other
+    }
+
+    private static func renamed(
+        _ description: IETF.RFC.`8259`.Value,
+        by names: OpenAPI.Map<String>
+    ) -> IETF.RFC.`8259`.Value {
+        var references: [String: String] = [:]
+        for (name, new) in names { references["#/components/schemas/\(name)"] = "#/components/schemas/\(new)" }
+        let described = referring(description, to: references)
+        guard var object = described.object, var components = object["components"]?.object,
+            let schemas = components["schemas"]?.object
+        else { return described }
+        var moved = IETF.RFC.`8259`.Object()
+        for member in schemas { moved[names[member.key] ?? member.key] = member.value }
+        components["schemas"] = .object(moved)
+        object["components"] = .object(components)
+        return .object(object)
+    }
+
+    private static func referring(
+        _ value: IETF.RFC.`8259`.Value,
+        to references: [String: String]
+    ) -> IETF.RFC.`8259`.Value {
+        if let text = value.string {
+            return references[text].map { .string($0) } ?? value
+        }
+        if let array = value.array {
+            var elements = IETF.RFC.`8259`.Array()
+            for element in array { elements.append(referring(element, to: references)) }
+            return .array(elements)
+        }
+        guard let members = value.object else { return value }
+        var object = IETF.RFC.`8259`.Object()
+        for member in members { object[member.key] = referring(member.value, to: references) }
         return .object(object)
     }
 
