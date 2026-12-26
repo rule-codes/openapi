@@ -245,7 +245,7 @@ extension OpenAPI.Generator.Contracts {
 
     private func isWhole(_ variable: String, in route: Route) -> Bool {
         let parameter = route.parameters.first { $0.place == .path && $0.name == variable }
-        guard !profile.addresses.contains(variable), !profile.reserved.contains(variable), parameter?.reserved != true else { return false }
+        guard !profile.addresses.contains(variable), !profile.reserved.contains(variable), parameter?.holdsSlashes != true else { return false }
         return route.path.segments.contains { segment in
             guard segment.parts.count == 1, case .parameter(variable)? = segment.parts.first else { return false }
             return true
@@ -572,7 +572,7 @@ extension OpenAPI.Generator.Contracts {
         var lines = [".\(call.route.method.rawValue)"]
         var literals = call.route.base.segments.map(\.description)
         var parameters = call.parameters[...]
-        let marked = call.route.parameters.filter { $0.place == .path && $0.reserved == true }.map(\.name)
+        let marked = call.route.parameters.filter { $0.place == .path && $0.holdsSlashes }.map(\.name)
         let reserved = Set(marked).union(profile.reserved)
         let segments = call.route.path.segments
         let isSlashed = segments.last?.parts.isEmpty == true

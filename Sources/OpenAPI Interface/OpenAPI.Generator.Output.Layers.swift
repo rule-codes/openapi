@@ -47,6 +47,14 @@ extension OpenAPI.Generator.Output.Layers {
         return Set(named.map(layer)).union([0])
     }
 
+    func used(above text: some StringProtocol) -> Set<Int> {
+        Set(Self.named(text, in: space).compactMap { $0 == "Failure" ? names.count - 1 : layers[$0] })
+    }
+
+    func isSpace(in text: some StringProtocol) -> Bool {
+        text.contains("extension \(space) {") || !Self.named(text, in: space).isEmpty
+    }
+
     private static func named(_ text: some StringProtocol, in space: String) -> Set<String> {
         var names: Set<String> = []
         for range in text.ranges(of: "\(space).") {

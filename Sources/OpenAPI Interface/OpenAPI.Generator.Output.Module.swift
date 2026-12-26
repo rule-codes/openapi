@@ -49,6 +49,7 @@ extension OpenAPI.Generator.Output {
             let number = placement.modules[name].map { $0 == 0 ? root : $0 - 1 } ?? root + steps.step(name)
             var declaration = declaration(name, text, sizes.names, placement, layers, root: names[root], in: number == root)
             for step in steps.above(name) where step != steps.step(name) { declaration.imports[Self.imported(names[root + step])] = true }
+            declaration.exporter = Self.imported(names[root])
             placed[number].append(declaration)
         }
         for (number, name) in names.enumerated() {
@@ -179,8 +180,8 @@ extension OpenAPI.Generator.Output {
                 let (head, tail) = (placement.placed(line[..<body]), placement.placed(line[body...]))
                 stated.formUnion(head.modules)
                 reached.formUnion(tail.modules)
-                named.formUnion(layers.used(in: line[..<body]))
-                given.formUnion(layers.used(in: line[body...]))
+                named.formUnion(layers.used(above: line[..<body]))
+                given.formUnion(layers.used(above: line[body...]))
                 return head.text + tail.text
             }
             declaration.text = lines.joined(separator: "\n")
@@ -189,14 +190,20 @@ extension OpenAPI.Generator.Output {
             let name = module == 0 ? root : "\(self.module) Contracts \(module)"
             declaration.imports[Self.imported(name)] = stated.contains(module)
         }
-        if number != nil { named = layers.used(in: declaration.text) }
+        if number != nil { named = layers.used(above: declaration.text) }
         for layer in named.union(given) { declaration.imports[Self.imported(layers.names[layer])] = named.contains(layer) }
+        let top = layers.names.count - 1
+        if !named.contains(top), layers.isSpace(in: declaration.text) { declaration.space = Self.imported(layers.names[top]) }
         return declaration
     }
 
     private struct Declaration {
         var text: String
         var imports: [String: Bool]
+
+        var space: String?
+
+        var exporter: String?
     }
 
     private static func packed(
@@ -229,8 +236,12 @@ extension OpenAPI.Generator.Output {
     }
 
     private static func text(_ file: [Declaration], _ scope: OpenAPI.Generator.Scope) -> String {
-        let imports = file.reduce(into: [String: Bool]()) { imports, declaration in
+        var imports = file.reduce(into: [String: Bool]()) { imports, declaration in
             imports.merge(declaration.imports) { $0 || $1 }
+        }
+        for declaration in file {
+            guard let space = declaration.space, declaration.exporter.map({ imports[$0] != true }) ?? true else { continue }
+            imports[space] = true
         }
         let lines = imports.sorted { $0.key < $1.key }
             .map { "\($0.value ? "public " : "")import \($0.key)\n" }

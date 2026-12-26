@@ -715,6 +715,16 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a contract that names only the failure does not import the first module of types`() throws {
+        let one = Self.operation(reply: #"{"type": "string"}"#)
+        let output = try Self.output(paths: #"{"/version": {"get": \#(one)}}"#, schemas: Self.circle)
+        let modules = output.modules(files: 60, types: 100, contracts: 1_000_000)
+        let texts = try #require(modules.last?.files.filter { $0.name != "Exports" && $0.element.contains("Shop.Failure") }.map(\.element))
+        #expect(!texts.isEmpty)
+        #expect(texts.allSatisfy { $0.contains("public import Shop_Types\n") && !$0.contains("import Shop_Types_1\n") })
+    }
+
+    @Test
     func `a file keeps the imports of each file its declarations came from, also when they are apart`() throws {
         let one = Self.operation(reply: #"{"type": "string"}"#)
         let output = try Self.output(paths: #"{"/orders": {"get": \#(one)}}"#)
@@ -997,6 +1007,14 @@ extension `OpenAPI Interface Tests` {
         let profiled = try Self.output(paths: Self.named, profile: .init(namespace: "Shop", reserved: ["project"]))
         #expect(kept(profiled) == 2)
         #expect(OpenAPI.Generator.Coverage(profiled, sources: profiled.contracts.map(\.element)).isComplete)
+    }
+
+    @Test
+    func `a path parameter that GitHub marks as several segments keeps its slashes`() throws {
+        let paths = Self.named.replacing(#""allowReserved": true"#, with: #""x-multi-segment": true"#)
+        let output = try Self.output(paths: paths)
+        #expect(output.contracts.map(\.element).joined().contains("HTTP.Segments.Reserved<String>(following: 1)"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
     }
 
     @Test
