@@ -501,7 +501,7 @@ extension OpenAPI.Generator.Contracts {
         if modelled.isEmpty {
             body = .nothing
         } else if modelled.count == 1, told.allSatisfy({ $0.1 != nil || $0.0.isEmptied }) {
-            body = told.contains { $0.1 == nil } ? modelled[0].optional : modelled[0]
+            body = redirects ? modelled[0].followed : told.contains { $0.1 == nil } ? modelled[0].optional : modelled[0]
         } else {
             types.declare(named.reply, in: holder)
             written.replies.append(

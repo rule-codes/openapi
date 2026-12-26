@@ -292,7 +292,7 @@ extension OpenAPI.Generator.Route {
         streams: Bool = false
     ) throws(OpenAPI.Error) -> [Status] {
         try successes(operation, document).map { success throws(OpenAPI.Error) in
-            let reply = method == .head || Status.redirects(success.code) ? Reply.none : try reply(success.response.content ?? [:], document, streams: streams)
+            let reply = method == .head ? Reply.none : try reply(success.response.content ?? [:], document, streams: streams)
             return Status(code: success.code, reply: reply)
         }
     }

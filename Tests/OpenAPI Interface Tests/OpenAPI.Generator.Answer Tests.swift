@@ -155,6 +155,14 @@ extension `OpenAPI.Generator.Answer Tests` {
         #expect(text.contains("HTTP.Reply.Parts(HTTP.Header.reply(Shop.API.Order.Reply.GetHeaders.self), HTTP.Reply.Nothing(), redirects: true)"))
     }
 
+    @Test
+    func `a redirect with content gives the body to a client that follows it`() throws {
+        let file = #""content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}"#
+        let text = Self.text(try Self.output(Self.status("302", file, headers: [Self.header("Location")])))
+        #expect(text.contains("HTTP.Reply.Parts(HTTP.Header.reply(Shop.API.Order.Reply.GetHeaders.self), HTTP.Reply.Followed(HTTP.Reply.Octets()), redirects: true)"))
+        #expect(text.contains("public func get() async throws(Shop.Failure) -> [Byte]? {"))
+    }
+
     @Test(arguments: [("302", true), ("304", false)])
     func `a redirect without a described header is a reply, and an unchanged document is none`(code: String, isReply: Bool) throws {
         #expect(Self.text(try Self.output(Self.status(code))).contains("redirects: true") == isReply)

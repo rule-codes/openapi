@@ -42,6 +42,8 @@ extension OpenAPI.Generator.Answer.Coded {
 
     var optional: Self { Self(output: "\(output)?", type: "HTTP.Reply.Optional<\(type)>", value: "HTTP.Reply.Optional(\(value))", isJSON: isJSON) }
 
+    var followed: Self { Self(output: "\(output)?", type: "HTTP.Reply.Followed<\(type)>", value: "HTTP.Reply.Followed(\(value))", isJSON: isJSON) }
+
     static func parts(_ headers: Self, _ body: Self, redirects: Bool) -> Self {
         Self(
             output: "HTTP.Reply.Message<\(headers.output), \(body.output)>",
