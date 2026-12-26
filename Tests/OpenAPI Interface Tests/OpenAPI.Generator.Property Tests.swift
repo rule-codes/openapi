@@ -62,6 +62,17 @@ extension `OpenAPI.Generator.Property Tests` {
     }
 
     @Test
+    func `the type of a property is named by the name the profile gives it`() throws {
+        let body = #"{"type": "object", "properties": {"x-shop-kind": {"type": "string", "enum": ["a", "b"]}}}"#
+        let output = try `OpenAPI Interface Tests`.output(
+            paths: "{\"/orders\": {\"get\": \(`OpenAPI Interface Tests`.operation(reply: body))}}",
+            profile: .init(namespace: "Shop", properties: ["x-shop-kind": "kind"])
+        )
+        #expect(output.record.nested.contains { $0.hasSuffix(".Kind") })
+        #expect(!output.record.nested.contains { $0.hasSuffix(".XShopKind") })
+    }
+
+    @Test
     func `a property has the name the profile gives the vendor's word, and keeps that word`() throws {
         let body = #"{"type": "object", "properties": {"ARN": {"type": "string"}, "Name": {"type": "string"}}}"#
         let profile = try OpenAPI.Generator.Profile(try `OpenAPI.Generator.Profile Tests`.value(#"{"namespace": "Shop", "properties": {"ARN": "resource"}}"#))

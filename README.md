@@ -257,7 +257,7 @@ A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of t
 
 Where none of these tells members apart, they share the first name there is, or `object`, and get numbers. A plain value or a list is named by its kind and format, as `text`, `uuid`, `integer` or `textList`; where two are alike, by their titles.
 
-A profile's `properties` gives a property another name wherever the vendor writes that word, in a body, a query, a header, a family of headers (`X-Meta-*`) and a form: `{"properties": {"IOps": "iops"}}`, where the generator's own name is `iOps`. The text sent and read stays the vendor's.
+A profile's `properties` gives a property another name wherever the vendor writes that word, in a body, a query, a header, a family of headers (`X-Meta-*`) and a form: `{"properties": {"IOps": "iops"}}`, where the generator's own name is `iOps`. A type written within the object for that property is named after it, as `Iops`. The text sent and read stays the vendor's.
 
 ### The record
 

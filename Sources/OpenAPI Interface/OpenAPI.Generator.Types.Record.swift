@@ -96,7 +96,7 @@ extension OpenAPI.Generator.Types {
                 fields.append(Field(key: key, name: name, type: constant.type, optional: false, constant: constant.name))
                 continue
             }
-            var type = try type(schema, named: key, in: full, encoding, &body, &used)
+            var type = try type(schema, named: profile.properties[key] ?? key, in: full, encoding, &body, &used)
             if let owner, try loops.closes(schema, in: owner, &schemas) {
                 type = "\(space).\(encoding.box)<\(type)>"
             }
