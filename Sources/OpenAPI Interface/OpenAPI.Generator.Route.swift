@@ -47,6 +47,8 @@ extension OpenAPI.Generator {
         let lists: Bool
 
         let stream: Stream.Finding
+
+        let refusesSuccess: Bool
     }
 }
 
@@ -162,7 +164,8 @@ extension OpenAPI.Generator.Route {
             statuses: statuses,
             headers: Self.kept(try Self.replied(operation, schemas.document), omitting: profile.omitted),
             lists: lists,
-            stream: stream
+            stream: stream,
+            refusesSuccess: operation.extensions["x-refused-success"]?.bool == true
         )
     }
 

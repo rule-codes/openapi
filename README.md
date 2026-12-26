@@ -116,6 +116,10 @@ Such an operation takes no path and no query parameter; headers, a body and ever
 
 **The client's key goes along only to the client's own origin** (scheme, host and port), or to one the client was told with `origin(_:and:)`. To any other host nothing the client adds is sent: the call asks its transport for `addressed(_:)`, and `HTTP.Client` of http-client gives itself without its preparations. A vendor whose given address needs the key on another host of its own names that host in `and:`.
 
+### Refusals within a success
+
+Some vendors answer a call with status 200 and an error as the body, as Amazon S3 does for `CopyObject`. An operation with `"x-refused-success": true` asks the package's own `Failure.Refusal(withinSuccess: true)` first, in the place of `Failure.refusal`: where that parser takes the reply, the call throws; where it answers `mismatch`, the reply is read as the success it is. The package's failure type declares that initializer. An operation whose reply is empty, and one that streams, does not read the keyword.
+
 ### Streamed replies
 
 Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl` and their other spellings), or as the messages of Amazon's event streams (`application/vnd.amazon.eventstream`), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:

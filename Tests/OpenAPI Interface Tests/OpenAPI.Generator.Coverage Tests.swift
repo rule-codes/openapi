@@ -42,6 +42,14 @@ extension `OpenAPI.Generator.Coverage Tests` {
     }
 
     @Test
+    func `the name a call is signed with is no part of its address`() throws {
+        let signed = "HTTP.Header.Exact<HTTP.Router.Request>(.init(unchecked: \"x-amz-signing-name\"), .init(unchecked: \"other\"))"
+        let coverage = OpenAPI.Generator.Coverage(try Self.output(), sources: [Self.route(".get", "\"orders\"", signed)])
+        #expect(!coverage.missing.contains("GET /orders"))
+        #expect(coverage.foreign.isEmpty)
+    }
+
+    @Test
     func `routes written by hand are compared by method and path, whatever they call a parameter`() throws {
         let coverage = OpenAPI.Generator.Coverage(
             try Self.output(),

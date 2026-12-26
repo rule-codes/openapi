@@ -139,7 +139,7 @@ extension OpenAPI.Generator.Coverage.Route {
         }
         if part.hasPrefix("HTTP.Header.Exact<") {
             let texts = Self.strings(in: part)
-            if texts.count == 2 { header = (texts[0], texts[1]) }
+            if texts.count == 2, texts[0] != "x-amz-signing-name" { header = (texts[0], texts[1]) }
         } else if part.hasPrefix("HTTP.Body.form("), let marks = part.firstRange(of: "marks: [") {
             var texts = Self.strings(in: part[marks.upperBound...])[...]
             while let name = texts.popFirst(), let value = texts.popFirst() { query.append((name, value)) }

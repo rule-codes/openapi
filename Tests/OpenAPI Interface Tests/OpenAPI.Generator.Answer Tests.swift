@@ -44,6 +44,15 @@ extension `OpenAPI.Generator.Answer Tests` {
         #expect(!text.contains("getReply"))
     }
 
+    @Test(arguments: [true, false])
+    func `a success that may hold an error is asked for its refusal first, where the description says so`(isStated: Bool) throws {
+        let output = try `OpenAPI Interface Tests`.output(
+            paths: #"{"/order": {"put": {"x-refused-success": \#(isStated), "responses": {\#(Self.status("200", Self.order))}}}}"#,
+            schemas: #"{"Order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
+        )
+        #expect(Self.text(output).contains(".init(Shop.Order.reply, or: Shop.Failure.Refusal(withinSuccess: true))") == isStated)
+    }
+
     @Test
     func `a reply that may be null is optional, and an open value holds null itself`() throws {
         let string = try Self.output(Self.status("200", #""content": {"application/json": {"schema": {"type": ["string", "null"]}}}"#))

@@ -665,12 +665,13 @@ extension OpenAPI.Generator.Contracts {
             if let headers = call.answer.coder {
                 reply += "\n    public static var headers: \(headers.type) { \(headers.value) }\n"
             }
-        } else if let coder = call.answer.coder {
+        } else if let coder = call.answer.coder ?? (call.route.refusesSuccess ? call.answer.own : nil) {
             let failure = "\(profile.namespace).Failure"
+            let refusal = call.route.refusesSuccess ? "\(failure).Refusal(withinSuccess: true)" : "\(failure).refusal"
             reply = """
 
                     public static var reply: HTTP.Reply.Answer<\(coder.type), \(failure).Refusal> {
-                        .init(\(coder.value), or: \(failure).refusal)
+                        .init(\(coder.value), or: \(refusal))
                     }
 
                 """
