@@ -102,7 +102,7 @@ extension OpenAPI.Generator.Support {
             ("HTTP_Router_XML", has("HTTP.Reply.XML<"), has("HTTP.Body.XML(") || has("HTTP.Reply.XML<")),
             ("XML", offersXML, namesXML),
             ("Interface", true, isContract),
-            ("JSON", codes || namesJSON, isJSON || namesJSON),
+            ("JSON", codes || namesJSON, isJSON || namesJSON || has(", end: .part(")),
             ("JSON_Macros", true, has("@Coded(")),
         ]
         let isRead = isJSON || has("@Coded(") || has(".coder")

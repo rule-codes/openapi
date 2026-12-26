@@ -194,6 +194,9 @@ extension `OpenAPI.Generator.Stream Tests` {
         let markup = Self.text(try Self.output(paths(#", "x-parts": "application/xml""#)))
         #expect(markup.contains(#"[\#(layouts), "held": .init(payload: .value("Whole"))]"#))
         #expect(markup.contains("public static var parts: HTTP.Reply.Stream.Parts<Part> { .markup(Part.markup) }"))
+        #expect(!markup.contains("import JSON\n"))
+        let ended = Self.text(try Self.output(paths(#", "x-parts": "application/xml""#), ["GET /tail": .init(end: .part("event", ["note"]))]))
+        #expect(ended.contains("\nimport JSON\n"))
     }
 
     @Test
