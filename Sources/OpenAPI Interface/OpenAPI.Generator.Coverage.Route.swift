@@ -45,10 +45,27 @@ extension OpenAPI.Generator.Coverage.Route {
             guard line.contains(opening), line.hasSuffix("{") else { continue }
             var route = Self()
             route.isStream = isStream
-            while let part = lines.next()?.drop(while: \.isWhitespace), part != "}" { route.read(part) }
+            while var part = lines.next()?.drop(while: \.isWhitespace), part != "}" {
+                while depth(of: part) > 0, let rest = lines.next() { part += rest.drop(while: \.isWhitespace) }
+                route.read(part)
+            }
             if route.method != nil { routes.append(route) }
         }
         return routes
+    }
+
+    private static func depth(of text: Substring) -> Int {
+        var depth = 0
+        var isQuoted = false
+        for character in text {
+            switch character {
+            case "\"": isQuoted.toggle()
+            case "(" where !isQuoted: depth += 1
+            case ")" where !isQuoted: depth -= 1
+            default: break
+            }
+        }
+        return depth
     }
 
     static func pattern(of text: String) -> String {

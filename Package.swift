@@ -26,6 +26,7 @@ let package = Package(
         ),
     ],
     dependencies: [
+        .package(url: "https://github.com/rule-codes/amazon-event-stream", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/ietf-rfc-8259",
             branch: "main",
@@ -70,6 +71,7 @@ let package = Package(
             url: "https://github.com/rule-codes/http-router",
             branch: "main",
             traits: [
+                .trait(name: "AmazonEventStream", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Either", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Form", condition: .when(traits: ["Compiled"])),
                 .trait(name: "Interface", condition: .when(traits: ["Compiled"])),
@@ -282,6 +284,7 @@ let package = Package(
             dependencies: [
                 .target(name: "OpenAPI Interface"),
                 .target(name: "Shop"),
+                .product(name: "Amazon Event Stream", package: "amazon-event-stream", condition: .when(traits: ["Compiled"])),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),

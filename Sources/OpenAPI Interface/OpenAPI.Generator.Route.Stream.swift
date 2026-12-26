@@ -13,6 +13,10 @@ extension OpenAPI.Generator.Route {
         let mark: Mark?
 
         let isAlone: Bool
+
+        let isMarkup: Bool
+
+        let layouts: [Layout]
     }
 }
 
@@ -26,7 +30,11 @@ extension OpenAPI.Generator.Route.Stream {
 
     var accept: String { "HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: \(Name.literal(media))))" }
 
-    var text: String { ".init(.\(kind.rawValue)\(end.map { ", end: \($0.text)" } ?? ""))" }
+    var text: String {
+        let stated = layouts.isEmpty ? "" : "([\(layouts.map(\.text).joined(separator: ", "))])"
+        let framing = kind == .messages && layouts.isEmpty ? "messages()" : "\(kind.rawValue)\(stated)"
+        return ".init(.\(framing)\(end.map { ", end: \($0.text)" } ?? ""))"
+    }
 }
 
 extension OpenAPI.Generator.Route.Stream {
@@ -41,7 +49,7 @@ extension OpenAPI.Generator.Route.Stream {
         typealias Kind = OpenAPI.Generator.Profile.Stream.Kind
         guard stated?.isOmitted != true else { return .none }
         let offered = contents.lazy.flatMap { $0 }.compactMap { type, media in Kind(media: type).map { (type, media, $0) } }
-            .first { stated?.kind == nil || ($0.2 == .lines) == (stated?.kind == .lines) }
+            .first { stated?.kind == nil || $0.2.media == stated?.kind?.media }
         guard stated != nil || offered != nil else { return .none }
         guard var kind = stated?.kind ?? offered?.2 else { return .refused(.unstated) }
         var schema = offered?.1.schema
@@ -55,6 +63,7 @@ extension OpenAPI.Generator.Route.Stream {
         if kind == .events, stated?.kind == nil, try schemas.isEvent(schema) { kind = .named }
         let mark = try Mark(stated?.mark, parameters, body, &schemas)
         if mark == nil, stated?.mark != nil { return .refused(.unknown) }
+        let isMarkup = kind == .messages && offered?.1.extensions["x-parts"]?.string.map(OpenAPI.Generator.Raw.isXML) == true
         let isAlone = offered != nil && contents.allSatisfy { $0.names.allSatisfy { Kind(media: $0) != nil } }
         return .stream(
             Self(
@@ -63,7 +72,9 @@ extension OpenAPI.Generator.Route.Stream {
                 schema: schema,
                 end: stated?.end,
                 mark: mark,
-                isAlone: isAlone
+                isAlone: isAlone,
+                isMarkup: isMarkup,
+                layouts: kind == .messages ? try schemas.layouts(schema, isMarkup: isMarkup) : []
             )
         )
     }

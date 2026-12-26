@@ -146,6 +146,16 @@
         }}}
       }
     },
+    "/tail": {
+      "get": {
+        "responses": {"200": {"description": "", "content": {"application/vnd.amazon.eventstream": {"schema": {"$ref": "#/components/schemas/tail"}}}}}
+      }
+    },
+    "/selection": {
+      "post": {
+        "responses": {"200": {"description": "", "content": {"application/vnd.amazon.eventstream": {"x-parts": "application/xml", "schema": {"$ref": "#/components/schemas/selection"}}}}}
+      }
+    },
     "/alerts": {
       "get": {
         "responses": {"200": {"description": "", "content": {"text/event-stream": {"schema": {"oneOf": [
@@ -248,6 +258,18 @@
         "owner": {"oneOf": [{"type": "string", "format": "uuid"}, {"type": "integer"}]},
         "extra": {}
       }},
+      "tail": {"oneOf": [
+        {"type": "object", "required": ["line"], "additionalProperties": false, "properties": {"line": {"$ref": "#/components/schemas/answer"}}}
+      ]},
+      "selection": {"oneOf": [
+        {"type": "object", "required": ["Records"], "additionalProperties": false, "properties": {"Records": {"$ref": "#/components/schemas/records"}}},
+        {"type": "object", "required": ["Stats"], "additionalProperties": false, "properties": {"Stats": {"$ref": "#/components/schemas/stats"}}},
+        {"type": "object", "required": ["End"], "additionalProperties": false, "properties": {"End": {"$ref": "#/components/schemas/end"}}}
+      ]},
+      "records": {"type": "object", "properties": {"Payload": {"type": "string", "format": "byte", "x-event": "payload"}, "Part": {"type": "integer", "x-event": "header"}}},
+      "stats": {"type": "object", "properties": {"Details": {"$ref": "#/components/schemas/scan", "x-event": "payload", "xml": {"name": "Scan"}}}},
+      "scan": {"type": "object", "properties": {"Read": {"type": "integer"}}},
+      "end": {"type": "object", "additionalProperties": false},
       "answer": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, "done": {"type": "boolean"}}},
       "event": {"anyOf": [{"$ref": "#/components/schemas/order"}, {"$ref": "#/components/schemas/buyer"}, {"$ref": "#/components/schemas/attachment"}]}
     }

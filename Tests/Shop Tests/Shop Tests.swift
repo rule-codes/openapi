@@ -1,4 +1,5 @@
 #if Compiled
+    import Amazon_Event_Stream
     import Byte
     import File_System
     import Form
@@ -255,12 +256,16 @@
         }
 
         static func shop(replying text: String, as type: String) -> Shop.Path {
+            shop(replying: text.utf8.map(Byte.init(bitPattern:)), as: type)
+        }
+
+        static func shop(replying bytes: [Byte], as type: String) -> Shop.Path {
             Shop.Path(
                 Shop.API(sending: { (_: HTTP.Router.Request) async throws(Shop.Failure) in
                     .init(
                         status: .ok,
                         headers: [HTTP.Field(name: .contentType, value: .init(unchecked: type))],
-                        content: text.utf8.map(Byte.init(bitPattern:))
+                        content: bytes
                     )
                 })
             )
@@ -282,6 +287,33 @@
             let progress = Self.shop(replying: "{\"text\":\"a\"}\n{\"text\":\"b\",\"done\":true}\n", as: "application/x-ndjson").order("1").progress
             for try await line in try await progress.getStream() { lines.append(line) }
             #expect(lines == [.init(text: "a"), .init(text: "b", done: true)])
+        }
+
+        @Test
+        func `the messages of an event stream are typed parts, in JSON and in XML`() async throws {
+            typealias Event = Amazon.EventStream.Event
+            let bytes = { (events: [Event]) in try events.flatMap { try $0.message.bytes() } }
+            let text = { (text: String) in text.utf8.map(Byte.init(bitPattern:)) }
+            let type = "application/vnd.amazon.eventstream"
+
+            var lines: [Shop.Tail] = []
+            let tail = try bytes([.event("line", payload: text(#"{"text":"a"}"#)), .event("later", payload: text("{}"))])
+            for try await line in try await Self.shop(replying: tail, as: type).tail.get() { lines.append(line) }
+            #expect(lines == [.line(.init(text: "a")), .other(["later": [:]])])
+
+            var parts: [Shop.Selection] = []
+            let selection = try bytes([
+                .event("Records", headers: [.init("Part", .integer(2))], payload: text("a,b")),
+                .event("Stats", payload: text("<Scan><Read>7</Read></Scan>")), .event("End"),
+            ])
+            for try await part in try await Self.shop(replying: selection, as: type).selection.create() { parts.append(part) }
+            #expect(parts.count == 3)
+            #expect(parts.first == .records(.init(payload: .init(bytes: text("a,b")), part: 2)))
+            #expect(parts.dropFirst().first == .stats(.init(details: .init(read: 7))))
+
+            let refused = try bytes([.exception("throttlingException", payload: text("{}"))])
+            var iterator = try await Self.shop(replying: refused, as: type).tail.get().makeAsyncIterator()
+            await #expect(throws: Shop.Failure.self) { try await iterator.next() }
         }
     }
 #endif

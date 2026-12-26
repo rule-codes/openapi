@@ -1,24 +1,19 @@
 #if Compiled
+    public import HTTP
+    public import HTTP_Router_Stream
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Counter: Sendable {
+        public struct Selection: Sendable {
             package let contract: ShopContracts.API
-            package let counterId: UInt64
         }
     }
 
     extension Shop.Path {
-        public func counter(_ counterId: UInt64) -> Shop.Path.Counter { .init(contract: contract, counterId: counterId) }
+        public var selection: Shop.Path.Selection { .init(contract: contract) }
     }
 
-    extension Shop.Path.Counter {
-        public func update(
-            _ query: ShopContracts.API.Counters.Request.UpdateQuery,
-            _ headers: ShopContracts.API.Counters.Request.UpdateHeaders,
-            _ request: ShopContracts.API.Counters.Request.Update
-        ) async throws(Shop.Failure) -> Shop.Counter {
-            try await self.contract.counters.update(counterId: self.counterId, query, headers, request)
-        }
+    extension Shop.Path.Selection {
+        public func create() async throws(Shop.Failure) -> HTTP.Stream<Shop.Selection, Shop.Failure> { try await self.contract.selection.create() }
     }
 #endif

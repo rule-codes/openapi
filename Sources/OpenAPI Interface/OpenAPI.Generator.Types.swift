@@ -228,7 +228,11 @@ extension OpenAPI.Generator.Types {
     }
 
     private mutating func isNamed(_ shape: Shape) throws(OpenAPI.Error) -> Bool {
-        if shape.properties.isEmpty { return try schemas.alternatives(shape).members.count > 1 }
+        if shape.properties.isEmpty {
+            let members = try schemas.alternatives(shape).members
+            if members.count > 1 { return true }
+            return try schemas.tags(members) != nil
+        }
         return shape.kind == .object
     }
 
@@ -283,7 +287,8 @@ extension OpenAPI.Generator.Types {
         _ body: inout [String],
         _ used: inout Set<String>
     ) throws(OpenAPI.Error) -> String {
-        if members.count == 1 { return try type(members[0], named: property, in: holder, encoding, &body, &used) }
+        let isTagged = try schemas.tags(members) != nil
+        if members.count == 1, encoding.isForm || !isTagged { return try type(members[0], named: property, in: holder, encoding, &body, &used) }
         if shape.expands, members.count == 2, try schemas.kind(members[0]) == .string {
             return "\(space).Expandable<\(try type(members[1], named: property, in: holder, encoding, &body, &used))>"
         }

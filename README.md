@@ -60,7 +60,7 @@ Shop.origin(region: "us")     // "https://api.us.shop.example"
 
 ### Streamed replies
 
-Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl` and their other spellings), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
+Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl` and their other spellings), or as the messages of Amazon's event streams (`application/vnd.amazon.eventstream`), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
 
 ```swift
 let whole = try await openai.chat.completions.create(messages: messages, model: model)
@@ -90,6 +90,16 @@ What the description tells only in prose the profile states in `"streams"`, by o
 - `end`: the word that ends the stream, or the property and the value (or values) by which the last part is known. A stream that stops before it is cut and throws. Without `end`, the stream ends where the vendor closes it.
 - `switch`: the property that switches the stream on, where it is not `stream`; with a value of its own, the whole call sends nothing.
 - `false`: no streamed call is written.
+
+The part of `application/vnd.amazon.eventstream` is a union (`oneOf`) of objects with one required property and no other: the event's name, with the event as its value. The description says with keywords of its own what the media type leaves open:
+
+| Where | Keyword | Meaning |
+|---|---|---|
+| a property of an event | `"x-event": "payload"` | it is the message's whole payload: the bytes themselves where its format is `byte`, text where it is a string, else a document |
+| a property of an event | `"x-event": "header"` | it is the message's header of that name |
+| the media type | `"x-parts": "application/xml"` | the documents are XML; without it they are JSON |
+
+An event without `payload` is itself the document. An exception and an error in the stream throw. `end` names the last event as `{"event": "End"}`. The vendor's package then also takes the trait `AmazonEventStream` of http-router, and `XML` where the documents are XML.
 
 A stream whose parts have no type is a gap, which `coverage` lists, and so is a streamed call that the sources do not hold, as `POST /chat (stream)`. That key also names the call in `"operations"`. The vendor's package takes the product `HTTP Router Stream` of http-router with the traits `Stream`, `Interface` and `JSON`.
 

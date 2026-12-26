@@ -1,21 +1,24 @@
 #if Compiled
-    public import Coder
-    public import IETF_RFC_9562
     public import Shop_Types
 
-    extension Shop.Path.Order {
-        public struct Note: Sendable {
+    extension Shop.Path {
+        public struct Counter: Sendable {
             package let contract: ShopContracts.API
-            package let orderId: String
-            package let noteId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>
+            package let counterId: UInt64
         }
     }
 
-    extension Shop.Path.Order {
-        public func note(_ noteId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) -> Shop.Path.Order.Note { .init(contract: contract, orderId: orderId, noteId: noteId) }
+    extension Shop.Path {
+        public func counter(_ counterId: UInt64) -> Shop.Path.Counter { .init(contract: contract, counterId: counterId) }
     }
 
-    extension Shop.Path.Order.Note {
-        public func get() async throws(Shop.Failure) -> String { try await self.contract.orders.notes.get(orderId: self.orderId, noteId: self.noteId) }
+    extension Shop.Path.Counter {
+        public func update(
+            _ query: ShopContracts.API.Counters.Request.UpdateQuery,
+            _ headers: ShopContracts.API.Counters.Request.UpdateHeaders,
+            _ request: ShopContracts.API.Counters.Request.Update
+        ) async throws(Shop.Failure) -> Shop.Counter {
+            try await self.contract.counters.update(counterId: self.counterId, query, headers, request)
+        }
     }
 #endif

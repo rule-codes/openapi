@@ -7,6 +7,8 @@ extension OpenAPI.Generator.Profile.Stream {
         case named
 
         case lines
+
+        case messages
     }
 }
 
@@ -23,10 +25,20 @@ extension OpenAPI.Generator.Profile.Stream.Kind {
             self = .events
         } else if Self.lined.contains(essence) {
             self = .lines
+        } else if essence == Self.eventStream {
+            self = .messages
         } else {
             return nil
         }
     }
 
-    var media: String { self == .lines ? "application/x-ndjson" : "text/event-stream" }
+    private static let eventStream = "application/vnd.amazon.eventstream"
+
+    var media: String {
+        switch self {
+        case .events, .named: "text/event-stream"
+        case .lines: "application/x-ndjson"
+        case .messages: Self.eventStream
+        }
+    }
 }

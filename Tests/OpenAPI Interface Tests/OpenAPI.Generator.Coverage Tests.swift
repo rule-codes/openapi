@@ -100,4 +100,21 @@ extension `OpenAPI.Generator.Coverage Tests` {
         )
         #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
     }
+
+    @Test
+    func `a part of a route that takes several lines is read as one`() throws {
+        let output = try Shop.output(paths: #"{"/orders": {"put": \#(Shop.operation())}}"#)
+        let route = """
+            extension Shop.API.Orders.Replace: HTTP.Acknowledged {
+                public static var route: HTTP.Route<Input> {
+                    .put
+                    "orders"
+                    HTTP.Body.Coded(
+                        HTTP.Body.XML(Shop.Order.markup, as: XML.Tag("Order(s"))
+                    )
+                }
+            }
+            """
+        #expect(OpenAPI.Generator.Coverage(output, sources: [route]).description.isEmpty)
+    }
 }

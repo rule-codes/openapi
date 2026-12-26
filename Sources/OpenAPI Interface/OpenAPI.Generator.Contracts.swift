@@ -390,8 +390,9 @@ extension OpenAPI.Generator.Contracts {
         guard let stream = route.streamed else { return }
         let (name, streamSymbol) = (draft.streamed ?? draft.name, streamed ?? symbol)
         var used: Set<String> = []
-        let part = try types.type(stream.schema, named: streamSymbol, in: "\(full).\(written.reply)", .json, &written.replies, &used)
-        if !part.hasPrefix("\(profile.namespace).") { written.codes = true }
+        let encoding = stream.isMarkup ? OpenAPI.Generator.Encoding.xml : .json
+        let part = try types.type(stream.schema, named: streamSymbol, in: "\(full).\(written.reply)", encoding, &written.replies, &used)
+        if !stream.isMarkup, !part.hasPrefix("\(profile.namespace).") { written.codes = true }
         add(name, streamSymbol, part, .stream(part, or: failure))
     }
 
@@ -578,6 +579,9 @@ extension OpenAPI.Generator.Contracts {
         var reply = ""
         if let stream = call.stream {
             reply = "\n    public static var stream: HTTP.Reply.Stream { \(stream.text) }\n"
+            if stream.isMarkup {
+                reply += "\n    public static var parts: HTTP.Reply.Stream.Parts<Part> { .markup(Part.markup) }\n"
+            }
         } else if let coder = call.answer.coder {
             let failure = "\(profile.namespace).Failure"
             reply = """

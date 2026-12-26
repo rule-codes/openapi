@@ -1,14 +1,13 @@
 #if Compiled
     public import Shop_Types
 
-    extension Shop.Path.Order {
-        public struct Notes: Sendable {
+    extension Shop.Path {
+        public struct Raw: Sendable {
             package let contract: ShopContracts.API
-            package let orderId: String
         }
     }
 
-    extension Shop.Path.Order {
-        public var notes: Shop.Path.Order.Notes { .init(contract: contract, orderId: orderId) }
+    extension Shop.Path {
+        public var raw: Shop.Path.Raw { .init(contract: contract) }
     }
 #endif

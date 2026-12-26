@@ -169,4 +169,30 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(Self.text(output).contains("public func create(question: String, stream: Bool)"))
         #expect(output.record.operations.count == 1)
     }
+
+    @Test
+    func `the messages of an event stream state where a payload and a header stand`() throws {
+        let event = { (name: String, properties: String) in
+            #"{"type": "object", "required": ["\#(name)"], "additionalProperties": false, "properties": {"\#(name)": {"type": "object", "properties": {\#(properties)}}}}"#
+        }
+        let events = [
+            event("plain", #""a": {"type": "string"}"#),
+            event("raw", #""body": {"type": "string", "format": "byte", "x-event": "payload"}, "size": {"type": "integer", "x-event": "header"}"#),
+            event("note", #""text": {"type": "string", "x-event": "payload"}"#),
+            event("held", ##""whole": {"$ref": "#/components/schemas/Whole", "x-event": "payload", "xml": {"name": "Whole"}}"##),
+        ]
+        let schema = #"{"oneOf": [\#(events.joined(separator: ", "))]}"#
+        let paths = { (extra: String) in
+            #"{"/tail": {"get": {"responses": {"200": {"description": "", "content": {"application/vnd.amazon.eventstream": {"schema": \#(schema)\#(extra)}}}}}}}"#
+        }
+        let output = try Self.output(paths(""), ["GET /tail": .init(end: .part("event", ["note"]))])
+        let layouts = #""raw": .init(payload: .bytes("body"), headers: ["size"]), "note": .init(payload: .text("text"))"#
+        #expect(Self.text(output).contains(#".init(.messages([\#(layouts), "held": .init(payload: .value("whole"))]), end: .part("event", ["note"]))"#))
+        #expect(!Self.text(output).contains("static var parts"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).description.isEmpty)
+
+        let markup = Self.text(try Self.output(paths(#", "x-parts": "application/xml""#)))
+        #expect(markup.contains(#"[\#(layouts), "held": .init(payload: .value("Whole"))]"#))
+        #expect(markup.contains("public static var parts: HTTP.Reply.Stream.Parts<Part> { .markup(Part.markup) }"))
+    }
 }
