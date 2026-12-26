@@ -91,7 +91,11 @@ extension OpenAPI.Generator.Output {
         guard let module else { return text }
         let line = "public import \(module)\n"
         guard !text.hasPrefix(line), !text.contains("\n\(line)") else { return text }
-        return line + (text.hasPrefix("import ") || text.hasPrefix("public import ") ? "" : "\n") + text
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        let imports = lines.prefix { $0.hasPrefix("import ") || $0.hasPrefix("public import ") }
+        guard !imports.isEmpty else { return line + "\n" + text }
+        let place = imports.firstIndex { $0.split(separator: " ").last.map { module < $0 } ?? false } ?? imports.endIndex
+        return (lines[..<place] + ["public import \(module)"] + lines[place...]).joined(separator: "\n")
     }
 
     private static func exports(_ modules: some Swift::Sequence<String>) -> String {

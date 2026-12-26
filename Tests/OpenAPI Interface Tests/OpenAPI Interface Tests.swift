@@ -423,6 +423,21 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `the import of a namespace's own module stands in the order of the others`() throws {
+        let place = ##"{"oneOf": [{"type": "string"}, {"type": "integer"}]}"##
+        let order = ##"{"type": "object", "properties": {"place": \##(place)}}"##
+        let output = try Self.output(
+            paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
+            schemas: ##"{"order": \##(order)}"##,
+            profile: .init(namespace: "Shop", outer: "Shop Publications")
+        )
+        let support = try #require(output.modules().first?.files["Support"])
+        let imports = support.split(separator: "\n").filter { $0.hasPrefix("public import ") }
+        #expect(imports.count > 1)
+        #expect(imports == imports.sorted())
+    }
+
+    @Test
     func `only the property that closes a loop of types is stored indirectly`() throws {
         let output = try Self.output(
             paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
