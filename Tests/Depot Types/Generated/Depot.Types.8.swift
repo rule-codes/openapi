@@ -2,6 +2,7 @@
     public import Coder
     public import Decimal
     import Form_Decimal
+    import Form_XML
     public import XML
 
     extension Depot {
@@ -21,12 +22,12 @@
             .init(
                 read: { (xml: XML) throws(XML.Error) in
                     Self(
-                        value: try XML.Member(text: Depot.markup(of: Coder::Coder.Text<Decimal::Decimal.Format128>.self)).required(in: xml),
+                        value: try XML.Member(text: XML.Coder(form: Coder::Coder.Text<Decimal::Decimal.Format128>.self)).required(in: xml),
                         currency: try XML.Member(attribute: "currency", String.markup).required(in: xml)
                     )
                 },
                 write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member(text: Depot.markup(of: Coder::Coder.Text<Decimal::Decimal.Format128>.self)).write(value.value, into: &xml)
+                    try XML.Member(text: XML.Coder(form: Coder::Coder.Text<Decimal::Decimal.Format128>.self)).write(value.value, into: &xml)
                     try XML.Member(attribute: "currency", String.markup).write(value.currency, into: &xml)
                 }
             )

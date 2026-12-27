@@ -4,6 +4,7 @@
     public import Depot_Types
     public import Form
     public import Form_Macros
+    import Form_XML
     public import GS1_General_Specifications_Standard
     import GS1_General_Specifications_Standard_Form
     public import HTTP
@@ -282,14 +283,14 @@
             .init(
                 read: { (xml: XML) throws(XML.Error) in
                     Self(
-                        barcode: try XML.Member("Barcode", Depot.markup(of: Coder::Coder.Text<GS1.GeneralSpecificationsStandard.GTIN>.self)).optional(in: xml),
+                        barcode: try XML.Member("Barcode", XML.Coder(form: Coder::Coder.Text<GS1.GeneralSpecificationsStandard.GTIN>.self)).optional(in: xml),
                         words: try XML.Member("Words", String.markup).optional(in: xml),
                         page: try XML.Member("Page", Int32.markup).optional(in: xml),
                         size: try XML.Member("Size", Int32.markup).optional(in: xml)
                     )
                 },
                 write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member("Barcode", Depot.markup(of: Coder::Coder.Text<GS1.GeneralSpecificationsStandard.GTIN>.self)).write(value.barcode, into: &xml)
+                    try XML.Member("Barcode", XML.Coder(form: Coder::Coder.Text<GS1.GeneralSpecificationsStandard.GTIN>.self)).write(value.barcode, into: &xml)
                     try XML.Member("Words", String.markup).write(value.words, into: &xml)
                     try XML.Member("Page", Int32.markup).write(value.page, into: &xml)
                     try XML.Member("Size", Int32.markup).write(value.size, into: &xml)

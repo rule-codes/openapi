@@ -1,5 +1,6 @@
 #if Compiled
     import Form_IETF_RFC_4648
+    import Form_XML
     public import IETF_RFC_4648
     public import XML
 
@@ -88,7 +89,7 @@
                         kind: try XML.Member(attribute: XML.Tag("type", prefix: "xsi", namespace: "http://www.w3.org/2001/XMLSchema-instance"), Shop.Grant.Kind.markup).required(in: xml),
                         tags: try XML.Member("TagSet", XML.Coder.list("Tag", String.markup)).optional(in: xml),
                         parts: try XML.Member(each: "Part", Int64.markup).optional(in: xml),
-                        seal: try XML.Member("Seal", Shop.markup(of: IETF.RFC.`4648`.Base64.Bytes.self)).optional(in: xml),
+                        seal: try XML.Member("Seal", XML.Coder(form: IETF.RFC.`4648`.Base64.Bytes.self)).optional(in: xml),
                         filter: try XML.Member("Filter", Shop.Grant.Filter.markup).optional(in: xml),
                         parent: try XML.Member("Parent", Shop.Nested<Shop.Grant>.markup).optional(in: xml)
                     )
@@ -97,7 +98,7 @@
                     try XML.Member(attribute: XML.Tag("type", prefix: "xsi", namespace: "http://www.w3.org/2001/XMLSchema-instance"), Shop.Grant.Kind.markup).write(value.kind, into: &xml)
                     try XML.Member("TagSet", XML.Coder.list("Tag", String.markup)).write(value.tags, into: &xml)
                     try XML.Member(each: "Part", Int64.markup).write(value.parts, into: &xml)
-                    try XML.Member("Seal", Shop.markup(of: IETF.RFC.`4648`.Base64.Bytes.self)).write(value.seal, into: &xml)
+                    try XML.Member("Seal", XML.Coder(form: IETF.RFC.`4648`.Base64.Bytes.self)).write(value.seal, into: &xml)
                     try XML.Member("Filter", Shop.Grant.Filter.markup).write(value.filter, into: &xml)
                     try XML.Member("Parent", Shop.Nested<Shop.Grant>.markup).write(value.parent, into: &xml)
                 }

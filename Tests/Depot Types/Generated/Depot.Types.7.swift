@@ -2,6 +2,7 @@
     public import Coder
     import Form_IETF_RFC_3339
     import Form_IETF_RFC_3986
+    import Form_XML
     public import GS1_General_Specifications_Standard
     import GS1_General_Specifications_Standard_Form
     public import IETF_RFC_3339
@@ -75,10 +76,10 @@
                     Self(
                         title: try XML.Member("Title", String.markup).required(in: xml),
                         price: try XML.Member("Price", Depot.AmountType.markup).required(in: xml),
-                        barcode: try XML.Member("Barcode", Depot.markup(of: Coder::Coder.Text<GS1.GeneralSpecificationsStandard.GTIN>.self)).optional(in: xml),
+                        barcode: try XML.Member("Barcode", XML.Coder(form: Coder::Coder.Text<GS1.GeneralSpecificationsStandard.GTIN>.self)).optional(in: xml),
                         condition: try XML.Member("Condition", Depot.ItemType.Condition.markup).optional(in: xml),
-                        listed: try XML.Member("Listed", Depot.markup(of: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>.self)).optional(in: xml),
-                        picture: try XML.Member(each: "Picture", Depot.markup(of: Coder::Coder.Text<IETF.RFC.`3986`.URI>.self)).optional(in: xml),
+                        listed: try XML.Member("Listed", XML.Coder(form: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>.self)).optional(in: xml),
+                        picture: try XML.Member(each: "Picture", XML.Coder(form: Coder::Coder.Text<IETF.RFC.`3986`.URI>.self)).optional(in: xml),
                         part: try XML.Member(each: "Part", Depot.ItemType.markup).optional(in: xml),
                         kept: try XML.Member("Kept", Depot.Nested<Depot.ItemType>.markup).optional(in: xml),
                         extra: try XML.Member("Extra", XML.markup).optional(in: xml),
@@ -87,11 +88,11 @@
                 },
                 write: { (value: Self, xml: inout XML) throws(XML.Error) in
                     try XML.Member("Title", String.markup).write(value.title, into: &xml)
-                    try XML.Member("Barcode", Depot.markup(of: Coder::Coder.Text<GS1.GeneralSpecificationsStandard.GTIN>.self)).write(value.barcode, into: &xml)
+                    try XML.Member("Barcode", XML.Coder(form: Coder::Coder.Text<GS1.GeneralSpecificationsStandard.GTIN>.self)).write(value.barcode, into: &xml)
                     try XML.Member("Price", Depot.AmountType.markup).write(value.price, into: &xml)
                     try XML.Member("Condition", Depot.ItemType.Condition.markup).write(value.condition, into: &xml)
-                    try XML.Member("Listed", Depot.markup(of: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>.self)).write(value.listed, into: &xml)
-                    try XML.Member(each: "Picture", Depot.markup(of: Coder::Coder.Text<IETF.RFC.`3986`.URI>.self)).write(value.picture, into: &xml)
+                    try XML.Member("Listed", XML.Coder(form: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>.self)).write(value.listed, into: &xml)
+                    try XML.Member(each: "Picture", XML.Coder(form: Coder::Coder.Text<IETF.RFC.`3986`.URI>.self)).write(value.picture, into: &xml)
                     try XML.Member(each: "Part", Depot.ItemType.markup).write(value.part, into: &xml)
                     try XML.Member("Kept", Depot.Nested<Depot.ItemType>.markup).write(value.kept, into: &xml)
                     try XML.Member("Extra", XML.markup).write(value.extra, into: &xml)

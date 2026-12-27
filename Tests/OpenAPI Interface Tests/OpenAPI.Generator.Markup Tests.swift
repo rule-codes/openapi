@@ -59,7 +59,7 @@ extension `OpenAPI.Generator.Markup Tests` {
         #expect(text.contains(#"tags: try XML.Member("TagSet", XML.Coder.list("Tag", Shop.Tag.markup)).required(in: xml)"#))
         #expect(text.contains(#"parts: try XML.Member(each: "Part", Int64.markup).optional(in: xml)"#))
         #expect(text.contains(#"names: try XML.Member(each: "Names", String.markup).optional(in: xml)"#))
-        #expect(text.contains(#"at: try XML.Member("At", Shop.markup(of: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>.self)).optional(in: xml)"#))
+        #expect(text.contains(#"at: try XML.Member("At", XML.Coder(form: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>.self)).optional(in: xml)"#))
         #expect(text.contains(#"XML.Member("Labels", XML.Coder.entries("entry", key: "k", value: "v", String.markup))"#))
         #expect(text.contains("public import XML\n"))
         #expect(!text.contains("@Coded("))

@@ -85,6 +85,7 @@ extension OpenAPI.Generator.Support {
             ("Form", namesForm, namesForm || has(", in: .dotted")),
             ("Form_JSON", true, has("JSON.Text<")),
             ("Form_Macros", true, has("@Form(")),
+            ("Form_XML", false, has("XML.Coder(form: ")),
             ("HTTP", true, has("HTTP.")),
             (
                 "HTTP_Router", hasMultipart || hasHeaders || hasMedia,
@@ -110,7 +111,7 @@ extension OpenAPI.Generator.Support {
             ("JSON_Macros", true, has("@Coded(")),
         ]
         let isRead = isJSON || has("GraphQL.") || has("@Coded(") || has(".coder")
-        let isForm = has("@Form(") || has(".markup(of: ") || has("HTTP.Segment.form(") || has(".fields") || has("Joined<") || has("JoinedValue<")
+        let isForm = has("@Form(") || has("XML.Coder(form: ") || has("HTTP.Segment.form(") || has(".fields") || has("Joined<") || has("JoinedValue<")
         var stated: [String: Bool] = [:]
         for format in formats where has(format.type) {
             guard let modules = format.modules else { continue }

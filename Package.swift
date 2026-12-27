@@ -89,6 +89,7 @@ let package = Package(
                 .trait(name: "IETF_RFC_6570", condition: .when(traits: ["Compiled"])),
                 .trait(name: "IETF_RFC_791", condition: .when(traits: ["Compiled"])),
                 .trait(name: "ISO_4217", condition: .when(traits: ["Compiled"])),
+                .trait(name: "XML", condition: .when(traits: ["Compiled"])),
             ]
         ),
         .package(
@@ -246,6 +247,7 @@ let package = Package(
         .target(
             name: "Shop Types",
             dependencies: [
+                .product(name: "Form XML", package: "form", condition: .when(traits: ["Compiled"])),
                 .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form Macros", package: "form", condition: .when(traits: ["Compiled"])),
@@ -535,6 +537,7 @@ let package = Package(
         .target(
             name: "Depot Types",
             dependencies: [
+                .product(name: "Form XML", package: "form", condition: .when(traits: ["Compiled"])),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
                 .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
                 .product(name: "Decimal", package: "decimal", condition: .when(traits: ["Compiled"])),
@@ -558,6 +561,7 @@ let package = Package(
         .target(
             name: "Depot",
             dependencies: [
+                .product(name: "Form XML", package: "form", condition: .when(traits: ["Compiled"])),
                 .target(name: "Depot Types"),
                 .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
                 .product(name: "Coder Macros", package: "coder", condition: .when(traits: ["Compiled"])),

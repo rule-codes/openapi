@@ -19,7 +19,7 @@ extension OpenAPI.Generator.Types {
             guard encoding == .xml, profile.known.contains(where: { $0.type == type }) else {
                 return encoding.coder(type)
             }
-            return "\(space).markup(of: \(type).self)"
+            return "XML.Coder(form: \(type).self)"
         }
         let shape = try schemas.shape(schema)
         if shape.properties.isEmpty {

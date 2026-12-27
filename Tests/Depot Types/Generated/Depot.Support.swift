@@ -1,35 +1,9 @@
 #if Compiled
-    public import Form
     public import XML
 
     extension Depot {
         public static func origin() -> String {
             "https://api.depot.example/soap"
-        }
-    }
-
-    extension Depot {
-        public static func markup<Value: Form.Coded & Sendable>(of _: Value.Type) -> XML.Coder<Value> {
-            .init(
-                text: { (text: String) throws(XML.Error) in
-                    var node = Form.Node.value(text)
-                    do throws(Form.Error) {
-                        return try Value.fields.parse(&node)
-                    } catch {
-                        throw .typeMismatch(expected: "\(Value.self)", got: text)
-                    }
-                },
-                write: { (value: Value) throws(XML.Error) in
-                    var node = Form.Node.empty
-                    do throws(Form.Error) {
-                        try Value.fields.serialize(value, into: &node)
-                    } catch {
-                        throw .typeMismatch(expected: "\(Value.self)", got: "a value that has no text")
-                    }
-                    guard case .value(let text) = node else { return "" }
-                    return text
-                }
-            )
         }
     }
 

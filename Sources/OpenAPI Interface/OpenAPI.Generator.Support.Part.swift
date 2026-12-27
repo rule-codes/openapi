@@ -23,8 +23,6 @@ extension OpenAPI.Generator.Support {
         case has
 
         case read
-
-        case markup
     }
 }
 
@@ -41,11 +39,11 @@ extension OpenAPI.Generator.Support.Part {
         case .encoded: "Encoded"
         case .alternatives: "Alternatives"
         case .choices: "Choices"
-        case .has, .read, .markup: nil
+        case .has, .read: nil
         }
     }
 
-    var function: String { self == .has ? "has(" : self == .read ? "read(" : "markup(of: " }
+    var function: String { self == .has ? "has(" : "read(" }
 
     func text(_ space: String) -> String {
         switch self {
@@ -60,7 +58,6 @@ extension OpenAPI.Generator.Support.Part {
         case .choices: Self.choices(space)
         case .has: Self.has(space)
         case .read: Self.read(space)
-        case .markup: Self.markup(space)
         }
     }
 
@@ -241,36 +238,6 @@ extension OpenAPI.Generator.Support.Part {
 
             public func serialize(_ output: borrowing \(space).Looped<Value>, into buffer: inout Form.Node) throws(Form.Error) {
                 try Value.fields.serialize(output.value, into: &buffer)
-            }
-        }
-
-        """
-    }
-
-    private static func markup(_ space: String) -> String {
-        """
-        extension \(space) {
-            public static func markup<Value: Form.Coded & Sendable>(of _: Value.Type) -> XML.Coder<Value> {
-                .init(
-                    text: { (text: String) throws(XML.Error) in
-                        var node = Form.Node.value(text)
-                        do throws(Form.Error) {
-                            return try Value.fields.parse(&node)
-                        } catch {
-                            throw .typeMismatch(expected: "\\(Value.self)", got: text)
-                        }
-                    },
-                    write: { (value: Value) throws(XML.Error) in
-                        var node = Form.Node.empty
-                        do throws(Form.Error) {
-                            try Value.fields.serialize(value, into: &node)
-                        } catch {
-                            throw .typeMismatch(expected: "\\(Value.self)", got: "a value that has no text")
-                        }
-                        guard case .value(let text) = node else { return "" }
-                        return text
-                    }
-                )
             }
         }
 
