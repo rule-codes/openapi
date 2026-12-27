@@ -80,6 +80,17 @@ extension `OpenAPI.Generator.Coverage Tests` {
     }
 
     @Test
+    func `a list that a delete sends is a list, also where raw text is offered beside it`() throws {
+        let list = #"{"schema": {"type": "array", "items": {"type": "string"}}}"#
+        let output = try Shop.output(
+            paths: #"{"/orders": {"delete": {"requestBody": {"content": {"application/yaml": \#(list), "application/json": \#(list)}}, "responses": {"200": {"description": ""}}}}}"#
+        )
+        let written = output.contracts.map(\.element).joined()
+        #expect(written.contains("_ request: [String]") || written.contains("_ request: [Swift.String]"))
+        #expect(!written.contains("_ request: [Byte]"))
+    }
+
+    @Test
     func `a body and a reply without a model are listed`() throws {
         let output = try Shop.output(
             paths: """

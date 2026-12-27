@@ -57,7 +57,7 @@ extension OpenAPI.Generator.Body {
             let encoding = Self.encoding(type, media)
             let schema = media.schema ?? .object(JSON_Schema.Object())
             let shape = try schemas.shape(schema)
-            if shape.properties.isEmpty, [.get, .delete, .head].contains(route.method) { continue }
+            if shape.properties.isEmpty, shape.items == nil, [.get, .delete, .head].contains(route.method) { continue }
             switch encoding {
             case .query?:
                 var asked = shape
