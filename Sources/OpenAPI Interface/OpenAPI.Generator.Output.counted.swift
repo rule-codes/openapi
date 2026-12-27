@@ -110,12 +110,30 @@ extension OpenAPI.Generator.Output {
                         name: "\(owner).Fields.shape(in:)",
                         count: 2,
                         body: "Benchmark.consume(\(owner)<Swift.Int64>.fields.shape(in: &trail))",
-                        setup: "var trail = Form.Shape.Trail()"
+                        setup: ["var trail = Form.Shape.Trail()"]
                     )
                 )
+                if line.contains(".joined(by: ") { calls += joined(owner) }
             }
         }
         return calls
+    }
+
+    private static func joined(_ owner: Substring) -> [Call] {
+        [
+            .init(
+                name: "\(owner).Fields.parse(_:)",
+                count: 2,
+                body: "Benchmark.consume(try? \(owner)<Swift.Int64>.fields.parse(&node))",
+                setup: ["var node = Form.Node.value(\"1,2\")"]
+            ),
+            .init(
+                name: "\(owner).Fields.serialize(_:into:)",
+                count: 0,
+                body: "Benchmark.consume(try? \(owner)<Swift.Int64>.fields.serialize(joined, into: &node))",
+                setup: ["var node = Form.Node.empty", "let joined: \(owner)<Swift.Int64> = [1, 2]"]
+            ),
+        ]
     }
 
     private static func split(_ run: some StringProtocol) -> Int {
@@ -135,7 +153,7 @@ extension OpenAPI.Generator.Output {
     }
 
     private static func text(_ calls: [Call], of module: String) -> String {
-        let imports = (["Benchmark", "Testing", imported(module)] + (calls.contains { $0.setup != nil } ? ["Form"] : [])).sorted()
+        let imports = (["Benchmark", "Testing", imported(module)] + (calls.contains { !$0.setup.isEmpty } ? ["Form"] : [])).sorted()
         let lines = calls.map(\.text)
         var tests: [String] = []
         var rest = ArraySlice(lines)
@@ -163,9 +181,9 @@ extension OpenAPI.Generator.Output {
         let name: String
         let count: Int
         let body: String
-        let setup: String?
+        let setup: [String]
 
-        init(name: String, count: Int, body: String? = nil, setup: String? = nil) {
+        init(name: String, count: Int, body: String? = nil, setup: [String] = []) {
             self.name = name
             self.count = count
             self.body = body ?? "Benchmark.consume(\(name))"
@@ -178,7 +196,7 @@ extension OpenAPI.Generator.Output.Call {
 
     fileprivate var text: String {
         let record = "Self.record(\"\(name)\", expected: \(count)) { \(body) }"
-        guard let setup else { return "        \(record)\n" }
-        return "        do {\n            \(setup)\n            \(record)\n        }\n"
+        guard !setup.isEmpty else { return "        \(record)\n" }
+        return "        do {\n" + (setup + [record]).map { "            \($0)\n" }.joined() + "        }\n"
     }
 }

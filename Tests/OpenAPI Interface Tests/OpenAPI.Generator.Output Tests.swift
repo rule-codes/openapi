@@ -267,6 +267,9 @@ import Testing
         #expect(counted.contains("var trail = Form.Shape.Trail()"))
         #expect(counted.contains("Self.record(\"Shop.Joined.Fields.shape(in:)\", expected: 2)"))
         #expect(counted.contains("Self.record(\"Shop.Encoded.Fields.shape\", expected: 1)"))
+        #expect(counted.contains("Self.record(\"Shop.Joined.Fields.parse(_:)\", expected: 2)"))
+        #expect(counted.contains("let joined: Shop.Joined<Swift.Int64> = [1, 2]"))
+        #expect(counted.contains("Self.record(\"Shop.Joined.Fields.serialize(_:into:)\", expected: 0)"))
     }
 
     @Test
