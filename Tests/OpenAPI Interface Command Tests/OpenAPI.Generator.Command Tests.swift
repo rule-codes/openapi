@@ -270,12 +270,19 @@
         @Test
         func `a further description is joined to the first, also where a placeholder is replaced`() async throws {
             try await Self.inside { vendor in
-                try vendor.describe("/items")
-                try vendor.write(try #require(try vendor.text("openapi.json")), to: "also.json")
                 try vendor.write(
                     #"""
                     {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
-                     "paths": {"/orders": {"get": {"responses": {"200": {"description": ""}}}}},
+                     "paths": {"/items": {"get": {"responses": {"200": {"description": ""}}}}},
+                     "components": {"schemas": {"Order": {"type": "object", "properties": {"id": {"type": "string"}}}}}}
+                    """#,
+                    to: "also.json"
+                )
+                try vendor.write(
+                    #"""
+                    {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
+                     "paths": {"/orders": {"get": {"responses": {"200": {"description": "", "content": {"application/json": {
+                         "schema": {"$ref": "#/components/schemas/Order"}}}}}}}},
                      "components": {"schemas": {"A": {"type": "string", "example": "from-the-vendor"}}}}
                     """#,
                     to: "openapi.json"

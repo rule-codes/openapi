@@ -45,11 +45,8 @@
             let output = try places.generator().written()
             var texts: [String] = []
             for file in try OpenAPI.Generator.Command.Places.files(in: sources) {
-                do throws(File.System.Read.Full.Error) {
-                    texts.append(String(decoding: try file.read.bytes().map(\.underlying), as: UTF8.self))
-                } catch {
-                    throw .file(String(file.path), error)
-                }
+                let bytes = try OpenAPI.Generator.Command.Places.contents(of: String(file.path)).bytes
+                texts.append(String(decoding: bytes.map(\.underlying), as: UTF8.self))
             }
             let coverage = OpenAPI.Generator.Coverage(output, sources: texts)
             guard coverage.isComplete else { throw .incomplete(coverage) }

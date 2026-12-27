@@ -75,7 +75,7 @@ import Testing
             extension Shop {
                 public var orders: Shop.API.Orders { Shop.API.Items(Shop.A.self) }
                 \(made) {
-                    Shop.API.Items()
+                    return
                 }
             }
 
@@ -86,7 +86,7 @@ import Testing
         let text = try #require(modules.last?.files["Contracts.1"])
         #expect(
             text.split(separator: "\n").filter { $0.contains("import ") }.map { String($0) } == [
-                "public import Shop_Contracts_1", "public import Shop_Contracts_2", "public import Shop_Types", below,
+                "public import Shop_Contracts_1", "import Shop_Contracts_2", "public import Shop_Types", below,
             ]
         )
         #expect(text.contains("    public var orders: ShopContracts1.Orders { ShopContracts2.Items(Shop.A.self) }\n"))
@@ -101,7 +101,8 @@ import Testing
         func areas(_ limit: Int) -> [Bool] {
             output.modules(files: 60, types: 1_000_000, contracts: limit).map { $0.files.contains { $0.element.contains("public struct Get") } }
         }
-        #expect(output.modules(files: 60, types: 1_000_000, contracts: text.utf8.count * 2).count == 2)
+        let whole = output.modules(files: 60, types: 1_000_000, contracts: text.utf8.count * 2)
+        #expect(whole.map(\.files.names) == [["Support"], ["Exports", "Contracts", "Contracts.1", "Contracts.2"]])
         #expect(areas(text.utf8.count * 2) == [false, true])
         #expect(areas(text.utf8.count) == [false, true, false])
     }
@@ -122,6 +123,15 @@ import Testing
         let step = output.modules(files: 1, types: 1_000_000, contracts: 1_000_000, calls: 1)[2]
         let text = try #require(step.files["Contracts.1"])
         #expect(text.split(separator: "\n").filter { $0.contains("import ") }.map { String($0) } == imports)
+    }
+
+    @Test
+    func `a step that names a type imports the package that declares the namespace, too`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}", profile: .init(namespace: "Shop", outer: "Shop Publications"))
+        output.types = ["Types.A": "extension Shop {\n    struct A {}\n}\n"]
+        output.contracts = ["Path": "extension Shop {\n    func made(by value: Shop.A)\n}\n"]
+        let text = try #require(output.modules().last?.files["Contracts.1"])
+        #expect(text.hasPrefix("public import Shop_Publications\npublic import Shop_Types\n\nextension Shop {\n"))
     }
 
     @Test
@@ -175,6 +185,8 @@ import Testing
         let joined = "public import Shop_Publications\n\nextension Shop {\n    public struct Joined<Value> {}\n}\n"
         output.apart = ["Joined": "import Byte\npublic import JSON\nimport XML\n\nextension Shop {}\n"]
         #expect(output.modules()[0].files["Joined"] == "import Byte\npublic import JSON\npublic import Shop_Publications\nimport XML\n\nextension Shop {}\n")
+        output.apart = ["Joined": "extension Shop {}\n"]
+        #expect(output.modules()[0].files["Joined"] == "public import Shop_Publications\n\nextension Shop {}\n")
         output.apart = ["Joined": joined]
         let unused = output.modules()
         #expect(unused[0].files["Joined"] == joined)

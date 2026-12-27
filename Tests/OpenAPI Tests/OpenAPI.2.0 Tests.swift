@@ -288,6 +288,20 @@ extension `OpenAPI.2.0 Tests` {
     }
 
     @Test
+    func `a field that a path and its operation both state is one field, the operation's`() throws {
+        func field(_ type: String) -> IETF.RFC.`8259`.Value { ["name": "note", "in": "formData", "type": .string(type), "required": true] }
+        let paths: IETF.RFC.`8259`.Value = [
+            "/orders": ["parameters": [field("integer")], "post": ["parameters": [field("string")], "responses": [:]]]
+        ]
+        let body = try Self.converted(["paths": paths])["paths"]?["/orders"]?["post"]?["requestBody"]
+        #expect(
+            body?["content"]?["application/x-www-form-urlencoded"]?["schema"] == [
+                "type": "object", "properties": ["note": ["type": "string"]], "required": ["note"],
+            ]
+        )
+    }
+
+    @Test
     func `a response has a content for each type it is produced in`() throws {
         let responses: IETF.RFC.`8259`.Value = [
             "200": [

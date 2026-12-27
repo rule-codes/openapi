@@ -84,13 +84,7 @@
             } else if !old.isEmpty {
                 throw .occupied(self.output, record: record)
             }
-            if let replaced = try places.placeheld() {
-                do {
-                    try File(try File.Path(places.description)).write.atomic(replaced)
-                } catch {
-                    throw .file(places.description, error)
-                }
-            }
+            if let replaced = try places.placeheld() { try Self.write(replaced, to: places.description) }
             try Self.write(modules, of: namespace, to: self.output, over: old)
             var counted: [File] = []
             for module in modules { counted += try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(module.name)/Generated") }
@@ -120,10 +114,14 @@
         private func save(_ names: OpenAPI.Generator.Record) throws(OpenAPI.Generator.Command.Error) {
             let options = IETF.RFC.`8259`.Encode.Options(prettyPrint: true, sortKeys: true)
             let text = String(decoding: IETF.RFC.`8259`.Encode.encode(names.value, options: options), as: UTF8.self)
+            try Self.write(text + "\n", to: record)
+        }
+
+        private static func write(_ text: String, to path: String) throws(OpenAPI.Generator.Command.Error) {
             do {
-                try File(try File.Path(record)).write.atomic(text + "\n")
+                try File(try File.Path(path)).write.atomic(text)
             } catch {
-                throw .file(record, error)
+                throw .file(path, error)
             }
         }
 

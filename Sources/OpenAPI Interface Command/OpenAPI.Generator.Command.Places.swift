@@ -60,15 +60,8 @@
             for path in profile.also {
                 others.append(try Self.read(path) { value throws(OpenAPI.Error) in value })
             }
-            let text: String
-            let isYAML: Bool
-            do {
-                let file = File(try File.Path(description))
-                isYAML = Self.isYAML(file)
-                text = String(decoding: try file.read.bytes().map(\.underlying), as: UTF8.self)
-            } catch {
-                throw .file(description, error)
-            }
+            let (bytes, isYAML) = try Self.contents(of: description)
+            let text = String(decoding: bytes.map(\.underlying), as: UTF8.self)
             let replaced: String
             do throws(OpenAPI.Generator.Error) {
                 replaced = try profile.placeholding(text, with: others) { text in
@@ -84,8 +77,13 @@
             return replaced == text ? nil : replaced
         }
 
-        private static func isYAML(_ file: File) -> Bool {
-            file.extension == "yaml" || file.extension == "yml"
+        static func contents(of path: String) throws(OpenAPI.Generator.Command.Error) -> (bytes: [Byte], isYAML: Bool) {
+            do {
+                let file = File(try File.Path(path))
+                return (try file.read.bytes(), file.extension == "yaml" || file.extension == "yml")
+            } catch {
+                throw .file(path, error)
+            }
         }
 
         private static func value(
@@ -106,15 +104,7 @@
             _ path: String,
             as make: (IETF.RFC.`8259`.Value) throws(OpenAPI.Error) -> Value
         ) throws(OpenAPI.Generator.Command.Error) -> Value {
-            let bytes: [Byte]
-            let isYAML: Bool
-            do {
-                let file = File(try File.Path(path))
-                isYAML = Self.isYAML(file)
-                bytes = try file.read.bytes()
-            } catch {
-                throw .file(path, error)
-            }
+            let (bytes, isYAML) = try contents(of: path)
             let value = try Self.value(bytes, isYAML: isYAML, of: path)
             do throws(OpenAPI.Error) {
                 return try make(value)
