@@ -93,6 +93,20 @@ extension `OpenAPI.Generator.Contracts Tests` {
         return text(try `OpenAPI Interface Tests`.output(paths: paths))
     }
 
+    @Test
+    func `a related body takes its root typed and its media as one part`() throws {
+        let root = #"{"type": "object", "properties": {"name": {"type": "string"}}}"#
+        let schema = #"{"type": "object", "properties": {"metadata": \#(root), "media": {"type": "string", "format": "binary"}}}"#
+        let body = #""requestBody": {"content": {"multipart/related": {"schema": \#(schema)}}}, "#
+        let paths = "{\"/items\": {\"post\": \(`OpenAPI Interface Tests`.operation(reply: nil, body))}}"
+        let text = Self.text(try `OpenAPI Interface Tests`.output(paths: paths))
+
+        #expect(text.contains("HTTP.Body.Multipart.Related<"))
+        #expect(text.contains("HTTP.Body.related(HTTP.Body.JSON("))
+        #expect(text.contains("import HTTP_Router_Multipart"))
+        #expect(text.contains("import HTTP_Router_JSON"))
+    }
+
     @Test(arguments: ["", #", "encoding": {"meta": {"contentType": "application/json"}}"#])
     func `an object in a multipart body is one part of JSON`(encoding: String) throws {
         let text = try Self.upload(encoding)

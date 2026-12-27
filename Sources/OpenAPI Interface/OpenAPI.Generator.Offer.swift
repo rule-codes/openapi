@@ -65,7 +65,7 @@ extension OpenAPI.Generator.Offer {
             let isFree = files.allSatisfy { !shape.required.contains($0.name) }
             return isFree ? .success("HTTP.Body.Multipart.Arguments(\(type).self)") : .failure(.takesFile)
 
-        case .raw, .media: return .failure(.takesBytes)
+        case .raw, .media, .related: return .failure(.takesBytes)
         case .markup, .query, .none, .other: return .failure(.takesOtherwise)
         }
     }

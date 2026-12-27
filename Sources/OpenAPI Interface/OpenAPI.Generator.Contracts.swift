@@ -421,6 +421,12 @@ extension OpenAPI.Generator.Contracts {
             inputs.append(.init(label: "request", type: raw.type, fields: nil))
             parts.append(raw.body)
 
+        case .related(let schema, _):
+            var used: Set<String> = []
+            let type = try types.type(schema, named: "\(symbol) body", in: "\(full).\(written.request)", .json, &written.requests, &used)
+            inputs.append(.init(label: "request", type: "HTTP.Body.Multipart.Related<\(type)>", fields: nil))
+            parts.append("HTTP.Body.related(HTTP.Body.JSON(\(type).coder))")
+
         case .value(let schema, let media):
             var used: Set<String> = []
             let type = try types.type(schema, named: "\(symbol) body", in: "\(full).\(written.request)", .json, &written.requests, &used)
@@ -488,7 +494,7 @@ extension OpenAPI.Generator.Contracts {
         }
         switch draft.body {
         case .record(_, _, let media), .value(_, let media): written.append(("request", route.body[media]?.schema))
-        case .markup(let schema, _, _): written.append(("request", schema))
+        case .related(let schema, _), .markup(let schema, _, _): written.append(("request", schema))
         case .query: written.append(("request", route.body.first { $0.0.contains("urlencoded") }?.1.schema))
 
         case .upload:

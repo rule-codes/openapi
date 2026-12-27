@@ -61,10 +61,10 @@ extension OpenAPI.Generator.Support {
         let text = ["Form", "HTTP", "JSON", "XML"].reduce(source) { without($1, in: $0) }
         let has = { (part: String) in text.contains(part) }
         let isContract = has("@Interface(")
-        let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.Multipart.")
+        let hasMultipart = has("HTTP.Body.multipart(") || has("HTTP.Body.related(") || has("HTTP.Body.Multipart.")
         let readsReply = text.ranges(of: "HTTP.Operation {").count > text.ranges(of: "public static var reply:").count
         let writesReply = has("HTTP.Reply.JSON<")
-        let isJSON = has("HTTP.Body.json(") || readsReply || has("HTTP.Reply.JSON")
+        let isJSON = has("HTTP.Body.json(") || has("HTTP.Body.JSON(") || readsReply || has("HTTP.Reply.JSON")
         let hasHeaders = has("HTTP.Header.Record")
         let hasMedia = has("HTTP.Body.Media")
         let declares = { (module: String, text: String) in

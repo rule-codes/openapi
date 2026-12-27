@@ -10,6 +10,8 @@ extension OpenAPI.Generator {
 
         case value(JSON_Schema, media: String)
 
+        case related(JSON_Schema, media: String)
+
         case query(Shape)
 
         case markup(JSON_Schema, media: String, isRequired: Bool)
@@ -42,6 +44,10 @@ extension OpenAPI.Generator.Body {
         var fallback: Self?
         var markup: Self?
         for (type, media) in route.body {
+            if OpenAPI.Generator.Raw.essence(type) == "multipart/related", let related = try Self.related(type, media, &schemas) {
+                self = related
+                return
+            }
             if type.hasPrefix("multipart/form-data"), let upload = try Self.upload(media, &schemas) {
                 fallback = upload
                 continue
@@ -94,7 +100,7 @@ extension OpenAPI.Generator.Body {
 
     func type(in body: OpenAPI.Map<OpenAPI.Media>) -> String? {
         switch self {
-        case .record(_, _, let media), .value(_, let media), .markup(_, let media, _): media
+        case .record(_, _, let media), .value(_, let media), .related(_, let media), .markup(_, let media, _): media
         case .upload: body.names.first { $0.hasPrefix("multipart/form-data") }
         case .query: body.names.first { $0.contains("urlencoded") }
         case .raw(let raw): body.names.first { OpenAPI.Generator.Raw(body: $0) == raw || OpenAPI.Generator.Raw(lines: $0) == raw }
@@ -134,6 +140,17 @@ extension OpenAPI.Generator.Body {
         return false
     }
 
+    private static func related(
+        _ type: String,
+        _ media: OpenAPI.Media,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> Self? {
+        let shape = try schemas.shape(media.schema ?? .object(JSON_Schema.Object()))
+        let parts = shape.properties.map(\.element)
+        guard parts.count == 2, try !schemas.isFile(parts[0]), try schemas.isFile(parts[1]) else { return nil }
+        return .related(parts[0], media: type)
+    }
+
     private static func upload(
         _ media: OpenAPI.Media,
         _ schemas: inout OpenAPI.Generator.Schemas
@@ -158,7 +175,7 @@ extension OpenAPI.Generator.Body {
     var shape: OpenAPI.Generator.Shape? {
         switch self {
         case .record(let shape, _, _), .upload(let shape, _, _, _), .query(let shape): shape
-        case .none, .value, .markup, .raw, .media, .other: nil
+        case .none, .value, .related, .markup, .raw, .media, .other: nil
         }
     }
 
@@ -166,13 +183,13 @@ extension OpenAPI.Generator.Body {
         switch self {
         case .record(let shape, let encoding, let media): self = .record(shape.without(property), encoding, media: media)
         case .upload(let shape, let files, let encoding, let json): self = .upload(shape.without(property), files: files, encoding, json: json)
-        case .none, .value, .query, .markup, .raw, .media, .other: break
+        case .none, .value, .related, .query, .markup, .raw, .media, .other: break
         }
     }
 
     var isModelled: Bool {
         switch self {
-        case .record, .upload, .value, .query, .markup, .raw, .media: true
+        case .record, .upload, .value, .related, .query, .markup, .raw, .media: true
         case .none, .other: false
         }
     }
@@ -180,7 +197,7 @@ extension OpenAPI.Generator.Body {
     var isRecord: Bool {
         switch self {
         case .record, .upload, .query, .markup: true
-        case .none, .value, .raw, .media, .other: false
+        case .none, .value, .related, .raw, .media, .other: false
         }
     }
 
