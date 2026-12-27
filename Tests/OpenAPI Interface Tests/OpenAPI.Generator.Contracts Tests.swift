@@ -28,21 +28,21 @@ extension `OpenAPI.Generator.Contracts Tests` {
     func `a query list with a minimum is refused below it`() throws {
         let text = try Self.call("get", "/posts", [Self.asked("ids", #"{"type": "array", "minItems": 2, "items": {"type": "string"}}"#)])
 
-        #expect(text.contains(#".atLeast(2, "ids") { $0.ids?.count }"#))
+        #expect(text.contains(#".minimum(2, "ids") { $0.ids?.count }"#))
     }
 
     @Test(arguments: [("delete", "/posts"), ("post", "/posts/cancel"), ("post", "/posts/bulk-delete")])
     func `a query list of a call that deletes or cancels is refused when empty`(method: String, path: String) throws {
         let text = try Self.call(method, path, [Self.asked("ids", Self.list)])
 
-        #expect(text.contains(#".atLeast(1, "ids") { $0.ids?.count }"#))
+        #expect(text.contains(#".minimum(1, "ids") { $0.ids?.count }"#))
     }
 
     @Test(arguments: ["get", "post"])
     func `a query list without a minimum may be empty on another call`(method: String) throws {
         let text = try Self.call(method, "/posts", [Self.asked("ids", Self.list)])
 
-        #expect(!text.contains(".atLeast("))
+        #expect(!text.contains(".minimum("))
     }
 
     @Test

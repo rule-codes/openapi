@@ -25,7 +25,7 @@
         public static var route: HTTP.Route<Input> {
             .delete
             "v1/gates/spare"
-            HTTP.Query.form(ShopContracts.API.Gates.Spare.Request.DeleteQuery.self).atLeast(1, "keys") { $0.keys?.count }
+            HTTP.Query.form(ShopContracts.API.Gates.Spare.Request.DeleteQuery.self).minimum(1, "keys") { $0.keys?.count }
         }
     }
 

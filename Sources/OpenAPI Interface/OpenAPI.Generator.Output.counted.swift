@@ -44,7 +44,7 @@ extension OpenAPI.Generator.Output {
                 } else {
                     open?.counts.append(media(whole))
                     open?.counts.append(enveloped(whole))
-                    minimums.append(whole.ranges(of: ".atLeast(").count)
+                    minimums.append(whole.ranges(of: ".minimum(").count)
                     isDotted = isDotted || whole.contains("in: .dotted")
                     if isDotted, whole.contains("marks: [\"") { open?.counts.append(1) }
                 }

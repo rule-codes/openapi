@@ -281,7 +281,7 @@ extension OpenAPI.Generator.Contracts {
             let least = max(stated ?? 0, acts ? 1 : 0)
             guard least > 0 else { continue }
             let list = "$0.\(Name.escaped(field.name))\(field.optional ? "?" : "")\(joined ? ".elements" : "").count"
-            written += ".atLeast(\(least), \(Name.literal(field.key))) { \(list) }"
+            written += ".minimum(\(least), \(Name.literal(field.key))) { \(list) }"
         }
         return written
     }
