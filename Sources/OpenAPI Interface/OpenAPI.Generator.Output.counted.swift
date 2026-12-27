@@ -2,7 +2,10 @@ extension OpenAPI.Generator.Output {
 
     public static func counted(_ modules: [Module]) -> [Module] {
         modules.compactMap { module in
-            let calls = module.files.flatMap { routes(in: $0.element) + replies(in: $0.element) }
+            let calls = module.files.flatMap { file in
+                let lines = file.element.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n")
+                return routes(in: lines) + replies(in: lines)
+            }
             guard !calls.isEmpty else { return nil }
             return Module(name: module.name, files: ["Routes Tests": text(calls, of: module.name)])
         }
@@ -10,14 +13,14 @@ extension OpenAPI.Generator.Output {
 
     private static let answering = [": HTTP.Operation {", ": HTTP.Acknowledged {", ": HTTP.Streaming {", ": HTTP.Headed {"]
 
-    private static func routes(in text: String) -> [(name: String, count: Int)] {
+    private static func routes(in lines: [Substring]) -> [(name: String, count: Int)] {
         var routes: [(name: String, counts: [Int])] = []
         var open: (name: String, counts: [Int])?
         var isRoute = false
         var isDotted = false
         var part = ""
         var minimums: [Int] = []
-        for line in text.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n") {
+        for line in lines {
             if line.hasPrefix("extension "), answering.contains(where: line.hasSuffix) {
                 if let open { routes.append(open) }
                 open = (line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", [1])
@@ -62,24 +65,18 @@ extension OpenAPI.Generator.Output {
     }
 
     private static func depth(of text: some StringProtocol) -> Int {
-        var depth = 0
-        var isQuoted = false
-        for character in text {
-            switch character {
-            case "\"": isQuoted = !isQuoted
-            case "(", "{", "[": if !isQuoted { depth += 1 }
-            case ")", "}", "]": if !isQuoted { depth -= 1 }
-            default: break
-            }
-        }
-        return depth
+        let code = text.split(separator: "\"", omittingEmptySubsequences: false).enumerated()
+            .filter { $0.offset.isMultiple(of: 2) }
+            .map(\.element)
+            .joined()
+        return code.count { "([{".contains($0) } - code.count { ")]}".contains($0) }
     }
 
-    private static func replies(in text: String) -> [(name: String, count: Int)] {
+    private static func replies(in lines: [Substring]) -> [(name: String, count: Int)] {
         var replies: [(name: String, count: Int)] = []
         var owner = ""
         var isMarkup = false
-        for line in text.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n") {
+        for line in lines {
             if line.hasPrefix("extension ") {
                 owner = String(line.dropFirst("extension ".count).prefix { $0 != ":" })
             } else if line.contains(" static var reply: ") {
