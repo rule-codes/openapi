@@ -11,6 +11,9 @@ extension OpenAPI.Generator.Profile {
             described = try Self.joined(described, Self.served(added, beside: described), at: JSON_Schema.Location(), depth: 0)
         }
         if let corrections { described = try Self.corrected(described, by: corrections, at: JSON_Schema.Location()) }
+        if !integers.isEmpty {
+            described = try Self.counted(described, integers.map { $0.tokens[...] }, at: JSON_Schema.Location())
+        }
         return Self.unwrapped(Self.inherited(described))
     }
 
@@ -235,6 +238,39 @@ extension OpenAPI.Generator.Profile {
         var object = IETF.RFC.`8259`.Object()
         for member in members { object[member.key] = referring(member.value, to: references) }
         return .object(object)
+    }
+
+    private static func counted(
+        _ value: IETF.RFC.`8259`.Value,
+        _ places: [ArraySlice<String>],
+        at location: JSON_Schema.Location
+    ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
+        var value = value
+        if places.contains(where: \.isEmpty) {
+            guard var schema = value.object, schema["type"]?.string == "number" else { throw .unexpected(value, at: location) }
+            schema["type"] = .string("integer")
+            value = .object(schema)
+        }
+        let members = Dictionary(grouping: places.filter { !$0.isEmpty }) { $0[$0.startIndex] }
+        guard !members.isEmpty else { return value }
+        if var object = value.object {
+            for (name, below) in members {
+                let place = location.appending(name)
+                guard let held = object[name] else { throw .missing(name, at: location) }
+                object[name] = try counted(held, below.map { $0.dropFirst() }, at: place)
+            }
+            return .object(object)
+        }
+        guard let array = value.array else { throw .unexpected(value, at: location) }
+        for name in members.keys {
+            guard let index = Int(name), array.indices.contains(index) else { throw .missing(name, at: location) }
+        }
+        var elements = IETF.RFC.`8259`.Array()
+        for (index, element) in array.enumerated() {
+            let below = members[String(index)] ?? []
+            elements.append(try below.isEmpty ? element : counted(element, below.map { $0.dropFirst() }, at: location.appending(String(index))))
+        }
+        return .array(elements)
     }
 
     private static let besideReference = annotations.union(["default", "deprecated", "readOnly", "summary", "writeOnly", "x-sensitive", "xml"])

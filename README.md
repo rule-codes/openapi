@@ -329,6 +329,12 @@ Only these words get another name, with `Value` after it:
 
 An area is a part of the address, as `safety` in `API.Safety`. The rename of a call or an area shows in the contract alone: the chain of calls keeps the word (`safety.cases`), and where the type of a step would be `Self`, `Type`, `Protocol` or `Swift`, that type gets `Step`.
 
+A vendor that states `number` for whole numbers as well names the places of those in the profile's `"integers"`, each a JSON Pointer into the corrected description. The type is then `Int64`, and `size=5` is sent where a `Double` is sent as `size=5.0`, which some servers refuse. A place that holds no `number` is refused, so a list that no longer fits the description is noticed.
+
+```json
+{"integers": ["/components/parameters/size/schema", "/components/schemas/Page/properties/total"]}
+```
+
 Where two of the vendor's words give one name, the one that is spelled so, or else the first, keeps it, and each other gets a number, in the order of the description: `pending` and `pending2`, or `sha256` and `sha256_2`.
 
 A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of that schema, or the one the profile's `types` gives it. The vendor gives an object written in the choice itself no name, so its case and its type are named from what the description says of it, by the first of these that no other member shares:

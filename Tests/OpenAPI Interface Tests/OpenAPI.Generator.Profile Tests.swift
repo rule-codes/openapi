@@ -52,6 +52,22 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `the numbers a profile names are integers, and a place without a number is refused`() throws {
+        let value = try Self.value(#"{"a/b": {"oneOf": [{"type": "string"}, {"type": "number", "minimum": 0}]}, "c": {"type": "number"}}"#)
+        let profile = try Self.profile(#"{"namespace": "Shop", "integers": ["/a~1b/oneOf/1"]}"#)
+
+        #expect(
+            try profile.description(value)
+                == Self.value(#"{"a/b": {"oneOf": [{"type": "string"}, {"type": "integer", "minimum": 0}]}, "c": {"type": "number"}}"#)
+        )
+        for place in ["/a~1b/oneOf/0", "/a~1b/oneOf/2", "/a~1b/oneOf/x", "/d", "/c/type", ""] {
+            let profile = try Self.profile(#"{"namespace": "Shop", "integers": ["\#(place)"]}"#)
+            #expect(throws: OpenAPI.Error.self, "\(place)") { try profile.description(value) }
+        }
+        #expect(throws: OpenAPI.Error.self) { try Self.profile(#"{"namespace": "Shop", "integers": ["c"]}"#) }
+    }
+
+    @Test
     func `two descriptions that give one name two values are refused`() throws {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop")
         #expect(throws: OpenAPI.Error.self) {

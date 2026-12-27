@@ -471,7 +471,28 @@ extension OpenAPI.Generator.Types {
         case .integer, .number: return ("json.isNumber", 0)
         case .boolean: return ("json.isBool", 0)
         case .array: return ("json.isArray", 0)
-        case .null, nil: return ("true", 0)
+        case .null, nil: return (try kinds(of: schema)?.joined(separator: " || ") ?? "true", 0)
+        }
+    }
+
+    private mutating func kinds(of schema: JSON_Schema, within: [JSON_Schema] = []) throws(OpenAPI.Error) -> [String]? {
+        let shape = try schemas.shape(schema)
+        guard !within.contains(schema) else { return [] }
+        switch shape.kind {
+        case .object: return ["json.isObject"]
+        case .string: return ["json.isString"]
+        case .integer, .number: return ["json.isNumber"]
+        case .boolean: return ["json.isBool"]
+        case .array: return ["json.isArray"]
+
+        case .null, nil:
+            guard !shape.members.isEmpty else { return nil }
+            var tests: [String] = []
+            for member in shape.members {
+                guard let found = try kinds(of: member, within: within + [schema]) else { return nil }
+                tests += found.filter { !tests.contains($0) }
+            }
+            return tests.isEmpty ? nil : tests
         }
     }
 

@@ -1489,3 +1489,24 @@ extension `OpenAPI Interface Tests` {
         #expect(output.record.types["Item"] != "Item")
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a choice within a choice leaves the kinds it cannot hold to the members after it`() throws {
+        let schemas = ##"""
+            {"Part": {"oneOf": [{"type": "string"}, {"$ref": "#/components/schemas/Options"}]},
+             "Options": {"type": "object", "properties": {"order": {"type": "string"}}},
+             "Sort": {"oneOf": [{"$ref": "#/components/schemas/Part"}, {"type": "array", "items": {"$ref": "#/components/schemas/Part"}}]},
+             "Open": {"oneOf": [{"$ref": "#/components/schemas/Loop"}, {"type": "array", "items": {"type": "string"}}]},
+             "Loop": {"oneOf": [{"type": "number"}, {"$ref": "#/components/schemas/Loop"}]}}
+            """##
+        let reply = ##"{"type": "object", "properties": {"sort": {"$ref": "#/components/schemas/Sort"}, "open": {"$ref": "#/components/schemas/Open"}}}"##
+        let output = try Self.output(paths: "{\"/orders\": {\"get\": \(Self.operation(reply: reply))}}", schemas: schemas)
+        let text = output.modules().flatMap { $0.files.map(\.element) }.joined()
+
+        #expect(text.contains("if json.isString || json.isObject { return .any(try Shop.Part.coder.parse(json: json)) }"))
+        #expect(text.contains("if json.isNumber { return .any(try Shop.Loop.coder.parse(json: json)) }"))
+        #expect(!text.contains("if true"))
+    }
+}

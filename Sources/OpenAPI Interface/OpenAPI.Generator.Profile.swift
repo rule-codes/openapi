@@ -39,6 +39,8 @@ extension OpenAPI.Generator {
 
         public var corrections: IETF.RFC.`8259`.Value?
 
+        public var integers: [JSON_Schema.Location] = []
+
         public var placeholders: [String] = []
 
         public var formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
@@ -96,6 +98,14 @@ extension OpenAPI.Generator.Profile {
             case "corrections":
                 guard member.object != nil else { throw .unexpected(member, at: place) }
                 profile.corrections = member
+
+            case "integers":
+                for (index, text) in try member.texts(at: place).enumerated() {
+                    guard let integer = JSON_Schema.Location(text) else {
+                        throw .unexpected(.string(text), at: place.appending(String(index)))
+                    }
+                    profile.integers.append(integer)
+                }
 
             case "graphql": profile.queries = try Queries(member, at: place)
             case "formats": profile.formats = try Self.formats(member, at: place)
