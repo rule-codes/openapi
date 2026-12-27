@@ -27,6 +27,10 @@ extension OpenAPI.Generator.Chain {
     typealias Name = OpenAPI.Generator.Name
     typealias Call = OpenAPI.Generator.Call
 
+    private struct Stem: CustomStringConvertible {
+        let description: String
+    }
+
     private struct Link {
         let name: String
         let entry: String
@@ -53,15 +57,16 @@ extension OpenAPI.Generator.Chain {
             }
 
             """ + Self.extended(full, members)
-        reach("Path")
-        for link in links { write(link, full, "Path") }
+        let stem = Stem(description: "Path")
+        reach(stem)
+        for link in links { write(link, full, stem) }
         for entry in profile.steps.names where !entries.contains(entry) {
             refusals.append(.init(kind: .step, entry: entry, reason: .unknown))
         }
     }
 
-    private mutating func reach(_ file: String) {
-        reached[file] = places.sorted()
+    private mutating func reach(_ stem: Stem) {
+        reached[stem.description] = places.sorted()
         places = []
     }
 
@@ -91,20 +96,20 @@ extension OpenAPI.Generator.Chain {
         }
     }
 
-    private mutating func write(_ link: Link, _ outer: String, _ file: String) {
+    private mutating func write(_ link: Link, _ outer: String, _ parent: Stem) {
         let full = "\(outer).\(link.name)"
-        let file = "\(file).\(link.name)"
+        let stem = Stem(description: "\(parent).\(link.name)")
         let (members, links) = members(link.node, full, link.held, link.own, link.trail)
         let stored = ["contract: \(profile.namespace).API"] + link.held.map { "\($0.label): \($0.type)" }
-        files[file] = """
+        files[stem.description] = """
             extension \(outer) {
                 public struct \(link.name): Sendable {
             \(stored.map { "        package let \($0)\n" }.joined())    }
             }
 
             """ + Self.extended(outer, [link.entry]) + Self.extended(full, members)
-        reach(file)
-        for link in links { write(link, full, file) }
+        reach(stem)
+        for link in links { write(link, full, stem) }
     }
 
     private static func extended(_ name: String, _ members: [String]) -> String {

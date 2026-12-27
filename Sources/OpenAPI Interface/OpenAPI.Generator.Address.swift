@@ -2,7 +2,7 @@ extension OpenAPI.Generator {
 
     struct Address {
 
-        var path: String
+        var template: Template
 
         var query: [(name: String, value: String)]
 
@@ -15,11 +15,11 @@ extension OpenAPI.Generator {
                 text = text[..<mark]
             }
             guard let mark = text.firstIndex(of: "?") else {
-                path = String(text)
+                template = Template(description: String(text))
                 query = []
                 return
             }
-            path = String(text[..<mark])
+            template = Template(description: String(text[..<mark]))
             query = text[text.index(after: mark)...].split(separator: "&").map { pair in
                 guard let equals = pair.firstIndex(of: "=") else { return (String(pair), "") }
                 return (String(pair[..<equals]), String(pair[pair.index(after: equals)...]))

@@ -135,14 +135,14 @@ extension OpenAPI.Generator {
         var described: [Described] = []
         for (text, item) in document.paths?.items ?? [:] {
             let address = Address(text)
-            let path = OpenAPI.Path(address.path)
+            let path = address.template.path
             if let path, !(try Tree.place(of: item, at: path).segments.starts(with: profile.root.segments)) { continue }
             for method in OpenAPI.Method.allCases {
                 guard let operation = item.operations[method] else { continue }
                 let parameters = try Route.parameters(operation, item, document)
                 described.append(
                     (
-                        key: Route.key(method, (path?.description ?? address.path) + address.suffix),
+                        key: Route.key(method, (path?.description ?? address.template.description) + address.suffix),
                         headers: parameters.filter { $0.place == .header && !address.fixes($0) },
                         replied: try Route.replied(operation, document)
                     )
