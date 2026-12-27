@@ -254,7 +254,7 @@ extension OpenAPI.Generator.Types {
             }
             if parameter.required == true { exact.required.append(parameter.name) }
             if let schema = parameter.json {
-                json[parameter.name] = "HTTP.Header.JSON"
+                json[parameter.name] = "JSON.Text"
                 exact.properties[parameter.name] = schema
                 continue
             }
@@ -274,7 +274,7 @@ extension OpenAPI.Generator.Types {
             return (prefix: prefix, label: Name.escaped(name))
         }
         let parameters =
-            values.parameters.map { wrapped.contains($0.label) ? $0.unwrapped(from: "HTTP.Header.JSON") : $0 }
+            values.parameters.map { wrapped.contains($0.label) ? $0.unwrapped(from: "JSON.Text") : $0 }
             + fields.map { Parameter(label: $0.label, type: "[String: String]", initial: " = [:]") }
         let list = { (texts: [String]) in "[" + texts.map(Name.literal).joined(separator: ", ") + "]" }
         var text = "    public struct \(name): Hashable, Sendable, HTTP.Header.Record {\n"

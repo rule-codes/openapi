@@ -292,6 +292,7 @@ let package = Package(
                 .product(name: "Coder Macros", package: "coder", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form Macros", package: "form", condition: .when(traits: ["Compiled"])),
+                .product(name: "Form JSON", package: "form", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Form", package: "http-router", condition: .when(traits: ["Compiled"])),

@@ -2,6 +2,7 @@
     public import Byte
     import Coder_Macros
     public import Form
+    public import Form_JSON
     public import Form_Macros
     public import HTTP
     public import HTTP_Router
@@ -96,11 +97,11 @@
         @Form(keys: .snake, arrays: .repeated)
         public struct Values: Hashable, Sendable, Form.Coded {
             @Named("Shop-API-Arg")
-            public var shopApiArg: HTTP.Header.JSON<Shop.Zip>
+            public var shopApiArg: JSON.Text<Shop.Zip>
             @Named("Shop-API-Tags")
-            public var shopApiTags: HTTP.Header.JSON<[String]>?
+            public var shopApiTags: JSON.Text<[String]>?
 
-            public init(shopApiArg: HTTP.Header.JSON<Shop.Zip>, shopApiTags: HTTP.Header.JSON<[String]>? = nil) {
+            public init(shopApiArg: JSON.Text<Shop.Zip>, shopApiTags: JSON.Text<[String]>? = nil) {
                 self.shopApiArg = shopApiArg
                 self.shopApiTags = shopApiTags
             }
@@ -136,11 +137,11 @@
         @Form(keys: .snake, arrays: .repeated)
         public struct Values: Hashable, Sendable, Form.Coded {
             @Named("Shop-API-Result")
-            public var shopApiResult: HTTP.Header.JSON<Shop.Zip>
+            public var shopApiResult: JSON.Text<Shop.Zip>
             @Named("Shop-API-Note")
-            public var shopApiNote: HTTP.Header.JSON<ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote>?
+            public var shopApiNote: JSON.Text<ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote>?
 
-            public init(shopApiResult: HTTP.Header.JSON<Shop.Zip>, shopApiNote: HTTP.Header.JSON<ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote>? = nil) {
+            public init(shopApiResult: JSON.Text<Shop.Zip>, shopApiNote: JSON.Text<ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote>? = nil) {
                 self.shopApiResult = shopApiResult
                 self.shopApiNote = shopApiNote
             }

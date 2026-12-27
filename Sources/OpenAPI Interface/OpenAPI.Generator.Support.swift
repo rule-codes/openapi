@@ -71,8 +71,7 @@ extension OpenAPI.Generator.Support {
             ["HTTP.Reply.\(module)", "HTTP.Body.\(module)", "HTTP.Header.\(module)", "\"\(module)\""].reduce(text) { $0.replacing($1, with: "") }
                 .split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains(Substring(module))
         }
-        let namesJSON =
-            declares("JSON", text) || ["[", "String>", "Int64>", "Int32>", "UInt>", "UInt32>", "UInt64>", "Double>", "Bool>"].contains { has("HTTP.Header.JSON<\($0)") }
+        let namesJSON = declares("JSON", text)
         let namesXML = ["XML.Coder", "HTTP.Body.XML(", "HTTP.Reply.XML<", "XML.Member("].contains(where: has) || declares("XML", text)
         let offersXML = has("XML.Coded") || declares("XML", text.replacing("XML.", with: ""))
         let namesForm =
@@ -84,6 +83,7 @@ extension OpenAPI.Generator.Support {
             ("Coder_Macros", false, has("@Named(") || has("@Absent(")),
             (OpenAPI.Generator.Queries.runtime, true, has("GraphQL.")),
             ("Form", namesForm, namesForm || has(", in: .dotted")),
+            ("Form_JSON", true, has("JSON.Text<")),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),
             (

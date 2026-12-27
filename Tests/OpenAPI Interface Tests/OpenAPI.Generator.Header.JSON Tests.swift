@@ -33,9 +33,9 @@ extension `OpenAPI.Generator.Header.JSON Tests` {
 
         #expect(text.contains("(shopApiArg: Shop.Argument) async throws(Shop.Failure) -> [Byte]"))
         #expect(text.contains("        public var shopApiArg: Shop.Argument\n"))
-        #expect(text.contains("        public var shopApiArg: HTTP.Header.JSON<Shop.Argument>\n"))
+        #expect(text.contains("        public var shopApiArg: JSON.Text<Shop.Argument>\n"))
         #expect(text.contains("        public var shopApiResult: Shop.Result\n"))
-        #expect(text.contains("        public var shopApiResult: HTTP.Header.JSON<Shop.Result>\n"))
+        #expect(text.contains("        public var shopApiResult: JSON.Text<Shop.Result>\n"))
         #expect(output.gaps.isEmpty)
         #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
     }
