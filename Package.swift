@@ -86,6 +86,11 @@ let package = Package(
                 .trait(name: "ISO_4217", condition: .when(traits: ["Compiled"])),
             ]
         ),
+        .package(
+            url: "https://github.com/rule-codes/graphql",
+            branch: "main",
+            traits: [.trait(name: "Interface", condition: .when(traits: ["Compiled"]))]
+        ),
         .package(url: "https://github.com/rule-codes/xml", branch: "main"),
         .package(url: "https://github.com/rule-codes/http", branch: "main"),
         .package(
@@ -119,6 +124,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-5646", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-6570", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-6750", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-791", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-9562", branch: "main"),
@@ -159,6 +165,7 @@ let package = Package(
             name: "OpenAPI Interface",
             dependencies: [
                 .target(name: "OpenAPI"),
+                .product(name: "GraphQL", package: "graphql"),
                 .product(name: "Product Macro", package: "product"),
             ]
         ),
@@ -166,6 +173,7 @@ let package = Package(
             name: "OpenAPI Interface Command",
             dependencies: [
                 .target(name: "OpenAPI Interface"),
+                .product(name: "GraphQL", package: "graphql", condition: .when(traits: ["Command"])),
                 .product(name: "IETF RFC 8259 YAML", package: "ietf-rfc-8259", condition: .when(traits: ["Command"])),
                 .product(name: "Command", package: "command", condition: .when(traits: ["Command"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),
@@ -181,6 +189,7 @@ let package = Package(
             name: "OpenAPI Interface Tests",
             dependencies: [
                 .target(name: "OpenAPI Interface"),
+                .product(name: "GraphQL", package: "graphql"),
                 .target(name: "OpenAPI"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
@@ -327,6 +336,8 @@ let package = Package(
                 .target(name: "Shop"),
                 .product(name: "Amazon Signature", package: "amazon-signature", condition: .when(traits: ["Compiled"])),
                 .product(name: "Amazon Signature HTTP Client", package: "amazon-signature", condition: .when(traits: ["Compiled"])),
+                .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 6750", package: "ietf-rfc-6750", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Client", package: "http-client", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Client Interface", package: "http-client", condition: .when(traits: ["Compiled"])),
                 .product(name: "Amazon Event Stream", package: "amazon-event-stream", condition: .when(traits: ["Compiled"])),
@@ -412,6 +423,69 @@ let package = Package(
                 .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "HTTP Router Reply", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
+            ]
+        ),
+        .target(
+            name: "Library Types",
+            dependencies: [
+                .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
+                .product(name: "Coder Macros", package: "coder", condition: .when(traits: ["Compiled"])),
+                .product(name: "GraphQL Interface", package: "graphql", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 3339", package: "ietf-rfc-3339", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON IETF RFC 3339", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON Macros", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "Decimal", package: "decimal", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON Decimal", package: "json", condition: .when(traits: ["Compiled"])),
+            ],
+            path: "Tests/Library Types"
+        ),
+        .target(
+            name: "Library",
+            dependencies: [
+                .target(name: "Library Types"),
+                .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
+                .product(name: "Coder Macros", package: "coder", condition: .when(traits: ["Compiled"])),
+                .product(name: "GraphQL Interface", package: "graphql", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router JSON", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 3339", package: "ietf-rfc-3339", condition: .when(traits: ["Compiled"])),
+                .product(name: "Interface", package: "interface", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON IETF RFC 3339", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "JSON Macros", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "Coder", package: "coder", condition: .when(traits: ["Compiled"])),
+            ],
+            path: "Tests/Library"
+        ),
+        .testTarget(
+            name: "Library User Tests",
+            dependencies: [
+                .target(name: "Library")
+            ]
+        ),
+        .testTarget(
+            name: "Library Tests",
+            dependencies: [
+                .target(name: "OpenAPI Interface"),
+                .target(name: "Library"),
+                .product(name: "GraphQL", package: "graphql"),
+                .product(name: "GraphQL Interface", package: "graphql", condition: .when(traits: ["Compiled"])),
+                .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
+                .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
+                .product(name: "File System", package: "file-system", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP", package: "http", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router", package: "http-router", condition: .when(traits: ["Compiled"])),
+                .product(name: "HTTP Router Interface", package: "http-router", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
             ]

@@ -82,6 +82,7 @@ extension OpenAPI.Generator.Support {
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),
             ("Coder_Macros", false, has("@Named(") || has("@Absent(")),
+            (OpenAPI.Generator.Queries.runtime, true, has("GraphQL.")),
             ("Form", namesForm, namesForm || has(", in: .dotted")),
             ("Form_Macros", true, has("@Form(")),
             ("HTTP", true, has("HTTP.")),
@@ -90,7 +91,7 @@ extension OpenAPI.Generator.Support {
                 hasMultipart || hasHeaders || hasMedia || has("HTTP.Body.Coded(") || has("HTTP.Segment(") || has("HTTP.Segment.Value<")
                     || has("HTTP.Segments.Reserved<") || has("HTTP.Segments.Address<") || has("HTTP.Segments.Except(")
                     || has("HTTP.Target.Origin(") || has("HTTP.Target.Prefix(") || has("HTTP.Target.Host(") || has("HTTP.Target.Address(") || has("HTTP.Query.Pair(")
-                    || has("HTTP.Header.Exact<") || has("HTTP.Reply.Cases<")
+                    || has("HTTP.Header.Exact<") || has("HTTP.Reply.Cases<") || has("GraphQL.Reply<")
             ),
             ("HTTP_Router_Form", hasHeaders, hasHeaders || has("HTTP.Body.form(") || has("HTTP.Query.form(") || has("HTTP.Segment.form(")),
             ("HTTP_Router_Interface", true, isContract),
@@ -107,7 +108,7 @@ extension OpenAPI.Generator.Support {
             ("JSON", codes || namesJSON, isJSON || namesJSON || has(", end: .part(")),
             ("JSON_Macros", true, has("@Coded(")),
         ]
-        let isRead = isJSON || has("@Coded(") || has(".coder")
+        let isRead = isJSON || has("GraphQL.") || has("@Coded(") || has(".coder")
         let isForm = has("@Form(") || has(".markup(of: ") || has("HTTP.Segment.form(") || has(".fields") || has("Joined<") || has("JoinedValue<")
         var stated: [String: Bool] = [:]
         for format in formats where has(format.type) {

@@ -36,7 +36,8 @@
                     and reply headers the package leaves out are listed by name (omitted), and path parameters that keep their slashes, where the \
                     description does not mark them, too (reserved), and those that hold a whole address with its query (addresses). In \
                     spelling, verb is the character before an action at the end of a path, as in Google's {name}:publish. \
-                    With arguments (true) one more module reads the arguments of each call as JSON, for MCP tools and subcommands.
+                    A GraphQL schema is named in graphql: the file (schema), the address its requests go to (path) and, by the name \
+                    of a custom scalar, the JSON Schema of its values (scalars). With arguments (true) one more module reads the arguments of each call as JSON, for MCP tools and subcommands.
                     """
             )
         }

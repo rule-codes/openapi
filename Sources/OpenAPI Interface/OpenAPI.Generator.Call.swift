@@ -34,6 +34,12 @@ extension OpenAPI.Generator.Call {
         return route.fixed.filter { $0.name != name || stream.mark?.isQuery != true } + (stream.mark.flatMap { $0.isQuery ? [$0.fixed] : nil } ?? [])
     }
 
+    var target: String {
+        let place = route.place.map { OpenAPI.Generator.Name.escaped(OpenAPI.Generator.Name($0).property) }
+        let own = name == "callAsFunction" ? [] : [OpenAPI.Generator.Name.escaped(name)]
+        return (["self.contract"] + place + own).joined(separator: ".")
+    }
+
     var step: String { stream?.isAlone == false ? given ?? Route.Stream.name(route.name) : route.name }
 
     var record: String {

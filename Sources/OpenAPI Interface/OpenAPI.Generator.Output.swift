@@ -36,6 +36,12 @@ extension OpenAPI.Generator {
 
         public var left: OpenAPI.Map<String>
 
+        public var documentation: String?
+
+        public var unread: OpenAPI.Map<String>
+
+        var asked: OpenAPI.Map<String>
+
         var reached: OpenAPI.Map<[String]>
 
         var requests: OpenAPI.Map<String>

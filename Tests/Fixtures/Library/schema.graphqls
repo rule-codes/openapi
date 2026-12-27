@@ -1,0 +1,117 @@
+"""
+The catalogue of an invented library.
+"""
+schema {
+  query: Catalogue
+  mutation: Desk
+  subscription: Bell
+}
+
+"The scope a key must have to ask for this."
+directive @scope(name: String!) repeatable on FIELD_DEFINITION | OBJECT
+
+"How many calls a minute are answered."
+directive @limit(calls: Int!) on FIELD_DEFINITION
+
+scalar Moment @specifiedBy(url: "https://example.com/moment")
+
+scalar Price
+
+scalar Anything
+
+interface Node {
+  id: ID!
+}
+
+type Catalogue {
+  "One book, by its number."
+  book(id: ID!): Book @scope(name: "books:read") @limit(calls: 60)
+  books(
+    first: Int = 10
+    after: String
+    filter: BookFilter
+    order: [Order!]
+  ): BookPage! @scope(name: "books:read")
+  search(text: String!): [Found!]!
+  node(id: ID!): Node
+  shelves: [[String!]!]
+  open: Boolean!
+  genres: [Genre!]!
+  "Every book."
+  everything: [Book] @deprecated(reason: "Use \"books\".")
+}
+
+type Desk {
+  lend(book: ID!, to: PersonInput!, until: Moment, note: Anything): Loan! @scope(name: "desk:write") @scope(name: "books:read")
+  find(by: PersonKey!): Person
+}
+
+type Bell {
+  returned: Book
+}
+
+type Book implements Node @scope(name: "books:read") {
+  id: ID!
+  title(language: String): String!
+  genre: Genre
+  author: Person!
+  coAuthors: [Person]!
+  price: Price
+  rating: Float
+  pages: Int!
+  added: Moment!
+  extra: Anything
+  isbn: String @deprecated
+  class: String
+  self: Book
+}
+
+type Person implements Node {
+  id: ID!
+  name: String!
+  books(first: Int): [Book!]!
+}
+
+type BookPage {
+  nodes: [Book!]!
+  next: String
+}
+
+type Loan {
+  book: Book!
+  until: Moment
+}
+
+union Found = Book | Person
+
+enum Genre {
+  NOVEL
+  "Verse."
+  POETRY
+  NON_FICTION @deprecated(reason: "Use the others.")
+}
+
+enum Order {
+  TITLE_ASC
+  TITLE_DESC
+}
+
+input BookFilter {
+  genre: Genre
+  titles: [String]
+  addedAfter: Moment
+  priceBelow: Price
+  any: [BookFilter!]
+  not: BookFilter
+}
+
+input PersonInput {
+  name: String!
+  card: Int! = 0
+}
+
+input PersonKey @oneOf {
+  id: ID
+  name: String
+  card: Int
+}

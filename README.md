@@ -1,6 +1,6 @@
 # openapi
 
-Use this package when you read or write the OpenAPI description of an HTTP API: its paths, operations, parameters, bodies, responses and schemas, as values. It reads OpenAPI 3.0 and 3.1, and Swagger 2.0, which it turns into the same values as a 3.0 description. The command takes a description in JSON or YAML.
+Use this package when you read or write the OpenAPI description of an HTTP API: its paths, operations, parameters, bodies, responses and schemas, as values. It reads OpenAPI 3.0 and 3.1, and Swagger 2.0, which it turns into the same values as a 3.0 description. The command takes a description in JSON or YAML, and a GraphQL schema.
 
 Class: standard.
 
@@ -81,6 +81,49 @@ In the package:
 A profile's `"also"` names further descriptions, joined to the first by path and component. Two components of one name agree where they differ only in wording (`description`, `example`, `title`, `x-enum` and the like). Where they differ otherwise, `"renames"` gives the schema of one file another name: `{"renames": {"Tests/Fixtures/oauth.yaml": {"Error": "OAuthError"}}}`.
 
 A further description keeps its own servers: where they differ from the first's, they stand on each of its paths that has none of its own and that no earlier description has.
+
+### A GraphQL schema
+
+A profile's `"graphql"` names a schema in GraphQL's own language, beside a description or in its place. Where there is no description file, the package is written from the schema alone, and `servers` and the like stand in `"corrections"`.
+
+```json
+{
+  "namespace": "Library",
+  "graphql": {
+    "schema": "Tests/Fixtures/schema.graphqls",
+    "path": "/graphql",
+    "scalars": {
+      "Moment": {"type": "string", "format": "date-time"},
+      "Barcode": {"type": "string", "format": "gtin"}
+    }
+  },
+  "formatTypes": {"gtin": {"type": "GS1.GTIN", "module": "GS1", "json": "GS1_JSON", "form": "GS1_Form"}}
+}
+```
+
+- `schema`: the file.
+- `path`: the address that takes the requests, as one POST with `query`, `operationName` and `variables`. It is an operation of the contract as any other, so authentication, failures and origins are those of the package.
+- `scalars`: by the name of a custom scalar, the JSON Schema of its values, with the formats of *Formats* and those of `formatTypes`. A scalar that is not stated is a `JSON` value.
+
+Each field of the query and of the mutation type is a call that takes its arguments, and a closure in which the caller chooses fields. The value has exactly those fields, with their types:
+
+```swift
+let reply = try await library.query.book(id: "7") {
+    $0.title(language: "nl")
+    $0.author { $0.name }
+}
+let (title, author) = try reply.get()
+```
+
+The reply is a `GraphQL.Reply`: `data` and `errors`, which can both be there. `get()` gives the data only where there is no error. The README of `rule-codes/graphql` says how fields are chosen, also on an interface or a union. A field of plain values needs no closure: `library.query.open()`.
+
+- An enumeration keeps a value the schema does not state as `other`. An input is a type with `init`, and one with `@oneOf` is an enumeration.
+- A type that has the name of a schema of the description gets `GraphQL` after its name. Where the path has the word `query` or `mutation` too, the step is `graphQuery` or `graphMutation`.
+- `types`, `properties` and `formats` hold for the schema as for a description, and the record holds the names of its fields under `cases` and of its calls under `calls`.
+- A deprecated field is marked so, with the vendor's reason. The vendor's descriptions and directives, such as one that names a scope or a limit, are in the file `generate` writes beside the record, `Tests/Fixtures/graphql.md` (`--documentation`).
+- The vendor's package takes `graphql` with the trait `Interface` and its product `GraphQL Interface`, in the target of the types and in that of the calls.
+
+Left out, and named by `generate`: subscriptions, which need a connection that stays open. Also left out: more than one field of the root in one request, an argument sent as `null`, and a choice on an interface within a union (`on` takes the types of objects).
 
 ### Corrections
 

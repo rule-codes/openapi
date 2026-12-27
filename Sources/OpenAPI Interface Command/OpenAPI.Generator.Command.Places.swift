@@ -2,6 +2,7 @@
     import Command
     public import OpenAPI_Interface
     import File_System
+    import GraphQL
     import IETF_RFC_8259_YAML
 
     extension OpenAPI.Generator.Command {
@@ -30,7 +31,10 @@
                     \.description,
                     name: .long(.literal("description")),
                     placeholder: "file",
-                    help: .init(abstract: "The vendor's description, OpenAPI 3.0 or 3.1 or Swagger 2.0, in JSON or YAML (default: Tests/Fixtures/openapi.json).")
+                    help: .init(
+                        abstract:
+                            "The vendor's description, OpenAPI 3.0 or 3.1 or Swagger 2.0, in JSON or YAML (default: Tests/Fixtures/openapi.json). It may be absent where the profile names a GraphQL schema."
+                    )
                 )
                 Command::Command.Option(
                     \.profile,
@@ -47,10 +51,23 @@
             for path in profile.also {
                 others.append(try Self.read(path) { value throws(OpenAPI.Error) in value })
             }
-            let document = try Self.read(description) { value throws(OpenAPI.Error) in
+            let make = { (value: IETF.RFC.`8259`.Value) throws(OpenAPI.Error) in
                 try OpenAPI.Document(try profile.description(value, with: others))
             }
-            return OpenAPI.Generator(document, profile: profile)
+            guard let queries = profile.queries else {
+                return OpenAPI.Generator(try Self.read(description, as: make), profile: profile)
+            }
+            let schema = try Self.schema(queries.schema)
+            guard try !Self.exists(description) else {
+                return OpenAPI.Generator(try Self.read(description, as: make), profile: profile, schema: schema)
+            }
+            let document: OpenAPI.Document
+            do throws(OpenAPI.Error) {
+                document = try make(["openapi": "3.1.0", "info": ["title": .string(profile.namespace), "version": ""], "paths": .object([:])])
+            } catch {
+                throw .read(description, error)
+            }
+            return OpenAPI.Generator(document, profile: profile, schema: schema)
         }
 
         func placeheld() throws(OpenAPI.Generator.Command.Error) -> String? {
@@ -75,6 +92,23 @@
                 throw .generator(error)
             }
             return replaced == text ? nil : replaced
+        }
+
+        static func exists(_ path: String) throws(OpenAPI.Generator.Command.Error) -> Bool {
+            do throws(File.Path.Error) {
+                return File(try File.Path(path)).stat.exists
+            } catch {
+                throw .file(path, error)
+            }
+        }
+
+        private static func schema(_ path: String) throws(OpenAPI.Generator.Command.Error) -> GraphQL.Schema {
+            let text = String(decoding: try contents(of: path).bytes.map(\.underlying), as: UTF8.self)
+            do {
+                return try GraphQL.Schema(try GraphQL.Document(text))
+            } catch {
+                throw .file(path, error)
+            }
         }
 
         static func contents(of path: String) throws(OpenAPI.Generator.Command.Error) -> (bytes: [Byte], isYAML: Bool) {

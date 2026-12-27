@@ -54,7 +54,7 @@
             arguments +=
                 command == "coverage"
                 ? ["--sources", "\(root)/Sources"]
-                : ["--record", "\(root)/record.json", "--output", "\(root)/Sources", "--counts", "\(root)/Counts"]
+                : ["--record", "\(root)/record.json", "--output", "\(root)/Sources", "--counts", "\(root)/Counts", "--documentation", "\(root)/graphql.md"]
             for (name, value) in more {
                 if let place = arguments.firstIndex(of: name) { arguments[arguments.index(after: place)] = value }
             }
@@ -64,6 +64,23 @@
     }
 
     extension `OpenAPI.Generator.Command Tests` {
+
+        @Test
+        func `a package is written from a GraphQL schema alone, and covers it`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write("type Query { size: Int! @scope(name: \"read\") } directive @scope(name: String!) on FIELD_DEFINITION", to: "schema.graphqls")
+                try vendor.write(#"{"namespace": "Shop", "graphql": {"schema": "\#(vendor.root)/schema.graphqls", "path": "/graphql"}}"#, to: "profile.json")
+                try await vendor.run("generate")
+                #expect(try vendor.written().contains("public func size() async throws(Shop.Failure) -> GraphQL.Reply<Int32>"))
+                #expect(try vendor.text("graphql.md")?.contains("Directive: `@scope(name: \"read\")`.") == true)
+                try await vendor.run("generate")
+                try await vendor.run("coverage")
+                try vendor.write("type Query { size: Int! other: Int }", to: "schema.graphqls")
+                await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("coverage") }
+                try vendor.write("type Query { size: }", to: "schema.graphqls")
+                await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
+            }
+        }
 
         @Test
         func `an example named in placeholders is replaced in the description, and the code stays the same`() async throws {

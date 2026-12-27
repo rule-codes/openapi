@@ -15,16 +15,20 @@
 
             public var counts: String
 
+            public var documentation: String
+
             public init(
                 places: Places = Places(),
                 record: String = "Tests/Fixtures/record.json",
                 output: String = "Sources",
-                counts: String = "Tests/Allocations"
+                counts: String = "Tests/Allocations",
+                documentation: String = "Tests/Fixtures/graphql.md"
             ) {
                 self.places = places
                 self.record = record
                 self.output = output
                 self.counts = counts
+                self.documentation = documentation
             }
         }
     }
@@ -65,6 +69,14 @@
                         abstract: "The folder of the counted calls, which gets what each route allocates (default: Tests/Allocations)."
                     )
                 )
+                Command::Command.Option(
+                    \.documentation,
+                    name: .long(.literal("documentation")),
+                    placeholder: "file",
+                    help: .init(
+                        abstract: "The file that gets the vendor's words on its GraphQL schema, directives included (default: Tests/Fixtures/graphql.md)."
+                    )
+                )
             }
         }
 
@@ -89,23 +101,19 @@
             var counted: [File] = []
             for module in modules { counted += try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(module.name)/Generated") }
             try Self.write(OpenAPI.Generator.Output.counted(modules), of: namespace, to: counts, over: counted)
+            if let text = output.documentation { try Self.write(text, to: documentation) }
             try save(output.record)
             print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.flatMap(\.files).count) files")
             for gap in output.gaps { print(gap) }
             for operation in output.doubtful {
                 print("a name to look at: \(operation) is get, but its reply looks like a list: name it list in the profile, or keep it")
             }
+            for (operation, reason) in output.unread { print("left out: \(operation), since \(reason)") }
             for (operation, reason) in output.left { print("left out of the arguments: \(operation), since \(reason)") }
         }
 
         private func earlier() throws(OpenAPI.Generator.Command.Error) -> OpenAPI.Generator.Record? {
-            let exists: Bool
-            do throws(File.Path.Error) {
-                exists = File(try File.Path(record)).stat.exists
-            } catch {
-                throw .file(record, error)
-            }
-            guard exists else { return nil }
+            guard try OpenAPI.Generator.Command.Places.exists(record) else { return nil }
             return try OpenAPI.Generator.Command.Places.read(record) { value throws(OpenAPI.Error) in
                 try OpenAPI.Generator.Record(value)
             }

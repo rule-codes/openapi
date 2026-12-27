@@ -23,5 +23,9 @@ extension OpenAPI.Generator.Refusal {
         case placeholder = "placeholders"
 
         case stream = "streams"
+
+        case queries = "graphql"
+
+        case scalar = "graphql scalars"
     }
 }

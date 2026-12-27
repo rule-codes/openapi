@@ -48,6 +48,8 @@ extension OpenAPI.Generator {
         public var streams: OpenAPI.Map<Stream> = [:]
 
         public var arguments: Bool = false
+
+        public var queries: Queries?
     }
 }
 
@@ -91,6 +93,7 @@ extension OpenAPI.Generator.Profile {
                 guard member.object != nil else { throw .unexpected(member, at: place) }
                 profile.corrections = member
 
+            case "graphql": profile.queries = try Queries(member, at: place)
             case "formats": profile.formats = try Self.formats(member, at: place)
 
             case "formatTypes":

@@ -61,6 +61,12 @@ extension OpenAPI.Generator.Coverage {
             described[Route.pattern(of: routed) + (isStream ? Stream.ending : "")] = key
         }
         missing = described.compactMap { pattern, operation in written[pattern] == nil ? operation : nil }
+        if !output.asked.isEmpty {
+            let text = sources.lazy.filter { $0.contains("GraphQL.Fields<") }.joined().filter { !$0.isWhitespace }
+            missing += output.asked.compactMap { field, chosen in
+                text.contains("(\(chosen.filter { !$0.isWhitespace }),named:") ? nil : field
+            }
+        }
         foreign = written.compactMap { pattern, route in described[pattern] == nil ? route : nil }
         self.unread = unread
         gaps = output.gaps

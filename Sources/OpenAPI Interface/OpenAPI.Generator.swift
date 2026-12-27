@@ -1,3 +1,5 @@
+public import GraphQL
+
 extension OpenAPI {
 
     public struct Generator: Sendable {
@@ -8,10 +10,13 @@ extension OpenAPI {
 
         public var record: Record
 
-        public init(_ document: OpenAPI.Document, profile: Profile, record: Record = Record()) {
+        public var schema: GraphQL.Schema?
+
+        public init(_ document: OpenAPI.Document, profile: Profile, record: Record = Record(), schema: GraphQL.Schema? = nil) {
             self.document = document
             self.profile = profile
             self.record = record
+            self.schema = schema
         }
     }
 }
@@ -30,17 +35,25 @@ extension OpenAPI.Generator {
     }
 
     private func written() throws(OpenAPI.Error) -> (Output, [Refusal]) {
-        let (document, unfit) = Formats(profile).applied(to: document)
+        var queries = profile.queries.flatMap { stated in schema.map { Queries($0, profile, stated, beside: document) } }
+        let whole = try queries?.described(document) ?? document
+        let (document, unfit) = Formats(profile).applied(to: whole)
         var types = Types(document: document, profile: profile, record: record)
+        queries?.name(with: &types)
         var contracts = Contracts(profile)
         try contracts.write(with: &types)
         var chain = Chain(profile)
         chain.write(contracts.calls)
+        try queries?.write(with: &types, contracts.calls, beside: chain.names.map(\.element))
         var shared: OpenAPI.Map<String> = [:]
         var own: OpenAPI.Map<String> = [:]
         let origins = Set(contracts.calls.compactMap(\.route.origin)).sorted()
         for (name, text) in contracts.files { own[name] = Support.file(text, codes: contracts.coding.contains(name), formats: profile.known) }
         for (name, text) in chain.files { own[name] = Support.file(text, formats: profile.known) }
+        for (name, text) in queries?.files ?? [:] {
+            let file = Support.file(text, formats: profile.known)
+            if name.hasPrefix("Types.") { shared[name] = file } else { own[name] = file }
+        }
         for (name, text) in try types.named() { shared[name] = Support.file(text, formats: profile.known) }
         let records = profile.records.compactMap { name in
             types.schemas.document.components?.schemas?[name].map { schema in
@@ -78,8 +91,9 @@ extension OpenAPI.Generator {
             if !call.route.base.segments.isEmpty { bases[call.route.key] = call.route.base.description }
             if !call.route.fixed.isEmpty { fixed[call.route.key] = Address.suffix(call.route.fixed) }
         }
+        for (field, call) in queries?.calls ?? [:] { record.calls[field] = call }
         let unknown = profile.operations.names.filter { record.operations[$0] == nil }
-        let described = try described()
+        let described = try described(document)
         let headerNames = Set(described.flatMap { ($0.headers + $0.replied).map { $0.name.lowercased() } })
         let unheard = profile.omitted.filter { !headerNames.contains($0.lowercased()) }
         let variables = Set(contracts.calls.flatMap(\.route.variables))
@@ -89,7 +103,7 @@ extension OpenAPI.Generator {
         let unaddressed = profile.addresses.filter { !variables.contains($0) }
         let refusals =
             unknown.map { Refusal(kind: .operation, entry: $0, reason: .unknown) } + contracts.refusals + chain.refusals
-            + types.refusals + unfit + unheard.map { Refusal(kind: .header, entry: $0, reason: .unknown) }
+            + types.refusals + (queries?.refusals ?? []) + unfit + unheard.map { Refusal(kind: .header, entry: $0, reason: .unknown) }
             + unmatched.map { Refusal(kind: .parameter, entry: $0, reason: .unknown) }
             + unstreamed.map { Refusal(kind: .stream, entry: $0, reason: .unknown) }
             + unaddressed.map { Refusal(kind: .address, entry: $0, reason: .unknown) }
@@ -119,6 +133,9 @@ extension OpenAPI.Generator {
             alone: alone,
             arguments: offers.files,
             left: offers.left,
+            documentation: queries?.documentation,
+            unread: queries?.left ?? [:],
+            asked: queries?.asked ?? [:],
             reached: chain.reached,
             requests: contracts.requests,
             coding: contracts.coding,
@@ -131,7 +148,7 @@ extension OpenAPI.Generator {
 
     private typealias Described = (key: String, headers: [OpenAPI.Parameter], replied: [OpenAPI.Parameter])
 
-    private func described() throws(OpenAPI.Error) -> [Described] {
+    private func described(_ document: OpenAPI.Document) throws(OpenAPI.Error) -> [Described] {
         var described: [Described] = []
         for (text, item) in document.paths?.items ?? [:] {
             let address = Address(text)

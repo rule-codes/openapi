@@ -119,7 +119,7 @@ extension OpenAPI.Generator.Types {
         return fields
     }
 
-    private func spelled(_ key: String) -> String { profile.properties[key] ?? Name(key).property }
+    func spelled(_ key: String) -> String { profile.properties[key] ?? Name(key).property }
 
     private static func reading(_ fields: [OpenAPI.Generator.Types.Field]) -> String {
         let parameters = fields.map { Parameter(label: Name.escaped($0.name), type: $0.type + ($0.optional ? "?" : "")) }

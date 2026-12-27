@@ -210,12 +210,10 @@ extension OpenAPI.Generator.Chain {
             parameters += call.inputs.map { "_ \($0.label): \($0.type)\($0.type.hasSuffix("?") ? " = nil" : "")" }
             arguments += call.inputs.map(\.label)
         }
-        var target = (["self.contract"] + call.route.place.map { Name.escaped(Name($0).property) }).joined(separator: ".")
-        if call.name != "callAsFunction" { target += ".\(Name.escaped(call.name))" }
         let list = parameters.joined(separator: ", ")
         let failure = "\(profile.namespace).Failure"
         let body = isWhole ? nil : call.answer.body
-        let sent = "try await \(target)(\(arguments.joined(separator: ", ")))"
+        let sent = "try await \(call.target)(\(arguments.joined(separator: ", ")))"
         let statement =
             switch body {
             case nil: sent

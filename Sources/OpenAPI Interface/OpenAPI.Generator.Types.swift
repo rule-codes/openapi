@@ -152,6 +152,13 @@ extension OpenAPI.Generator.Types {
         return files
     }
 
+    mutating func claim(_ schema: String) -> String {
+        let name = names[schema] ?? Name(schema).type
+        reached.insert(schema)
+        written[schema] = name
+        return name
+    }
+
     mutating func declare(_ name: String, in holder: String) {
         if holder != space { nestedNames.insert("\(holder).\(name)") }
     }

@@ -25,6 +25,7 @@ extension OpenAPI.Generator.Output.Surface {
         ("HTTP.Body.Media", ["HTTP", "HTTP_Router", "IETF_RFC_9110"]),
         ("HTTP.Body.Multipart.File", ["HTTP", "HTTP_Router_Multipart", "IETF_RFC_9110"]),
         ("HTTP.Reply.Message<", ["HTTP", "HTTP_Router_Reply", "IETF_RFC_9110"]),
+        ("GraphQL.", ["GraphQL_Interface"]),
         ("HTTP.Stream<", ["HTTP", "HTTP_Router_Stream"]),
     ]
 

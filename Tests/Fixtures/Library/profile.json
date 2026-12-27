@@ -1,0 +1,11 @@
+{
+  "namespace": "Library",
+  "graphql": {
+    "schema": "Tests/Fixtures/Library/schema.graphqls",
+    "path": "/graphql",
+    "scalars": {
+      "Moment": {"type": "string", "format": "date-time"},
+      "Price": {"type": "object", "required": ["amount", "currency"], "properties": {"amount": {"type": "string", "format": "decimal"}, "currency": {"type": "string"}}}
+    }
+  }
+}

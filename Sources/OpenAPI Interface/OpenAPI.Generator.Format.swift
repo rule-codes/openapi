@@ -7,6 +7,8 @@ extension OpenAPI.Generator {
         let value: String
 
         let modules: Modules?
+
+        var isOwn = false
     }
 }
 
@@ -53,5 +55,5 @@ extension OpenAPI.Generator.Format {
 
     var isBytes: Bool { self == .byte || self == .base64url }
 
-    var type: String { isBytes ? value : "Coder::Coder.Text<\(value)>" }
+    var type: String { isBytes || isOwn ? value : "Coder::Coder.Text<\(value)>" }
 }
