@@ -265,6 +265,19 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("        \(coder)\n"))
     }
 
+    @Test(arguments: [
+        (media: "application/x-ndjson", coder: "HTTP.Body.lines(String.self)"),
+        (media: "application/jsonl", coder: #"HTTP.Body.lines(String.self, type: "application", subtype: "jsonl")"#),
+    ])
+    func `a body of lines of JSON is written a value to a line`(media: String, coder: String) throws {
+        let operation = #"{"requestBody": {"content": {"\#(media)": {"schema": {"type": "array", "items": {"type": "string"}}}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/orders": {"post": \#(operation)}}"#)
+        let text = try #require(output.contracts["API.Orders"])
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("func create(_ request: [String]) async throws(Shop.Failure)\n"))
+        #expect(text.contains("        \(coder)\n"))
+    }
+
     @Test
     func `a head, an options and a trace are named by their method, beside a get on one path`() throws {
         let one = Self.operation(reply: #"{"type": "object", "properties": {"id": {"type": "string"}}}"#)

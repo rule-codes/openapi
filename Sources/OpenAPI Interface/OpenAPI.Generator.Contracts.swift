@@ -409,7 +409,7 @@ extension OpenAPI.Generator.Contracts {
             var used: Set<String> = []
             let type = try types.type(schema, named: "\(symbol) body", in: "\(full).\(written.request)", .json, &written.requests, &used)
             inputs.append(.init(label: "request", type: type, fields: nil))
-            parts.append(Self.json(type, as: media))
+            parts.append(Self.lines(type, as: media) ?? Self.json(type, as: media))
         }
         for (index, segment) in route.path.segments.enumerated() {
             guard case .parameter(let name)? = segment.parts.first, profile.addresses.contains(name) else { continue }
@@ -497,6 +497,15 @@ extension OpenAPI.Generator.Contracts {
             return "HTTP.Body.json(\(type).self)"
         }
         return "HTTP.Body.json(\(type).self, type: \(Name.literal(name[0])), subtype: \(Name.literal(name[1])))"
+    }
+
+    private static func lines(_ type: String, as media: String) -> String? {
+        guard OpenAPI.Generator.Profile.Stream.Kind(media: media) == .lines, type.hasPrefix("["), !type.hasPrefix("[String: "),
+            type.hasSuffix("]"), let name = names(media)
+        else { return nil }
+        let element = "\(type.dropFirst().dropLast()).self"
+        guard name != ["application", "x-ndjson"] else { return "HTTP.Body.lines(\(element))" }
+        return "HTTP.Body.lines(\(element), type: \(Name.literal(name[0])), subtype: \(Name.literal(name[1])))"
     }
 
     private static func names(_ media: String) -> [String]? {

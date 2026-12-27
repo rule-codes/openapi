@@ -198,6 +198,10 @@ shop orders update --order-id 2 --request '{"note": null}'
 
 The vendor's package declares the module as a target and a product of its own, so that only who imports it builds it. The target takes `Form JSON` of `form` (trait `JSON`) and `HTTP Router Arguments` of `http-router` (trait `Arguments`).
 
+### Bodies of lines
+
+A request body of a media type of lines of JSON (`application/x-ndjson`, `application/jsonl` and their other spellings) whose schema is a list is written a value to a line, each line ending with a newline, as `HTTP.Body.lines` of http-router. A vendor whose description states `application/json` for such a body states the media type in `"corrections"`.
+
 ### Lists in a query
 
 An empty list in a query writes no parameter, the same as no list. So where the two must not be confused, a call refuses an empty list before anything is sent, with `HTTP.Router.Error.refused`, whose refusal names the parameter:
