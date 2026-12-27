@@ -226,6 +226,49 @@ import Testing
         #expect(counted[0].files["Routes Tests"]?.contains("expected: 6)") == true)
     }
 
+    @Test(arguments: [
+        (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "merge-patch+json")"#, 3),
+        (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "vnd.shop+json")"#, 2),
+        (#"HTTP.Body.Coded(HTTP.Body.XML(Shop.Order.coder, as: "a-root-of-many-letters", type: "text", subtype: "xml"))"#, 2),
+    ])
+    func `a body's media type counts its long words, whatever the body is written with`(body: String, expected: Int) {
+        let text = """
+            extension Shop.Orders: HTTP.Operation {
+                @HTTP.Route<Shop.Orders> static var route {
+                    "orders"
+                    \(body)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        #expect(counted[0].files["Routes Tests"]?.contains("expected: \(expected))") == true)
+    }
+
+    @Test
+    func `the shapes of a type the generator adds are counted, with the trail they take`() throws {
+        let text = """
+            extension Shop.Joined.Fields {
+                public var shape: Form.Shape {
+                    var trail = Form.Shape.Trail()
+                    return shape(in: &trail)
+                }
+
+                public func shape(in trail: inout Form.Shape.Trail) -> Form.Shape { .array(Element.fields.shape(in: &trail), .joined(by: ",")) }
+            }
+
+            extension Shop.Encoded.Fields {
+                public var shape: Form.Shape { String.fields.shape }
+            }
+            """
+        let modules = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Joined": text])])
+        let counted = try #require(modules.first?.files["Routes Tests"])
+        #expect(counted.contains("import Form\n"))
+        #expect(counted.contains("Self.record(\"Shop.Joined.Fields.shape\", expected: 2)"))
+        #expect(counted.contains("var trail = Form.Shape.Trail()"))
+        #expect(counted.contains("Self.record(\"Shop.Joined.Fields.shape(in:)\", expected: 2)"))
+        #expect(counted.contains("Self.record(\"Shop.Encoded.Fields.shape\", expected: 1)"))
+    }
+
     @Test
     func `fifty calls are counted in one test`() {
         let routes = (1...51).map { "extension Shop.R\($0): HTTP.Operation {\n}\n" }.joined()

@@ -84,6 +84,14 @@
             )
         }
 
+        @Test(arguments: [([], .empty), ([""], .value("")), (["a", "b"], .value("a,b"))] as [([String], Form.Node)])
+        func `a joined list writes its elements between commas, and an empty one nothing`(elements: [String], expected: Form.Node) throws {
+            var node = Form.Node.empty
+            try Shop.Joined<String>.fields.serialize(.init(elements), into: &node)
+            #expect(node == expected)
+            #expect(Shop.Joined<String>.fields.shape == .array(String.fields.shape, .joined(by: ",")))
+        }
+
         @Test
         func `an object of a multipart body is sent as one part of JSON and read back`() throws {
             let file = HTTP.Body.Multipart.File(name: "a.txt", content: [])

@@ -60,7 +60,7 @@
             let output = try OpenAPI.Generator(document, profile: .init(namespace: "Word")).output()
             let modules = output.modules()
             #expect(OpenAPI.Generator.Coverage(output, sources: modules.flatMap { $0.files.map(\.element) }).isComplete)
-            #expect(OpenAPI.Generator.Output.counted(modules).map(\.name) == ["Word"])
+            #expect(OpenAPI.Generator.Output.counted(modules).map(\.name) == ["Word Types", "Word"])
             for module in modules {
                 for (name, text) in module.files {
                     let lines = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()

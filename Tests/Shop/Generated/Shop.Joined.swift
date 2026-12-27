@@ -26,7 +26,12 @@
         public typealias Buffer = Form.Node
         public typealias Failure = Form.Error
 
-        public var shape: Form.Shape { .array(Element.fields.shape, .joined(by: ",")) }
+        public var shape: Form.Shape {
+            var trail = Form.Shape.Trail()
+            return shape(in: &trail)
+        }
+
+        public func shape(in trail: inout Form.Shape.Trail) -> Form.Shape { .array(Element.fields.shape(in: &trail), .joined(by: ",")) }
 
         public func parse(_ input: inout Form.Node) throws(Form.Error) -> Shop.Joined<Element> {
             guard case .value(let text) = input else { throw .shape(path: [], expected: "a list joined by commas") }
@@ -39,14 +44,17 @@
         }
 
         public func serialize(_ output: borrowing Shop.Joined<Element>, into buffer: inout Form.Node) throws(Form.Error) {
-            var texts: [String] = []
+            var text = ""
+            var isFirst = true
             for element in output.elements {
                 var written = Form.Node.empty
                 try Element.fields.serialize(element, into: &written)
-                guard case .value(let text) = written else { throw .shape(path: [], expected: "a single value") }
-                texts.append(text)
+                guard case .value(let part) = written else { throw .shape(path: [], expected: "a single value") }
+                if !isFirst { text += "," }
+                text += part
+                isFirst = false
             }
-            buffer = texts.isEmpty ? .empty : .value(texts.joined(separator: ","))
+            buffer = isFirst ? .empty : .value(text)
         }
     }
 #endif

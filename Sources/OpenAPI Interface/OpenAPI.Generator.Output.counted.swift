@@ -3,8 +3,8 @@ extension OpenAPI.Generator.Output {
     public static func counted(_ modules: [Module]) -> [Module] {
         modules.compactMap { module in
             let calls = module.files.flatMap { file in
-                let lines = file.element.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n")
-                return routes(in: lines) + replies(in: lines)
+                let lines = file.element.replacing("HTTP::HTTP.", with: "HTTP.").replacing("Form::Form.", with: "Form.").split(separator: "\n")
+                return (routes(in: lines) + replies(in: lines)).map { Call(name: $0.name, count: $0.count) } + shapes(in: lines)
             }
             guard !calls.isEmpty else { return nil }
             return Module(name: module.name, files: ["Routes Tests": text(calls, of: module.name)])
@@ -95,14 +95,37 @@ extension OpenAPI.Generator.Output {
         return replies
     }
 
+    private static func shapes(in lines: [Substring]) -> [Call] {
+        var calls: [Call] = []
+        var owner: Substring?
+        for line in lines {
+            if line.hasPrefix("extension ") {
+                owner = line.hasSuffix(".Fields {") ? line.dropFirst("extension ".count).dropLast(".Fields {".count) : nil
+            } else if let owner, line.hasPrefix("    public var shape: Form.Shape {") {
+                let boxes = line.hasSuffix("}") ? 1 : 2
+                calls.append(.init(name: "\(owner).Fields.shape", count: boxes, body: "Benchmark.consume(\(owner)<Swift.Int64>.fields.shape)"))
+            } else if let owner, line.hasPrefix("    public func shape(in trail: inout Form.Shape.Trail)") {
+                calls.append(
+                    .init(
+                        name: "\(owner).Fields.shape(in:)",
+                        count: 2,
+                        body: "Benchmark.consume(\(owner)<Swift.Int64>.fields.shape(in: &trail))",
+                        setup: "var trail = Form.Shape.Trail()"
+                    )
+                )
+            }
+        }
+        return calls
+    }
+
     private static func split(_ run: some StringProtocol) -> Int {
         let words = run.split(separator: "/")
         return words.count > 1 ? words.count { $0.utf8.count > 15 } : 0
     }
 
-    private static func media(_ line: some StringProtocol) -> Int {
-        guard line.contains("HTTP.Body.Octets(type: ") else { return 0 }
-        return line.split(separator: "\"").enumerated().count { $0.offset % 2 == 1 && $0.element.utf8.count > 15 }
+    private static func media(_ part: some StringProtocol) -> Int {
+        guard part.contains("HTTP.Body.") else { return 0 }
+        return part.split(separator: "type: \"").dropFirst().count { $0.prefix { $0 != "\"" }.utf8.count > 15 }
     }
 
     private static func enveloped(_ text: some StringProtocol) -> Int {
@@ -111,9 +134,9 @@ extension OpenAPI.Generator.Output {
         return count
     }
 
-    private static func text(_ calls: [(name: String, count: Int)], of module: String) -> String {
-        let imports = ["Benchmark", "Testing", imported(module)].sorted()
-        let lines = calls.map { "        Self.record(\"\($0.name)\", expected: \($0.count)) { Benchmark.consume(\($0.name)) }\n" }
+    private static func text(_ calls: [Call], of module: String) -> String {
+        let imports = (["Benchmark", "Testing", imported(module)] + (calls.contains { $0.setup != nil } ? ["Form"] : [])).sorted()
+        let lines = calls.map(\.text)
         var tests: [String] = []
         var rest = ArraySlice(lines)
         var number = 0
@@ -131,5 +154,31 @@ extension OpenAPI.Generator.Output {
 
     static func imported(_ module: String) -> String {
         String(module.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+    }
+}
+
+extension OpenAPI.Generator.Output {
+
+    fileprivate struct Call {
+        let name: String
+        let count: Int
+        let body: String
+        let setup: String?
+
+        init(name: String, count: Int, body: String? = nil, setup: String? = nil) {
+            self.name = name
+            self.count = count
+            self.body = body ?? "Benchmark.consume(\(name))"
+            self.setup = setup
+        }
+    }
+}
+
+extension OpenAPI.Generator.Output.Call {
+
+    fileprivate var text: String {
+        let record = "Self.record(\"\(name)\", expected: \(count)) { \(body) }"
+        guard let setup else { return "        \(record)\n" }
+        return "        do {\n            \(setup)\n            \(record)\n        }\n"
     }
 }
