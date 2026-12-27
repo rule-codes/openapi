@@ -24,5 +24,11 @@ extension OpenAPI.Generator.Types.Parameter {
 
     var argument: String { "\(Name.argument(label)): \(Name.local(label))" }
 
+    func unwrapped(from wrapper: String) -> Self {
+        let isOptional = type.hasSuffix("?")
+        let held = type.dropFirst(wrapper.count + 1).dropLast(isOptional ? 2 : 1)
+        return Self(label: label, type: held + (isOptional ? "?" : ""), initial: initial, isSensitive: isSensitive)
+    }
+
     func argument(of value: String) -> String { "\(Name.argument(label)): \(value).\(label)" }
 }

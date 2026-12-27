@@ -2,25 +2,25 @@
     public import XML
 
     extension Shop {
-        public struct Scan: Hashable, Sendable, XML.Coded {
-            public var read: Int64?
+        public struct Stats: Hashable, Sendable, XML.Coded {
+            public var details: Shop.Scan?
 
-            public init(read: Int64? = nil) {
-                self.read = read
+            public init(details: Shop.Scan? = nil) {
+                self.details = details
             }
         }
     }
 
-    extension Shop.Scan {
+    extension Shop.Stats {
         public static var markup: XML.Coder<Self> {
             .init(
                 read: { (xml: XML) throws(XML.Error) in
                     Self(
-                        read: try XML.Member("Read", Int64.markup).optional(in: xml)
+                        details: try XML.Member("Scan", Shop.Scan.markup).optional(in: xml)
                     )
                 },
                 write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member("Read", Int64.markup).write(value.read, into: &xml)
+                    try XML.Member("Scan", Shop.Scan.markup).write(value.details, into: &xml)
                 }
             )
         }

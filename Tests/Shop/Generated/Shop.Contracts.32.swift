@@ -1,19 +1,28 @@
 #if Compiled
+    public import HTTP
+    public import HTTP_Router
+    public import HTTP_Router_Multipart
+    public import HTTP_Router_Stream
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Grants: Sendable {
+    extension Shop.Path.Files {
+        public struct Item: Sendable {
             package let contract: ShopContracts.API
+            package let fileId: String
         }
     }
 
-    extension Shop.Path {
-        public var grants: Shop.Path.Grants { .init(contract: contract) }
+    extension Shop.Path.Files {
+        public func callAsFunction(_ fileId: String) -> Shop.Path.Files.Item { .init(contract: contract, fileId: fileId) }
     }
 
-    extension Shop.Path.Grants {
-        public func get() async throws(Shop.Failure) -> Shop.Grant { try await self.contract.grants.get() }
+    extension Shop.Path.Files.Item {
+        public func transcript(file: HTTP.Body.Multipart.File, language: String? = nil) async throws(Shop.Failure) -> String {
+            try await self.contract.files.transcript(fileId: self.fileId, ShopContracts.API.Files.Request.Transcript(file: file, language: language))
+        }
 
-        public func replace(_ request: Shop.Grant? = nil) async throws(Shop.Failure) { try await self.contract.grants.replace(request) }
+        public func transcriptStream(file: HTTP.Body.Multipart.File, language: String? = nil) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure> {
+            try await self.contract.files.transcriptStream(fileId: self.fileId, ShopContracts.API.Files.Request.Transcript(file: file, language: language))
+        }
     }
 #endif

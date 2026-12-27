@@ -563,6 +563,31 @@
         }
 
         @Test
+        func `a download sends its argument and gives its result as JSON in a header of ASCII alone, beside its bytes`() async throws {
+            let shop = Shop.Path(
+                Shop.API(sending: { (request: HTTP.Router.Request) async throws(Shop.Failure) in
+                    let sent = { (name: String) in request.headers[.init(unchecked: name)].first?.text }
+                    guard sent("Shop-API-Arg") == #"{"path":"/caf\u00e9\u007f","size":2}"#, sent("Shop-API-Tags") == #"["\ud83d\ude00"]"# else { throw .unreachable }
+                    return .init(
+                        status: .ok,
+                        headers: [
+                            HTTP.Field(name: .init(unchecked: "Shop-API-Result"), value: .init(unchecked: #"{"path": "/caf\u00e9", "size": 2}"#)),
+                            HTTP.Field(name: .init(unchecked: "Shop-API-Note"), value: .init(unchecked: #"{"text": "a, b"}"#)),
+                        ],
+                        content: [Byte(bitPattern: 0), Byte(bitPattern: 255)]
+                    )
+                })
+            )
+            let argument = Shop.Zip(path: "/caf\u{E9}\u{7F}", size: 2)
+            let reply = try await shop.zips.download.createReply(shopApiArg: argument, shopApiTags: ["\u{1F600}"])
+
+            #expect(reply.headers.shopApiResult == Shop.Zip(path: "/caf\u{E9}", size: 2))
+            #expect(reply.headers.shopApiNote?.text == "a, b")
+            #expect(reply.body.map(\.bitPattern) == [0, 255])
+            #expect(try await shop.zips.download.create(shopApiArg: argument, shopApiTags: ["\u{1F600}"]) == reply.body)
+        }
+
+        @Test
         func `the status and the headers of a stream are there before its first part`() async throws {
             let line = try Amazon.EventStream.Event.event("line", payload: #"{"text":"a"}"#.utf8.map(Byte.init(bitPattern:))).message.bytes()
             let watch = Self.shop(replying: line, as: "application/vnd.amazon.eventstream").watch

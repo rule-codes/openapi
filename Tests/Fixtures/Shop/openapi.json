@@ -257,10 +257,27 @@
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/answer"}}}},
         "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/answer"}}}}}
       }
+    },
+    "/zips/download": {
+      "post": {
+        "parameters": [
+          {"name": "Shop-API-Arg", "in": "header", "required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/zip"}}}},
+          {"name": "Shop-API-Tags", "in": "header", "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}}
+        ],
+        "responses": {"200": {
+          "description": "",
+          "headers": {
+            "Shop-API-Result": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/zip"}}}},
+            "Shop-API-Note": {"content": {"application/json": {"schema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}}}}}
+          },
+          "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+        }}
+      }
     }
   },
   "components": {
     "schemas": {
+      "zip": {"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}, "size": {"type": "integer"}}},
       "filter": {"type": "object", "properties": {"label": {"type": "string"}, "except": {"$ref": "#/components/schemas/filter"}}},
       "counter": {
         "type": "object",

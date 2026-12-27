@@ -1,28 +1,23 @@
 #if Compiled
-    public import HTTP
-    public import HTTP_Router
-    public import HTTP_Router_Multipart
-    public import HTTP_Router_Stream
+    public import Coder
+    public import Form
+    public import Form_IETF_RFC_4122
+    public import IETF_RFC_9562
     public import Shop_Types
 
-    extension Shop.Path.Files {
-        public struct Item: Sendable {
+    extension Shop.Path {
+        public struct Status: Sendable {
             package let contract: ShopContracts.API
-            package let fileId: String
         }
     }
 
-    extension Shop.Path.Files {
-        public func callAsFunction(_ fileId: String) -> Shop.Path.Files.Item { .init(contract: contract, fileId: fileId) }
+    extension Shop.Path {
+        public var status: Shop.Path.Status { .init(contract: contract) }
     }
 
-    extension Shop.Path.Files.Item {
-        public func transcript(file: HTTP.Body.Multipart.File, language: String? = nil) async throws(Shop.Failure) -> String {
-            try await self.contract.files.transcript(fileId: self.fileId, ShopContracts.API.Files.Request.Transcript(file: file, language: language))
-        }
-
-        public func transcriptStream(file: HTTP.Body.Multipart.File, language: String? = nil) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure> {
-            try await self.contract.files.transcriptStream(fileId: self.fileId, ShopContracts.API.Files.Request.Transcript(file: file, language: language))
+    extension Shop.Path.Status {
+        public func get(ids: Shop.Joined<Coder::Coder.Text<IETF.RFC.`9562`.UUID>>? = nil) async throws(Shop.Failure) {
+            try await self.contract.status.get(ShopContracts.API.Status.Request.GetQuery(ids: ids))
         }
     }
 #endif

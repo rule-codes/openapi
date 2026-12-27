@@ -15,6 +15,8 @@ extension OpenAPI.Generator.Gap: CustomStringConvertible {
         case .path: "path without words: \(operation)"
         case .body(let media): "body without a model: \(operation) (\(media))"
         case .reply(let media): "reply without a model: \(operation) (\(media))"
+        case .header(let name, let media): "header without a type: \(operation) \(name) (\(media))"
+        case .replied(let name, let media): "reply header without a type: \(operation) \(name) (\(media))"
         case .stream(let media): "stream without a type: \(operation) (\(media))"
         case .property(let path): "property without a type: \(operation) \(path)"
         }

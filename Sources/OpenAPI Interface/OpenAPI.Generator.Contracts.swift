@@ -216,6 +216,7 @@ extension OpenAPI.Generator.Contracts {
                 if !isAddressOnly || labels.contains(label) { refusals.append(.init(kind: .operation, entry: route.key, reason: .addressed)) }
                 labels.insert(label, at: 0)
             }
+            gaps += route.untyped.map { .init(operation: route.key, kind: $0) }
             var draft = Draft(route: route, name: name, labels: labels, query: query, headers: headers, body: body)
             switch route.stream {
             case .none: break
@@ -494,6 +495,8 @@ extension OpenAPI.Generator.Contracts {
 
         case .none, .raw, .media, .other: break
         }
+        for header in draft.headers { written.append(("header.\(header.name)", header.json)) }
+        for header in route.headers { written.append(("reply header.\(header.name)", header.json)) }
         if let schema = route.reply.schema { written.append(("reply", schema)) }
         if let stream = route.streamed { written.append(("stream", stream.schema)) }
         for status in route.statuses where status.reply != route.reply {

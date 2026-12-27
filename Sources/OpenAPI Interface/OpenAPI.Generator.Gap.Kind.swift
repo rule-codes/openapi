@@ -8,6 +8,10 @@ extension OpenAPI.Generator.Gap {
 
         case reply(String)
 
+        case header(String, media: String)
+
+        case replied(String, media: String)
+
         case property(String)
 
         case stream(String)

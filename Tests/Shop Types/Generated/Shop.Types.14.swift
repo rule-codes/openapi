@@ -1,26 +1,32 @@
 #if Compiled
+    import Form_IETF_RFC_4648
+    public import IETF_RFC_4648
     public import XML
 
     extension Shop {
-        public struct Stats: Hashable, Sendable, XML.Coded {
-            public var details: Shop.Scan?
+        public struct Records: Hashable, Sendable, XML.Coded {
+            public var payload: IETF.RFC.`4648`.Base64.Bytes?
+            public var part: Int64?
 
-            public init(details: Shop.Scan? = nil) {
-                self.details = details
+            public init(payload: IETF.RFC.`4648`.Base64.Bytes? = nil, part: Int64? = nil) {
+                self.payload = payload
+                self.part = part
             }
         }
     }
 
-    extension Shop.Stats {
+    extension Shop.Records {
         public static var markup: XML.Coder<Self> {
             .init(
                 read: { (xml: XML) throws(XML.Error) in
                     Self(
-                        details: try XML.Member("Scan", Shop.Scan.markup).optional(in: xml)
+                        payload: try XML.Member("Payload", Shop.markup(of: IETF.RFC.`4648`.Base64.Bytes.self)).optional(in: xml),
+                        part: try XML.Member("Part", Int64.markup).optional(in: xml)
                     )
                 },
                 write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member("Scan", Shop.Scan.markup).write(value.details, into: &xml)
+                    try XML.Member("Payload", Shop.markup(of: IETF.RFC.`4648`.Base64.Bytes.self)).write(value.payload, into: &xml)
+                    try XML.Member("Part", Int64.markup).write(value.part, into: &xml)
                 }
             )
         }

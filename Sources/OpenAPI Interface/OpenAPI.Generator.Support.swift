@@ -68,10 +68,11 @@ extension OpenAPI.Generator.Support {
         let hasHeaders = has("HTTP.Header.Record")
         let hasMedia = has("HTTP.Body.Media")
         let declares = { (module: String, text: String) in
-            text.replacing("HTTP.Reply.\(module)", with: "").replacing("HTTP.Body.\(module)", with: "").replacing("\"\(module)\"", with: "")
+            ["HTTP.Reply.\(module)", "HTTP.Body.\(module)", "HTTP.Header.\(module)", "\"\(module)\""].reduce(text) { $0.replacing($1, with: "") }
                 .split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains(Substring(module))
         }
-        let namesJSON = declares("JSON", text)
+        let namesJSON =
+            declares("JSON", text) || ["[", "String>", "Int64>", "Int32>", "UInt>", "UInt32>", "UInt64>", "Double>", "Bool>"].contains { has("HTTP.Header.JSON<\($0)") }
         let namesXML = ["XML.Coder", "HTTP.Body.XML(", "HTTP.Reply.XML<", "XML.Member("].contains(where: has) || declares("XML", text)
         let offersXML = has("XML.Coded") || declares("XML", text.replacing("XML.", with: ""))
         let namesForm =

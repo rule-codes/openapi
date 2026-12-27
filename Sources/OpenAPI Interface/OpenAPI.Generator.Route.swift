@@ -44,6 +44,8 @@ extension OpenAPI.Generator {
 
         let headers: [OpenAPI.Parameter]
 
+        let untyped: [OpenAPI.Generator.Gap.Kind]
+
         let lists: Bool
 
         let isDoubtful: Bool
@@ -59,10 +61,18 @@ extension OpenAPI.Generator.Route {
     private static let ignoredHeaders: Set<String> = ["accept", "content-type", "authorization"]
 
     static func headers(_ parameters: [OpenAPI.Parameter], omitting omitted: [String]) -> [OpenAPI.Parameter] {
-        kept(parameters.filter { !ignoredHeaders.contains($0.name.lowercased()) }, omitting: omitted)
+        kept(asked(parameters), omitting: omitted)
     }
 
     static func kept(_ parameters: [OpenAPI.Parameter], omitting omitted: [String]) -> [OpenAPI.Parameter] {
+        declared(parameters, omitting: omitted).filter { $0.untyped == nil }
+    }
+
+    private static func asked(_ parameters: [OpenAPI.Parameter]) -> [OpenAPI.Parameter] {
+        parameters.filter { !ignoredHeaders.contains($0.name.lowercased()) }
+    }
+
+    private static func declared(_ parameters: [OpenAPI.Parameter], omitting omitted: [String]) -> [OpenAPI.Parameter] {
         let omitted = Set(omitted.map { $0.lowercased() })
         return parameters.filter { $0.place == .header && !omitted.contains($0.name.lowercased()) }
     }
@@ -144,6 +154,7 @@ extension OpenAPI.Generator.Route {
         let origin = server?.origin
         let required = Self.headers(parameters, omitting: profile.omitted).filter { $0.required == true }.map(\.name)
         let mark = streamed?.mark
+        let replied = try Self.replied(operation, schemas.document)
         self.init(
             method: method,
             path: path,
@@ -166,7 +177,13 @@ extension OpenAPI.Generator.Route {
             marks: try Self.marks(address, body, &schemas),
             reply: reply,
             statuses: statuses,
-            headers: Self.kept(try Self.replied(operation, schemas.document), omitting: profile.omitted),
+            headers: Self.kept(replied, omitting: profile.omitted),
+            untyped: Self.declared(Self.asked(parameters), omitting: profile.omitted).compactMap { header in
+                header.untyped.map { .header(header.name, media: $0) }
+            }
+                + Self.declared(replied, omitting: profile.omitted).compactMap { header in
+                    header.untyped.map { .replied(header.name, media: $0) }
+                },
             lists: lists,
             isDoubtful: isDoubtful,
             stream: stream,
@@ -338,7 +355,13 @@ extension OpenAPI.Generator.Route {
                 let header = try document.resolve(component, in: \.headers)
                 let isAlways = successes.allSatisfy { $0.response.headers?[name] != nil }
                 headers.append(
-                    OpenAPI.Parameter(name: name, place: .header, required: isAlways && header.required == true, schema: header.schema)
+                    OpenAPI.Parameter(
+                        name: name,
+                        place: .header,
+                        required: isAlways && header.required == true,
+                        schema: header.schema,
+                        content: header.content
+                    )
                 )
             }
         }

@@ -15,7 +15,7 @@ extension OpenAPI.Generator.Types {
         in holder: String,
         _ encoding: Encoding,
         joined: Set<String> = [],
-        json: Set<String> = []
+        json: [String: String] = [:]
     ) throws(OpenAPI.Error) -> Record {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
@@ -66,7 +66,7 @@ extension OpenAPI.Generator.Types {
         in full: String,
         _ encoding: Encoding,
         _ joined: Set<String>,
-        _ json: Set<String>,
+        _ json: [String: String],
         _ body: inout [String]
     ) throws(OpenAPI.Error) -> [Field] {
         var fields: [Field] = []
@@ -85,10 +85,10 @@ extension OpenAPI.Generator.Types {
                 fields.append(Field(key: key, name: name, type: "[String: String]", optional: false, prefix: prefix, isSensitive: shape.isSensitive || isSensitive))
                 continue
             }
-            if json.contains(key) {
+            if let wrapper = json[key] {
                 let type = try type(schema, named: key, in: full, .json, &body, &used)
                 let optional = try schemas.nullable(schema) || !shape.required.contains(key)
-                let encoded = "\(space).Encoded<\(type)>"
+                let encoded = "\(wrapper)<\(type)>"
                 fields.append(Field(key: key, name: name, type: encoded, optional: optional, isSensitive: shape.isSensitive || isSensitive))
                 continue
             }
@@ -176,7 +176,7 @@ extension OpenAPI.Generator.Types {
         }
         let filedNames = Set(files.map(\.name))
         rest.required.removeAll(where: filedNames.contains)
-        let values = try record("Values", rest, in: full, encoding, json: Set(json.filter(\.value).keys))
+        let values = try record("Values", rest, in: full, encoding, json: json.filter(\.value).mapValues { _ in "\(space).Encoded" })
         var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files"])
         let parts = files.map { file in
             let name = Name.Free(reserved: labels)(Name(file.name).property)
@@ -246,17 +246,24 @@ extension OpenAPI.Generator.Types {
         var exact = Shape(kinds: [.object])
         var lists: [String] = []
         var prefixes: [String] = []
+        var json: [String: String] = [:]
         for parameter in parameters {
             guard !parameter.name.hasSuffix("*") else {
                 prefixes.append(String(parameter.name.dropLast()))
                 continue
             }
+            if parameter.required == true { exact.required.append(parameter.name) }
+            if let schema = parameter.json {
+                json[parameter.name] = "HTTP.Header.JSON"
+                exact.properties[parameter.name] = schema
+                continue
+            }
             let (schema, isList) = try header(parameter.schema)
             exact.properties[parameter.name] = schema
-            if parameter.required == true { exact.required.append(parameter.name) }
             if isList { lists.append(parameter.name) }
         }
-        let values = try record("Values", exact, in: full, encoding)
+        let values = try record("Values", exact, in: full, encoding, json: json)
+        let wrapped = Set(values.fields.filter { json[$0.key] != nil }.map { Name.escaped($0.name) })
         let own = ["values", "prefixed", "names", "lists", "prefixes"]
         var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(own)
         let fields = prefixes.map { prefix in
@@ -267,7 +274,7 @@ extension OpenAPI.Generator.Types {
             return (prefix: prefix, label: Name.escaped(name))
         }
         let parameters =
-            values.parameters
+            values.parameters.map { wrapped.contains($0.label) ? $0.unwrapped(from: "HTTP.Header.JSON") : $0 }
             + fields.map { Parameter(label: $0.label, type: "[String: String]", initial: " = [:]") }
         let list = { (texts: [String]) in "[" + texts.map(Name.literal).joined(separator: ", ") + "]" }
         var text = "    public struct \(name): Hashable, Sendable, HTTP.Header.Record {\n"
@@ -279,11 +286,17 @@ extension OpenAPI.Generator.Types {
         members += "    public static var lists: [String] { \(list(lists)) }\n"
         members += "    public static var prefixes: [String] { \(list(prefixes)) }\n\n"
         let arguments =
-            values.parameters.map { $0.argument(of: "values") }
+            values.parameters.map { parameter in
+                parameter.argument(of: "values") + (wrapped.contains(parameter.label) ? (parameter.type.hasSuffix("?") ? "?.value" : ".value") : "")
+            }
             + fields.map { "\(Name.argument($0.label)): prefixed[\(Name.literal($0.prefix))] ?? [:]" }
         members += "    public init(values: Values, prefixed: [String: [String: String]]) {\n"
         members += "        self.init(\(arguments.joined(separator: ", ")))\n    }\n\n"
-        let held = values.parameters.map { "\(Name.argument($0.label)): \(Name.member($0.label))" }.joined(separator: ", ")
+        let held = values.parameters.map { parameter in
+            let member = Name.member(parameter.label)
+            guard wrapped.contains(parameter.label) else { return "\(Name.argument(parameter.label)): \(member)" }
+            return "\(Name.argument(parameter.label)): \(parameter.type.hasSuffix("?") ? "\(member).map { .init($0) }" : ".init(\(member))")"
+        }.joined(separator: ", ")
         members += "    public var values: Values { .init(\(held)) }\n\n"
         let dictionary = fields.map { "\(Name.literal($0.prefix)): \(Name.member($0.label))" }.joined(separator: ", ")
         members += "    public var prefixed: [String: [String: String]] { [\(fields.isEmpty ? ":" : dictionary)] }\n"
