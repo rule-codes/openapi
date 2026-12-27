@@ -63,6 +63,18 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `what a correction takes out is taken out of each description before they are joined`() throws {
+        let profile = try Self.profile(
+            #"{"namespace": "Shop", "also": ["more.json"], "corrections": {"paths": {"/any": null}}}"#
+        )
+        let described = try profile.description(
+            try Self.value(#"{"paths": {"/a": {}, "/any": {"get": {"tags": ["a"]}}}}"#),
+            with: [try Self.value(#"{"paths": {"/b": {}, "/any": {"get": {"tags": ["b"]}}}}"#)]
+        )
+        #expect(described == (try Self.value(#"{"paths": {"/a": {}, "/b": {}}}"#)))
+    }
+
+    @Test
     func `components that differ in wording agree, and a renamed one stands beside the first`() throws {
         let profile = try Self.profile(
             #"{"namespace": "Shop", "also": ["more.json"], "renames": {"more.json": {"error": "other"}}}"#

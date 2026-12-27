@@ -4,14 +4,29 @@ extension OpenAPI.Generator.Profile {
         _ first: IETF.RFC.`8259`.Value,
         with others: [IETF.RFC.`8259`.Value] = []
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
-        var described = first
+        var described = others.isEmpty ? first : Self.removing(corrections, from: first)
         for (index, other) in others.enumerated() {
             let names = also.indices.contains(index) ? renames[also[index]] : nil
-            let added = names.map { Self.renamed(other, by: $0) } ?? other
+            let added = Self.removing(corrections, from: names.map { Self.renamed(other, by: $0) } ?? other)
             described = try Self.joined(described, added, at: JSON_Schema.Location(), depth: 0)
         }
         guard let corrections else { return described }
         return try Self.corrected(described, by: corrections, at: JSON_Schema.Location())
+    }
+
+    private static func removing(
+        _ correction: IETF.RFC.`8259`.Value?,
+        from value: IETF.RFC.`8259`.Value
+    ) -> IETF.RFC.`8259`.Value {
+        guard let members = correction?.object, var object = value.object else { return value }
+        for member in members {
+            if member.value.isNull {
+                object[member.key] = .none
+            } else if let held = object[member.key] {
+                object[member.key] = removing(member.value, from: held)
+            }
+        }
+        return .object(object)
     }
 
     private static func joined(

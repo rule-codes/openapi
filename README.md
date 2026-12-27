@@ -56,7 +56,7 @@ A profile's `"also"` names further descriptions, joined to the first by path and
 
 ### Corrections
 
-A profile's `"corrections"` is merged into the description before anything is read: an object merges member by member, any other value takes the place of the one there, and `null` takes a member out.
+A profile's `"corrections"` is merged into the description before anything is read: an object merges member by member, any other value takes the place of the one there, and `null` takes a member out. Where there are further descriptions, a member so taken out is taken out of each before they are joined, so two files that state a left-out member in two ways still join.
 
 So a body that the server takes as one value or as a list, while the description states only the list, is stated as a choice of the two. `"type"` and `"items"` go, and `"oneOf"` comes:
 
