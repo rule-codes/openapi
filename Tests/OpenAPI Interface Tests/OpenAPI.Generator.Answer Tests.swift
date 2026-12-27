@@ -196,6 +196,16 @@ extension `OpenAPI.Generator.Answer Tests` {
     }
 
     @Test
+    func `an operation whose address is an argument imports the type of an address`() throws {
+        let output = try `OpenAPI Interface Tests`.output(
+            paths: #"{"/order": {"put": {"x-address": "url", "responses": {\#(Self.status("200", Self.order))}}}}"#,
+            schemas: #"{"Order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
+        )
+        let lines = try #require(output.contracts["API.Order"]).split(separator: "\n")
+        #expect(lines.contains("public import IETF_RFC_3986"))
+    }
+
+    @Test
     func `a list of values in a reply header keeps a value it does not have`() throws {
         let tier = Self.header("X-Tier", #"{"type": "string", "enum": ["flex", "priority"]}"#)
         let text = Self.text(try Self.output(Self.status("200", Self.order, headers: [tier])))

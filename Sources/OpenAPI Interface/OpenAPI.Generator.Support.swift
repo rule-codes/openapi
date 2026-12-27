@@ -96,6 +96,7 @@ extension OpenAPI.Generator.Support {
             ("HTTP_Router_JSON", readsReply || writesReply, isJSON),
             ("HTTP_Router_Multipart", true, hasMultipart),
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),
+            ("IETF_RFC_3986", true, has("IETF.RFC.`3986`")),
             ("IETF_RFC_9110", has("HTTP.Header.Form<"), has("@HTTP.Route<") || has("HTTP.Header.Exact<")),
             ("IETF_RFC_10008", false, has("@HTTP.Route<") && has("\n        .query\n")),
             ("HTTP_Router_Stream", true, has("HTTP.Stream<")),

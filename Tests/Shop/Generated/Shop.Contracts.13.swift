@@ -5,6 +5,7 @@
     public import HTTP_Router_JSON
     public import HTTP_Router_Reply
     public import HTTP_Router_Stream
+    public import IETF_RFC_3986
     import IETF_RFC_9110
     public import Interface
     import JSON
