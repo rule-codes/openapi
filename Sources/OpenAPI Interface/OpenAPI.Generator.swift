@@ -53,7 +53,10 @@ extension OpenAPI.Generator {
         offers.write(renamed: support.renamed)
         for (name, text) in shared { shared[name] = support.renamed(text) }
         for (name, text) in own { own[name] = support.renamed(text) }
-        shared["Support"] = support.text(for: shared.map(\.element) + own.map(\.element))
+        let helpers = support.text(for: shared.map(\.element) + own.map(\.element), types: shared.map(\.element))
+        shared["Support"] = helpers.types
+        var apart: OpenAPI.Map<String> = [:]
+        if let text = helpers.apart { apart[support.joined] = text }
         var record = Record(
             calls: chain.names,
             types: types.written,
@@ -103,6 +106,7 @@ extension OpenAPI.Generator {
             module: profile.module ?? profile.namespace,
             types: shared,
             contracts: own,
+            apart: apart,
             record: record,
             gaps: contracts.gaps + unheld,
             bases: bases,

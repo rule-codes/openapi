@@ -55,6 +55,17 @@ extension OpenAPI.Generator.Output {
             declaration.exporter = declarer == nil ? Self.imported(names[root]) : nil
             placed[number].append(declaration)
         }
+        var held: [Int: OpenAPI.Map<String>] = [:]
+        for (type, text) in apart {
+            let users = placed.indices.filter { number in placed[number].contains { $0.text.contains("\(namespace).\(type)<") } }
+            if users.count == 1, let number = users.first {
+                var declaration = Self.declaration(text)
+                declaration.space = declarer ?? lower.last
+                held[number, default: [:]][type] = Self.text([declaration], scope)
+            } else {
+                modules[0].files[type] = Self.importing(declarer, in: scope.text(text))
+            }
+        }
         for (number, name) in names.enumerated() {
             let isLast = number + 1 == names.count
             let areas = number < root ? [] : names[..<(isLast ? number : root)].map(Self.imported)
@@ -64,6 +75,7 @@ extension OpenAPI.Generator.Output {
             if !own.isEmpty || !passed.isEmpty { files["Exports"] = Self.exports(own + passed) }
             if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: declarer ?? lower[0]) }
             for (name, text) in Self.packed(placed[number], into: limit, named: "Contracts", scope) { files[name] = text }
+            for (name, text) in held[number] ?? [:] { files[name] = text }
             modules.append(Module(name: name, files: files))
         }
         if !arguments.isEmpty { modules.append(argued(limit, scope)) }

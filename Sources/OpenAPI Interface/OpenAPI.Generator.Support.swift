@@ -156,17 +156,29 @@ extension OpenAPI.Generator.Support {
         return "    public static func \(function)(\(parameters.joined(separator: ", "))) -> String {\n        \(address)\n    }\n"
     }
 
-    func text(for sources: [String]) -> String {
+    var joined: String {
+        let type = Part.joined.type ?? ""
+        return names[type] ?? type
+    }
+
+    func text(for sources: [String], types: [String]) -> (types: String, apart: String?) {
         let space = profile.namespace
         let uses = { (texts: [String], name: String) in texts.contains { $0.contains("\(space).\(name)") } }
-        var parts: [String] = []
+        var parts: [(part: Part, text: String)] = []
         var written = sources
         for part in Part.allCases where uses(written, part.type.map { "\(names[$0] ?? $0)<" } ?? part.function) {
             let text = renamed(part: part.text(space))
-            parts.insert(text, at: 0)
+            parts.insert((part, text), at: 0)
             written.append(text)
         }
-        let text = ([named, addressed].filter { !$0.isEmpty } + parts).joined(separator: "\n")
+        let others = types + parts.filter { $0.part != .joined }.map(\.text)
+        let isApart = !uses(others, "\(joined)<")
+        let apart = isApart ? parts.first { $0.part == .joined }.map { Self.importing($0.text) } : nil
+        let held = parts.filter { !isApart || $0.part != .joined }.map(\.text)
+        return (Self.importing(([named, addressed].filter { !$0.isEmpty } + held).joined(separator: "\n")), apart)
+    }
+
+    private static func importing(_ text: String) -> String {
         let modules = ["Coder", "Form", "JSON", "XML"].filter { text.contains("\($0).") }
         guard !modules.isEmpty else { return text }
         return modules.map { "public import \($0)\n" }.joined() + "\n" + text

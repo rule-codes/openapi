@@ -10,6 +10,8 @@ extension OpenAPI.Generator {
 
         public var contracts: OpenAPI.Map<String>
 
+        public var apart: OpenAPI.Map<String>
+
         public var record: Record
 
         public var gaps: [Gap]
@@ -49,7 +51,7 @@ extension OpenAPI.Generator {
 extension OpenAPI.Generator.Output {
     var scope: OpenAPI.Generator.Scope {
         OpenAPI.Generator.Scope(
-            (types.map(\.element) + contracts.map(\.element)).reduce(into: []) { $0.formUnion(OpenAPI.Generator.Scope.declared(in: $1)) }
+            (types.map(\.element) + contracts.map(\.element) + apart.map(\.element)).reduce(into: []) { $0.formUnion(OpenAPI.Generator.Scope.declared(in: $1)) }
         )
     }
 }

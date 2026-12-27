@@ -139,6 +139,20 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("public var ids: [String]?"))
     }
 
+    @Test
+    func `a joined list that no type holds is written beside the contracts that take it`() throws {
+        let get = """
+            {"parameters": [{"name": "fields", "in": "query", "explode": false,
+              "schema": {"type": "array", "items": {"type": "string"}}}], "responses": {}}
+            """
+        let modules = try Self.output(paths: #"{"/posts": {"get": \#(get)}}"#).modules()
+
+        #expect(modules.first?.files.contains { $0.element.contains("struct Joined") } == false)
+        let joined = try #require(modules.last?.files["Joined"])
+        #expect(joined.contains("public import Shop_Types\n"))
+        #expect(joined.contains("public struct Joined<"))
+    }
+
     @Test(arguments: [
         (extra: "", name: "settings.update()"),
         (extra: #", "/shop": {"patch": {"responses": {}}}"#, name: "settings.create()"),
