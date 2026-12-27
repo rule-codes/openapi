@@ -10,8 +10,35 @@ extension OpenAPI.Generator.Profile {
             let added = Self.removing(corrections, from: names.map { Self.renamed(other, by: $0) } ?? other)
             described = try Self.joined(described, added, at: JSON_Schema.Location(), depth: 0)
         }
-        guard let corrections else { return described }
-        return try Self.corrected(described, by: corrections, at: JSON_Schema.Location())
+        if let corrections { described = try Self.corrected(described, by: corrections, at: JSON_Schema.Location()) }
+        return Self.unwrapped(described)
+    }
+
+    private static func unwrapped(_ value: IETF.RFC.`8259`.Value) -> IETF.RFC.`8259`.Value {
+        if let array = value.array {
+            var elements = IETF.RFC.`8259`.Array()
+            for element in array { elements.append(unwrapped(element)) }
+            return .array(elements)
+        }
+        guard let members = value.object else { return value }
+        var object = IETF.RFC.`8259`.Object()
+        let target = reference(wrappedBy: members)
+        for member in members {
+            if let target, member.key == "allOf" {
+                object["$ref"] = target
+            } else {
+                object[member.key] = unwrapped(member.value)
+            }
+        }
+        return .object(object)
+    }
+
+    private static func reference(wrappedBy object: IETF.RFC.`8259`.Object) -> IETF.RFC.`8259`.Value? {
+        guard let parts = object["allOf"]?.array, parts.count == 1, let part = parts.first(where: { _ in true })?.object,
+            part.count == 1, let target = part["$ref"], target.string != nil,
+            object.allSatisfy({ $0.key == "allOf" || besideReference.contains($0.key) || $0.key == "x-state" })
+        else { return nil }
+        return target
     }
 
     private static func removing(

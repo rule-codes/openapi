@@ -75,6 +75,8 @@ The type is then an enumeration with the cases `createScoreRequest`, `list` and 
 
 Where a correction gives other content to a schema that is a `$ref`, the content takes the place of the reference. Wording beside a reference (`description`, `title`, `x-sensitive`, `xml` and the like) leaves the reference in place, and `nullable` alone beside one is refused, since only the schema it refers to can say that.
 
+A schema that is nothing but an `allOf` of one `$ref`, beside wording, is that reference: so a description can say something about a field without its type being copied there, and a type that holds others of its own kind is written once.
+
 ### Addresses
 
 A server of the description that has an `x-name` is a function of the namespace that gives its address, with an argument for each variable; a variable whose default is empty has no default there. A server without `x-name` is not written.

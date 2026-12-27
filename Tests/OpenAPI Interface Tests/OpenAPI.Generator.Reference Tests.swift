@@ -1,3 +1,5 @@
+import Byte
+import IETF_RFC_8259
 import OpenAPI_Interface
 import Testing
 
@@ -73,5 +75,37 @@ extension `OpenAPI.Generator.Reference Tests` {
         let output = try Shop.output(paths: #"{"/first": \#(Self.post(body))}"#, schemas: Self.schemas)
 
         #expect(!Shop.all(output).joined().contains("import Form\n"))
+    }
+}
+
+extension `OpenAPI.Generator.Reference Tests` {
+
+    static func value(_ text: String) throws -> IETF.RFC.`8259`.Value {
+        try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) })
+    }
+
+    @Test
+    func `an allOf of one reference beside wording is that reference`() throws {
+        let description = try Self.value(
+            ##"{"description": "a", "x-state": "b", "allOf": [{"$ref": "#/components/schemas/Target"}]}"##
+        )
+        let reference = try Self.value(
+            ##"{"description": "a", "x-state": "b", "$ref": "#/components/schemas/Target"}"##
+        )
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop")
+
+        #expect(try profile.description(description) == reference)
+    }
+
+    @Test(arguments: [
+        ##"{"allOf": [{"$ref": "#/a"}, {"type": "object"}]}"##,
+        ##"{"type": "object", "allOf": [{"$ref": "#/a"}]}"##,
+        ##"{"nullable": true, "allOf": [{"$ref": "#/a"}]}"##,
+    ])
+    func `an allOf that says more than one reference stays`(text: String) throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop")
+        let description = try Self.value(text)
+
+        #expect(try profile.description(description) == description)
     }
 }
