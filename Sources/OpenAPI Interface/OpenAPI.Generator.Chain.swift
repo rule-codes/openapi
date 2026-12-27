@@ -125,7 +125,8 @@ extension OpenAPI.Generator.Chain {
     ) -> (members: [String], links: [Link]) {
         var lines: [String] = []
         var links: [Link] = []
-        var used = Set(node.words.map(Self.type)).union(Name.Clash.everywhere)
+        let namespace = profile.namespace
+        var used = Set(node.words.map { Self.type($0, of: namespace) }).union(Name.Clash.everywhere)
 
         let offers = node.words.flatMap { node.children[$0]?.steps ?? [] }.compactMap(\.name)
         let shared = Set(offers.filter { offer in offers.count { $0 == offer } > 1 })
@@ -133,10 +134,10 @@ extension OpenAPI.Generator.Chain {
         for word in node.words {
             guard let child = node.children[word] else { continue }
             let name = Name(word)
-            let entry = "public var \(Name.escaped(name.property)): \(full).\(Self.type(word)) { \(Self.value(held)) }"
+            let entry = "public var \(Name.escaped(name.property)): \(full).\(Self.type(word, of: namespace)) { \(Self.value(held)) }"
             let isOwn = { (step: Node.Step) in step.given == nil && step.name.map(shared.contains) ?? true }
             let own = child.steps.filter(isOwn)
-            links.append(Link(name: Self.type(word), entry: entry, node: child, held: held, own: own, trail: trail + [name.property]))
+            links.append(Link(name: Self.type(word, of: namespace), entry: entry, node: child, held: held, own: own, trail: trail + [name.property]))
             named += child.steps.filter { !isOwn($0) }
         }
         for (step, name) in named.map({ ($0, $0.name) }) + own.map({ ($0, $0.given) }) {
@@ -185,9 +186,10 @@ extension OpenAPI.Generator.Chain {
         }
     }
 
-    private static func type(_ word: String) -> String {
+    private static func type(_ word: String, of namespace: String) -> String {
         let type = Name(word).type
-        return Name.Clash.everywhere.contains(type) ? type + "Step" : type
+        let hides = namespace.split(separator: ".").first.map(String.init) == type
+        return hides || Name.Clash.everywhere.contains(type) ? type + "Step" : type
     }
 
     private static func value(_ held: [Call.Parameter], adding parameters: [Call.Parameter] = []) -> String {

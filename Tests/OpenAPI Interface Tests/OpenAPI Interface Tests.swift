@@ -1111,6 +1111,8 @@ extension `OpenAPI Interface Tests` {
         let output = try Self.output(paths: #"{"/models/shop/{id}": {"get": \#(Self.operation())}}"#)
         #expect(output.record.operations["GET /models/shop/{id}"] == "models.shopValue.get(id:)")
         #expect(Self.all(output).joined().contains("ShopValue"))
+        let chain = output.modules().flatMap { $0.files.map(\.element) }.joined()
+        #expect(chain.contains("public var shop: Shop.Path.Models.ShopStep {"))
         #expect(OpenAPI.Generator.Coverage(output, sources: Self.all(output)).isComplete)
     }
 

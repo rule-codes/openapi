@@ -199,6 +199,9 @@ extension OpenAPI.Generator.Output {
         var given: Set<Int> = []
         var reached = Set((self.reached[name] ?? []).compactMap { placement.modules[$0] })
         if let number {
+            for below in contracts where below.hasPrefix("\(name).") {
+                if let module = placement.modules[below] { reached.insert(module) }
+            }
             let parent = Placement.parent(name).map { placement.type($0, in: number) } ?? placement.root
             let (text, modules) = placement.placed(declaration.text.drop { $0 != "\n" })
             declaration.text = "extension \(parent) {" + text
