@@ -209,6 +209,51 @@ extension `OpenAPI Interface Tests` {
         #expect(items.contains("public func callAsFunction(_ id: String) -> Shop.Path.Items.Item {"))
         #expect(items.contains("{ try await self.contract.items.get(id: self.id) }"))
     }
+
+    @Test
+    func `each call of the chain is one call on the contract it stores, which is what its allocations are held to`() throws {
+        let headers = #""headers": {"X-Next": {"schema": {"type": "string"}}}"#
+        let content = #""content": {"application/json": {"schema": {"type": "string"}}}"#
+        let query = #"{"name": "limit", "in": "query", "schema": {"type": "integer"}}"#
+        let output = try Self.output(
+            paths: """
+                {"/orders/{order_id}": {
+                  "get": {"parameters": [\(query)], "responses": {"200": {"description": "", \(headers), \(content)}}},
+                  "put": {"responses": {"200": {"description": "", \(headers)}}},
+                  "delete": \(Self.operation())}}
+                """
+        )
+        #expect(
+            output.contracts["Path.Order"] == """
+                public import HTTP
+                public import HTTP_Router_Reply
+
+                extension Shop.Path {
+                    public struct Order: Sendable {
+                        package let contract: Shop.API
+                        package let orderId: String
+                    }
+                }
+
+                extension Shop.Path {
+                    public func order(_ orderId: String) -> Shop.Path.Order { .init(contract: contract, orderId: orderId) }
+                }
+
+                extension Shop.Path.Order {
+                    public func get(limit: Int64? = nil) async throws(Shop.Failure) -> String { try await self.contract.orders.get(orderId: self.orderId, Shop.API.Orders.Request.GetQuery(limit: limit)).body }
+
+                    public func replace() async throws(Shop.Failure) { _ = try await self.contract.orders.replace(orderId: self.orderId) }
+
+                    public func delete() async throws(Shop.Failure) { try await self.contract.orders.delete(orderId: self.orderId) }
+
+                    public func getReply(limit: Int64? = nil) async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Orders.Reply.GetHeaders, String> { try await self.contract.orders.get(orderId: self.orderId, Shop.API.Orders.Request.GetQuery(limit: limit)) }
+
+                    public func replaceReply() async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Orders.Reply.ReplaceHeaders, HTTP.Reply.Nothing> { try await self.contract.orders.replace(orderId: self.orderId) }
+                }
+
+                """
+        )
+    }
 }
 
 extension `OpenAPI Interface Tests` {
