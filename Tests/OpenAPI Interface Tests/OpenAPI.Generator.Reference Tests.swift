@@ -97,7 +97,22 @@ extension `OpenAPI.Generator.Reference Tests` {
         #expect(try profile.description(description) == reference)
     }
 
+    @Test
+    func `an allOf of one reference and members that hold only wording is that reference`() throws {
+        let description = try Self.value(
+            ##"{"allOf": [{"$ref": "#/components/schemas/Target"}, {"description": "a", "x-sensitive": true}]}"##
+        )
+        let reference = try Self.value(
+            ##"{"$ref": "#/components/schemas/Target", "description": "a", "x-sensitive": true}"##
+        )
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop")
+
+        #expect(try profile.description(description) == reference)
+    }
+
     @Test(arguments: [
+        ##"{"allOf": [{"$ref": "#/a"}, {"$ref": "#/b"}]}"##,
+        ##"{"allOf": [{"$ref": "#/a"}, {"description": "a", "nullable": true}]}"##,
         ##"{"allOf": [{"$ref": "#/a"}, {"type": "object"}]}"##,
         ##"{"type": "object", "allOf": [{"$ref": "#/a"}]}"##,
         ##"{"nullable": true, "allOf": [{"$ref": "#/a"}]}"##,

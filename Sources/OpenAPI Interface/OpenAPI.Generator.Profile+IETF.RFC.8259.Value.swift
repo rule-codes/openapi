@@ -114,14 +114,30 @@ extension OpenAPI.Generator.Profile {
                 object[member.key] = unwrapped(member.value)
             }
         }
+        if target != nil {
+            for part in members["allOf"]?.array ?? [] {
+                for member in part.object ?? [:] where member.key != "$ref" && object[member.key] == nil {
+                    object[member.key] = unwrapped(member.value)
+                }
+            }
+        }
         return .object(object)
     }
 
     private static func reference(wrappedBy object: IETF.RFC.`8259`.Object) -> IETF.RFC.`8259`.Value? {
-        guard let parts = object["allOf"]?.array, parts.count == 1, let part = parts.first(where: { _ in true })?.object,
-            part.count == 1, let target = part["$ref"], target.string != nil,
+        guard let parts = object["allOf"]?.array,
             object.allSatisfy({ $0.key == "allOf" || besideReference.contains($0.key) || $0.key == "x-state" })
         else { return nil }
+        var target: IETF.RFC.`8259`.Value?
+        for part in parts {
+            guard let members = part.object else { return nil }
+            if members.count == 1, let found = members["$ref"], found.string != nil {
+                guard target == nil else { return nil }
+                target = found
+            } else {
+                guard members.allSatisfy({ besideReference.contains($0.key) }) else { return nil }
+            }
+        }
         return target
     }
 
