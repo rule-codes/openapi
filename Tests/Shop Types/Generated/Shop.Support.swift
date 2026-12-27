@@ -5,7 +5,14 @@
 
     extension Shop {
         public static func ownOrigin(shopId: String, region: String = "eu") -> String {
-            "https://\(shopId).\(region).shop.example/v1"
+            var address = ""
+            address.reserveCapacity(25 + shopId.utf8.count + region.utf8.count)
+            address += "https://"
+            address += shopId
+            address += "."
+            address += region
+            address += ".shop.example/v1"
+            return address
         }
     }
 
@@ -141,54 +148,6 @@
             var bytes: [UInt8] = []
             JSON.Encode.encode(output.value.json.value, into: &bytes)
             buffer = .value(String(decoding: bytes, as: UTF8.self))
-        }
-    }
-
-    extension Shop {
-        public struct Joined<Element: Hashable & Sendable & Form.Coded>: Hashable, Sendable, ExpressibleByArrayLiteral {
-            public var elements: [Element]
-
-            public init(_ elements: [Element]) { self.elements = elements }
-
-            public init(arrayLiteral elements: Element...) { self.elements = elements }
-        }
-    }
-
-    extension Shop.Joined: Form.Coded {
-        public struct Fields: Form.Coding, Hashable, Sendable {
-            public init() {}
-        }
-
-        public static var fields: Fields { Fields() }
-    }
-
-    extension Shop.Joined.Fields {
-        public typealias Input = Form.Node
-        public typealias Output = Shop.Joined<Element>
-        public typealias Buffer = Form.Node
-        public typealias Failure = Form.Error
-
-        public var shape: Form.Shape { .array(Element.fields.shape, .joined(by: ",")) }
-
-        public func parse(_ input: inout Form.Node) throws(Form.Error) -> Shop.Joined<Element> {
-            guard case .value(let text) = input else { throw .shape(path: [], expected: "a list joined by commas") }
-            var elements: [Element] = []
-            for part in text.split(separator: ",") {
-                var node = Form.Node.value(String(part))
-                elements.append(try Element.fields.parse(&node))
-            }
-            return .init(elements)
-        }
-
-        public func serialize(_ output: borrowing Shop.Joined<Element>, into buffer: inout Form.Node) throws(Form.Error) {
-            var texts: [String] = []
-            for element in output.elements {
-                var written = Form.Node.empty
-                try Element.fields.serialize(element, into: &written)
-                guard case .value(let text) = written else { throw .shape(path: [], expected: "a single value") }
-                texts.append(text)
-            }
-            buffer = texts.isEmpty ? .empty : .value(texts.joined(separator: ","))
         }
     }
 

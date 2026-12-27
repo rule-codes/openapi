@@ -144,16 +144,41 @@ extension OpenAPI.Generator.Support {
     }
 
     private static func address(of server: OpenAPI.Server, named name: String) -> String {
-        var address = OpenAPI.Generator.Name.literal(server.template)
+        var values: [(placeholder: String, local: String)] = []
         var parameters: [String] = []
         for (key, variable) in server.variables ?? [:] {
             let label = OpenAPI.Generator.Name(key).property
-            address = address.replacing("{\(key)}", with: "\\(\(OpenAPI.Generator.Name.local(OpenAPI.Generator.Name.escaped(label))))")
+            values.append(("{\(key)}", OpenAPI.Generator.Name.local(OpenAPI.Generator.Name.escaped(label))))
             let given = variable.default.isEmpty ? "" : " = \(OpenAPI.Generator.Name.literal(variable.default))"
             parameters.append("\(OpenAPI.Generator.Name.parameter(OpenAPI.Generator.Name.escaped(label))): String\(given)")
         }
         let function = OpenAPI.Generator.Name.escaped(OpenAPI.Generator.Name(name).property)
-        return "    public static func \(function)(\(parameters.joined(separator: ", "))) -> String {\n        \(address)\n    }\n"
+        let body = assembled(server.template, values).map { "        \($0)\n" }.joined()
+        return "    public static func \(function)(\(parameters.joined(separator: ", "))) -> String {\n\(body)    }\n"
+    }
+
+    private static func assembled(_ template: String, _ values: [(placeholder: String, local: String)]) -> [String] {
+        var rest = template[...]
+        var appended: [String] = []
+        var lengths: [String] = []
+        var fixed = 0
+        while !rest.isEmpty {
+            let next = values.compactMap { value in rest.ranges(of: value.placeholder).first.map { ($0, value.local) } }
+                .min { $0.0.lowerBound < $1.0.lowerBound }
+            let text = String(rest[..<(next?.0.lowerBound ?? rest.endIndex)])
+            if !text.isEmpty {
+                appended.append(OpenAPI.Generator.Name.literal(text))
+                fixed += text.utf8.count
+            }
+            guard let (range, local) = next else { break }
+            appended.append(local)
+            lengths.append("\(local).utf8.count")
+            rest = rest[range.upperBound...]
+        }
+        guard !lengths.isEmpty else { return [OpenAPI.Generator.Name.literal(template)] }
+        return ["var address = \"\"", "address.reserveCapacity(\(([String(fixed)] + lengths).joined(separator: " + ")))"]
+            + appended.map { "address += \($0)" }
+            + ["return address"]
     }
 
     var joined: String {
