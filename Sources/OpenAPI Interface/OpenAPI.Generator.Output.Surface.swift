@@ -17,7 +17,7 @@ extension OpenAPI.Generator.Output.Surface {
     private static func stated(_ line: Substring) -> Substring? {
         let line = line.drop(while: \.isWhitespace)
         guard openings.contains(where: line.hasPrefix), !line.hasPrefix("case ."), !line.hasPrefix("case \"") else { return nil }
-        return line.firstRange(of: " {").map { line[..<$0.lowerBound] } ?? line
+        return line.split(separator: " {", maxSplits: 1, omittingEmptySubsequences: false).first
     }
 
     private static let kinds: [(type: String, modules: [String])] = [
@@ -46,10 +46,9 @@ extension OpenAPI.Generator.Output.Surface {
     }
 
     private func holds(_ type: String) -> Bool {
-        text.ranges(of: type).contains { range in
-            let before = text[..<range.lowerBound].last ?? " "
-            let after = text[range.upperBound...].first ?? " "
-            return !(before.isLetter || before.isNumber || "._".contains(before)) && !(after.isLetter || after.isNumber || "._:".contains(after))
+        OpenAPI.Generator.Mention.all(of: type, in: text).contains { mention in
+            mention.before.map { $0.isLetter || $0.isNumber || "._".contains($0) } != true
+                && mention.after.first.map { $0.isLetter || $0.isNumber || "._:".contains($0) } != true
         }
     }
 }

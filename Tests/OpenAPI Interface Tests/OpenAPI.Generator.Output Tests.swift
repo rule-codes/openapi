@@ -1,0 +1,144 @@
+import Testing
+
+@testable import OpenAPI_Interface
+
+@Suite struct `OpenAPI.Generator.Output Tests` {
+
+    typealias Output = OpenAPI.Generator.Output
+
+    static let formats: [OpenAPI.Generator.Format] = [
+        .byte, .init(name: "date", value: "Day", modules: .named("Day")), .init(name: "int64", value: "Int64", modules: nil),
+        .init(name: "uri-template", value: "Template", modules: .template),
+    ]
+
+    @Test(
+        arguments: [
+            (100, [[3, 4, 5]]), (12, [[3, 4, 5]]), (6, [[3, 4], [5]]), (4, [[3], [4], [5]]), (1, [[3], [4], [5]]), (0, [[3], [4], [5]]),
+            (-1, [[3], [4], [5]]),
+        ] as [(Int, [[Int]])]
+    )
+    func `sizes are grouped in their order into even shares of what a limit allows`(_ limit: Int, _ groups: [[Int]]) {
+        #expect(Output.grouped([3, 4, 5], within: limit) { $0 } == groups)
+    }
+
+    @Test
+    func `nothing has no group, and what has no size joins the next`() {
+        #expect(Output.grouped([Int](), within: 1) { $0 } == [])
+        #expect(Output.grouped([0, 0, 2, 0, 2], within: 1) { $0 } == [[0, 0, 2], [0, 2]])
+    }
+
+    @Test
+    func `types stand above those they name, and the failure in the topmost layer`() {
+        let layers = Output.Layers(
+            ["Support": "", "Types.A": "let b: Shop.B", "Types.B": "let c: Shop.C?, Mall.Shop.A", "Types.C": "let text: String", "Other": "Shop.A"],
+            of: "Shop",
+            within: 0
+        )
+        #expect(layers.names == ["Shop Types 1", "Shop Types 2", "Shop Types"])
+        #expect(["C", "B", "A", "Failure", "None"].map(layers.layer) == [0, 1, 2, 2, 0])
+        #expect(layers.used(in: "let count: Int") == [])
+        #expect(layers.used(in: "extension Shop {}") == [0])
+        #expect(layers.used(above: "throws(Shop.Failure) -> Shop.B, Shop.None") == [1, 2])
+    }
+
+    @Test
+    func `types that name each other share a layer, which stands above what they use`() {
+        let layers = Output.Layers(
+            ["Types.B": "Shop.A Shop.C", "Types.A": "Shop.B Shop.A", "Types.C": "let text: String", "Types.D": "Shop.A"],
+            of: "Shop",
+            within: 1
+        )
+        #expect(["C", "A", "B", "D"].map(layers.layer) == [0, 1, 1, 2])
+    }
+
+    @Test
+    func `only a whole name of an area takes the name of its module`() {
+        let placement = Output.Placement(["API": 1, "API.Orders": 5, "API.Orders.Notes": 5], of: "Shop", within: 5)
+        #expect(placement.count == 2)
+        #expect(placement.modules == ["API": 0, "API.Orders": 2, "API.Orders.Notes": 1])
+        let text = placement.placed("Shop.API Shop.API.Orders.Get Shop.API.Orders.Notes MyShop.API Mall.Shop.API Shop.APIs")
+        #expect(text.text == "ShopContracts.API ShopContracts2.Orders.Get ShopContracts1.Orders.Notes MyShop.API Mall.Shop.API Shop.APIs")
+        #expect(text.modules == [0, 1, 2])
+        #expect(placement.placed("").text == "")
+    }
+
+    @Test
+    func `without contracts every name stays in the root`() {
+        let placement = Output.Placement([:], of: "Mall.Shop", within: 5)
+        #expect(placement.count == 0 && placement.modules.isEmpty)
+        #expect(placement.placed("Mall.Shop.API.Orders").text == "MallShopContracts.API.Orders")
+    }
+
+    @Test
+    func `a module passes on the modules whose types its public lines name`() {
+        func passed(_ lines: String, importing imported: Set<String>) -> Set<String> {
+            Output.Surface([lines]).modules(importing: imported, formats: Self.formats)
+        }
+        #expect(passed("    public var octets: [Byte] {", importing: ["Byte", "Form"]) == ["Byte"])
+        #expect(passed("    let octets: [Byte]\n    case .open(JSON)\n    case \"JSON\"", importing: ["Byte"]) == [])
+        #expect(passed("    public typealias Whole = JSON", importing: []) == ["JSON"])
+        #expect(passed("    public let a: JSONValue, b: MyJSON, c: My.JSON, d: JSON.Value, e: JSON::A", importing: []) == [])
+        #expect(passed("    case text(XML)", importing: []) == ["XML"])
+        #expect(passed("    public let day: Coder::Coder.Text<Day>", importing: ["JSON_Day", "Form_Day"]) == ["Day", "Coder", "JSON", "JSON_Day"])
+        #expect(passed("    public let day: Coder::Coder.Text<Day>", importing: ["Form_Day"]) == ["Day", "Coder", "Form", "Form_Day"])
+        #expect(passed("    public let day: Coder::Coder.Text<Day>", importing: []) == ["Day", "Coder"])
+        #expect(passed("    public let count: Coder::Coder.Text<Int64>", importing: ["JSON"]) == ["Coder", "JSON"])
+        #expect(passed("    public let count: Coder::Coder.Text<Int64>", importing: ["HTTP_Router_Form"]) == ["Coder", "Form"])
+        #expect(passed("    public let count: Coder::Coder.Text<Int64>", importing: []) == ["Coder"])
+        #expect(passed("    public let path: Coder::Coder.Text<Template>", importing: []) == ["Coder"])
+    }
+
+    @Test
+    func `a type that several modules of contracts use stands with the lowest types, and one that one module uses stands there`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: `OpenAPI Interface Tests`.areas, profile: .init(namespace: "Shop", outer: "Shop Publications"))
+        let joined = "public import Shop_Publications\n\nextension Shop {\n    public struct Joined<Value> {}\n}\n"
+        output.apart = ["Joined": joined]
+        let unused = output.modules()
+        #expect(unused[0].files["Joined"] == joined)
+        #expect(unused[1].files["Joined"] == nil)
+
+        output.contracts["API.Items"] = output.contracts["API.Items"].map { $0 + "\nextension Shop {\n    typealias Items = Shop.Joined<Int>\n}\n" }
+        output.apart = ["Joined": "extension Shop {\n    public struct Joined<Value> {}\n}\n"]
+        let used = output.modules()
+        #expect(used[0].files["Joined"] == nil)
+        #expect(used[1].files["Joined"] == joined)
+    }
+
+    @Test
+    func `a file that needs no module has no import`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        output.types = ["Types.Order": "\n\nextension Shop {\n    public struct Order {}\n}\n\n"]
+        #expect(output.modules()[0].files["Types.1"] == "extension Shop {\n    public struct Order {}\n}\n")
+    }
+
+    @Test
+    func `a route counts its list of steps, its long words and its fixed parts, and nothing between quotes opens one`() {
+        let text = """
+            extension Shop.Orders: HTTP.Operation {
+                @HTTP.Route<Shop.Orders> static var route {
+                    "identifiers-of-orders/open"
+                    HTTP.Body.Octets(type: "a-type-of-more-letters", subtype: "zip")
+                    HTTP.Query(marks: ["a)"], in: .dotted)
+                    Shop.Name("{(")
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text]), .init(name: "None", files: [:])])
+        #expect(counted.map(\.name) == ["Shop"])
+        #expect(counted[0].files["Routes Tests"]?.contains("Self.record(\"Shop.Orders.route\", expected: ") == true)
+        #expect(counted[0].files["Routes Tests"]?.contains("expected: 5)") == true)
+    }
+
+    @Test
+    func `fifty calls are counted in one test`() {
+        let routes = (1...51).map { "extension Shop.R\($0): HTTP.Operation {\n}\n" }.joined()
+        let text = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": routes])])[0].files["Routes Tests"]
+        let tests = text?.components(of: "func `Routes ") ?? []
+        #expect(tests.map { $0.ranges(of: "Self.record(").count } == [0, 50, 1])
+    }
+}
+
+extension String {
+
+    fileprivate func components(of separator: String) -> [Substring] { split(separator: separator, omittingEmptySubsequences: false) }
+}

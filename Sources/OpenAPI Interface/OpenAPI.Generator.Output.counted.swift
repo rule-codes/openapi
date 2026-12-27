@@ -11,51 +11,54 @@ extension OpenAPI.Generator.Output {
     private static let answering = [": HTTP.Operation {", ": HTTP.Acknowledged {", ": HTTP.Streaming {", ": HTTP.Headed {"]
 
     private static func routes(in text: String) -> [(name: String, count: Int)] {
-        var routes: [(name: String, count: Int)] = []
+        var routes: [(name: String, counts: [Int])] = []
+        var open: (name: String, counts: [Int])?
         var isRoute = false
         var isDotted = false
         var part = ""
-        var minimums = 0
+        var minimums: [Int] = []
         for line in text.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n") {
             if line.hasPrefix("extension "), answering.contains(where: line.hasSuffix) {
-                routes.append((line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", 1))
+                if let open { routes.append(open) }
+                open = (line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", [1])
                 isDotted = false
             } else if line.contains(OpenAPI.Generator.Coverage.Route.opening) {
                 isRoute = line.hasSuffix("{")
                 part = ""
-                minimums = 0
+                minimums = []
             } else if line == "    }" {
-                if isRoute, let last = routes.indices.last { routes[last].count += checked(minimums) }
+                if isRoute { open?.counts += checked(total(minimums)) }
                 isRoute = false
-            } else if isRoute, let last = routes.indices.last {
+            } else if isRoute {
                 part += part.isEmpty ? line : line.drop(while: \.isWhitespace)
                 guard depth(of: part) <= 0 else { continue }
                 let whole = part.drop(while: \.isWhitespace)
                 part = ""
                 if whole.first == "\"" {
-                    routes[last].count += 1 + split(whole.filter { $0 != "\"" })
+                    open?.counts += [1, split(whole.filter { $0 != "\"" })]
                 } else if whole.contains("HTTP.Segments.Except(") {
-                    routes[last].count += 1
+                    open?.counts.append(1)
                 } else {
-                    routes[last].count += media(whole)
-                    minimums += whole.ranges(of: ".atLeast(").count
+                    open?.counts.append(media(whole))
+                    minimums.append(whole.ranges(of: ".atLeast(").count)
                     isDotted = isDotted || whole.contains("in: .dotted")
-                    if isDotted, whole.contains("marks: [\"") { routes[last].count += 1 }
+                    if isDotted, whole.contains("marks: [\"") { open?.counts.append(1) }
                 }
             }
         }
-        return routes
+        if let open { routes.append(open) }
+        return routes.map { ($0.name, total($0.counts)) }
     }
 
-    private static func checked(_ minimums: Int) -> Int {
-        guard minimums > 0 else { return 0 }
-        var capacity = 16
+    private static func checked(_ minimums: Int) -> [Int] {
+        guard minimums > 0 else { return [] }
         var lists = 1
-        while capacity < minimums {
-            capacity *= 2
+        var rest = (minimums - 1) / 16
+        while rest > 0 {
+            rest /= 2
             lists += 1
         }
-        return minimums + lists
+        return [minimums, lists]
     }
 
     private static func depth(of text: some StringProtocol) -> Int {
@@ -63,9 +66,9 @@ extension OpenAPI.Generator.Output {
         var isQuoted = false
         for character in text {
             switch character {
-            case "\"": isQuoted.toggle()
-            case "(", "{", "[": depth += isQuoted ? 0 : 1
-            case ")", "}", "]": depth -= isQuoted ? 0 : 1
+            case "\"": isQuoted = !isQuoted
+            case "(", "{", "[": if !isQuoted { depth += 1 }
+            case ")", "}", "]": if !isQuoted { depth -= 1 }
             default: break
             }
         }
@@ -104,11 +107,12 @@ extension OpenAPI.Generator.Output {
         let imports = ["Benchmark", "Testing", imported(module)].sorted()
         let lines = calls.map { "        Self.record(\"\($0.name)\", expected: \($0.count)) { Benchmark.consume(\($0.name)) }\n" }
         var tests: [String] = []
-        for start in stride(from: 0, to: lines.count, by: 50) {
-            let number = start / 50 + 1
-            tests.append(
-                "    @Test\n    func `Routes \(number)`() {\n" + lines[start..<min(start + 50, lines.count)].joined() + "    }\n"
-            )
+        var rest = ArraySlice(lines)
+        var number = 0
+        while !rest.isEmpty {
+            number += 1
+            tests.append("    @Test\n    func `Routes \(number)`() {\n" + rest.prefix(50).joined() + "    }\n")
+            rest = rest.dropFirst(50)
         }
         let text =
             imports.map { "import \($0)\n" }.joined() + "\nextension Allocations {\n" + tests.joined(separator: "\n") + "}\n"

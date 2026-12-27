@@ -23,24 +23,18 @@ extension OpenAPI.Generator.Output.Layers {
         let entries = types.filter { $0.name.hasPrefix("Types.") }.map { (name: String($0.name.dropFirst("Types.".count)), text: $0.element) }
         let known = Set(entries.map(\.name))
         var graph: [String: Set<String>] = [:]
-        for entry in entries { graph[entry.name] = Self.named(entry.text, in: namespace).intersection(known) }
-        let sizes = Dictionary(uniqueKeysWithValues: entries.map { ($0.name, $0.text.utf8.count) })
-        let ordered = Self.ordered(entries.map(\.name), graph)
-        let total = sizes.values.reduce(0, +)
-        let share = total / max(1, (total + limit - 1) / limit)
-        var count = 0
-        var held = 0
-        for circle in ordered {
-            let size = circle.reduce(0) { $0 + (sizes[$1] ?? 0) }
-            if held > 0, held + size / 2 > share {
-                count += 1
-                held = 0
-            }
-            held += size
-            for name in circle { layers[name] = count }
+        var sizes: [String: Int] = [:]
+        for entry in entries {
+            graph[entry.name] = Self.named(entry.text, in: namespace).intersection(known)
+            sizes[entry.name] = entry.text.utf8.count
         }
+        let ordered = Self.ordered(entries.map(\.name), graph)
+        let groups = OpenAPI.Generator.Output.grouped(ordered, within: limit) { circle in
+            OpenAPI.Generator.Output.total(circle.compactMap { sizes[$0] })
+        }
+        for (number, group) in groups.enumerated() { for name in group.joined() { layers[name] = number } }
         let name = namespace.split(separator: ".").joined(separator: " ") + " Types"
-        names = (0..<count).map { "\(name) \($0 + 1)" } + [name]
+        names = zip(1..., groups.dropLast()).map { "\(name) \($0.0)" } + [name]
     }
 
     func layer(_ name: String) -> Int {
@@ -64,12 +58,9 @@ extension OpenAPI.Generator.Output.Layers {
 
     private static func named(_ text: some StringProtocol, in space: String) -> Set<String> {
         var names: Set<String> = []
-        for range in text.ranges(of: "\(space).") {
-            if range.lowerBound > text.startIndex {
-                let before = text[text.index(before: range.lowerBound)]
-                if before.isLetter || before.isNumber || before == "_" || before == "." { continue }
-            }
-            let name = text[range.upperBound...].prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+        for mention in OpenAPI.Generator.Mention.all(of: "\(space).", in: text) {
+            if let before = mention.before, before.isLetter || before.isNumber || before == "_" || before == "." { continue }
+            let name = mention.after.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
             if !name.isEmpty { names.insert(String(name)) }
         }
         return names
@@ -83,23 +74,24 @@ extension OpenAPI.Generator.Output.Layers {
         var seen: Set<String> = []
         for name in names { visit(name, graph, &seen, &after) }
         var users: [String: Set<String>] = [:]
-        for name in names { for used in graph[name] ?? [] { users[used, default: []].insert(name) } }
-        var circles: [[String]] = []
+        for (name, used) in graph { for used in used { users[used, default: []].insert(name) } }
+        var circles: [(first: String, circle: [String])] = []
         seen = []
         for name in after.reversed() {
             var circle: [String] = []
             visit(name, users, &seen, &circle)
-            if !circle.isEmpty { circles.append(circle.sorted()) }
+            circle.sort()
+            if let first = circle.first { circles.append((first, circle)) }
         }
         var levels: [String: Int] = [:]
-        var leveled: [(level: Int, circle: [String])] = []
-        for circle in circles.reversed() {
-            let below = Set(circle.flatMap { graph[$0] ?? [] }).subtracting(circle)
+        var leveled: [(level: Int, first: String, circle: [String])] = []
+        for (first, circle) in circles.reversed() {
+            let below = Set(circle.compactMap { graph[$0] }.joined()).subtracting(circle)
             let level = below.compactMap { levels[$0] }.max().map { $0 + 1 } ?? 0
             for name in circle { levels[name] = level }
-            leveled.append((level, circle))
+            leveled.append((level, first, circle))
         }
-        return leveled.sorted { ($0.level, $0.circle[0]) < ($1.level, $1.circle[0]) }.map(\.circle)
+        return leveled.sorted { ($0.level, $0.first) < ($1.level, $1.first) }.map(\.circle)
     }
 
     private static func visit(
@@ -109,14 +101,15 @@ extension OpenAPI.Generator.Output.Layers {
         _ after: inout [String]
     ) {
         guard seen.insert(name).inserted else { return }
-        var open = [(name: name, next: (graph[name] ?? []).sorted()[...])]
+        func node(_ name: String) -> (name: String, next: ArraySlice<String>) { (name, ArraySlice((graph[name] ?? []).sorted())) }
+        var open = [node(name)]
         while var last = open.popLast() {
             guard let next = last.next.popFirst() else {
                 after.append(last.name)
                 continue
             }
             open.append(last)
-            if seen.insert(next).inserted { open.append((next, (graph[next] ?? []).sorted()[...])) }
+            if seen.insert(next).inserted { open.append(node(next)) }
         }
     }
 }

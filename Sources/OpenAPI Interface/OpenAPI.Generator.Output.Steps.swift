@@ -4,7 +4,9 @@ extension OpenAPI.Generator.Output {
 
         let names: [String]
 
-        private var steps: [String: Int] = [:]
+        let root: String
+
+        private var steps: [String: String] = [:]
     }
 }
 
@@ -12,25 +14,16 @@ extension OpenAPI.Generator.Output.Steps {
 
     init(_ contracts: OpenAPI.Map<String>, of module: String, within limit: Int) {
         let entries = contracts.filter { $0.name == "Path" || $0.name.hasPrefix("Path.") }.map { (name: $0.name, size: $0.element.utf8.count) }
-        let total = entries.reduce(0) { $0 + $1.size }
-        let share = total / max(1, (total + limit - 1) / limit)
-        var count = 0
-        var held = 0
-        for entry in entries {
-            if held > 0, held + entry.size / 2 > share {
-                count += 1
-                held = 0
-            }
-            held += entry.size
-            steps[entry.name] = count
-        }
-        names = (0..<count).map { "\(module) Calls \($0 + 1)" } + [module]
+        let groups = OpenAPI.Generator.Output.grouped(entries, within: limit, by: \.size)
+        names = zip(1..., groups.dropLast()).map { "\(module) Calls \($0.0)" } + [module]
+        root = groups.count > 1 ? "\(module) Calls 1" : module
+        for (name, group) in zip(names, groups) { for entry in group { steps[entry.name] = name } }
     }
 
-    func step(_ name: String) -> Int { steps[name] ?? 0 }
+    func step(_ name: String) -> String { steps[name] ?? root }
 
-    func above(_ name: String) -> Set<Int> {
-        var above: Set<Int> = []
+    func above(_ name: String) -> Set<String> {
+        var above: Set<String> = []
         var name = name
         while steps[name] != nil, let parent = OpenAPI.Generator.Output.Placement.parent(name) {
             above.insert(step(parent))

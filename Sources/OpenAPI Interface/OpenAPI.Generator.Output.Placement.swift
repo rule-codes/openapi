@@ -21,41 +21,31 @@ extension OpenAPI.Generator.Output.Placement {
     init(_ sizes: OpenAPI.Map<Int>, of namespace: String, within limit: Int) {
         space = namespace
         root = namespace.filter { $0 != "." } + "Contracts"
-        guard sizes["API"] != nil else { return }
-        var children: [String: [String]] = [:]
-        for name in sizes.names { if let parent = Self.parent(name) { children[parent, default: []].append(name) } }
-        let whole = cut("API", sizes, children, limit)
+        guard let size = sizes["API"] else { return }
+        var children: [String: [(name: String, element: Int)]] = [:]
+        for area in sizes { if let parent = Self.parent(area.name) { children[parent, default: []].append(area) } }
+        let whole = cut("API", size, children, limit)
         for name in whole.names { modules[name] = 0 }
-        for level in 0..<whole.level {
-            let units = units.filter { $0.level == level }
-            let total = units.reduce(0) { $0 + $1.size }
-            let share = total / max(1, (total + limit - 1) / limit)
-            var held = 0
-            count += 1
-            for unit in units {
-                if held > 0, held + unit.size / 2 > share {
-                    count += 1
-                    held = 0
-                }
-                held += unit.size
-                for name in unit.names { modules[name] = count }
+        for level in Set(units.map(\.level)).sorted() {
+            for group in OpenAPI.Generator.Output.grouped(units.filter { $0.level == level }, within: limit, by: \.size) {
+                count += 1
+                for unit in group { for name in unit.names { modules[name] = count } }
             }
         }
     }
 
     private mutating func cut(
         _ name: String,
-        _ sizes: OpenAPI.Map<Int>,
-        _ children: [String: [String]],
+        _ size: Int,
+        _ children: [String: [(name: String, element: Int)]],
         _ limit: Int
     ) -> Unit {
-        let below = (children[name] ?? []).map { cut($0, sizes, children, limit) }
-        var unit = Unit(names: [name], size: sizes[name] ?? 0, level: below.map(\.level).max() ?? 0)
-        guard !below.isEmpty, below.reduce(unit.size, { $0 + $1.size }) > limit else {
-            for child in below {
-                unit.names += child.names
-                unit.size += child.size
-            }
+        let below = (children[name] ?? []).map { cut($0.name, $0.element, children, limit) }
+        var unit = Unit(names: [name], size: size, level: below.map(\.level).max() ?? 0)
+        let whole = OpenAPI.Generator.Output.total(([unit] + below).lazy.map(\.size))
+        guard !below.isEmpty, whole > limit else {
+            for child in below { unit.names += child.names }
+            unit.size = whole
             return unit
         }
         units += below
@@ -78,11 +68,10 @@ extension OpenAPI.Generator.Output.Placement {
 
     func placed(_ text: some StringProtocol) -> (text: String, modules: Set<Int>) {
         let whole = "\(space).API"
-        var placed = ""
+        let pieces = text.split(separator: whole, omittingEmptySubsequences: false)
+        var placed = pieces.prefix(1).joined()
         var used: Set<Int> = []
-        var pieces = text.split(separator: whole, omittingEmptySubsequences: false)[...]
-        placed += pieces.popFirst() ?? ""
-        for piece in pieces {
+        for piece in pieces.dropFirst() {
             guard placed.last.map({ Self.isWord($0) || $0 == "." }) != true, piece.first.map(Self.isWord) != true else {
                 placed += whole + piece
                 continue
