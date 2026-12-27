@@ -304,9 +304,11 @@ extension OpenAPI.Generator.Schemas {
     }
 
     mutating func nullable(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
-        let shape = OpenAPI.Generator.Shape(try resolved(schema))
+        let resolved = try resolved(schema)
+        let shape = OpenAPI.Generator.Shape(resolved)
         if shape.allowsNull { return true }
         for member in shape.members where try kind(member) == .null { return true }
+        if let parts = Self.parts(resolved), parts.count == 1 { return try nullable(parts[0]) }
         return false
     }
 

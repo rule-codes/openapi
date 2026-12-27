@@ -124,4 +124,13 @@ extension `OpenAPI.Generator.Property Tests` {
         #expect(coverage.description == "property without a type: POST /notifications request.labels.de")
         #expect(!coverage.isComplete)
     }
+
+    @Test
+    func `a required property that wraps one schema which may be null is optional`() throws {
+        let body = ##"{"type": "object", "required": ["decision"], "properties": {"decision": {"deprecated": true, "allOf": [{"$ref": "#/components/schemas/Decision"}]}}}"##
+        let schemas = #"{"Decision": {"type": "string", "nullable": true, "enum": ["yes", "no", null]}}"#
+        let text = Shop.all(try Shop.output(paths: Self.post(body), schemas: schemas)).joined()
+
+        #expect(text.contains("public var decision: String?"))
+    }
 }
