@@ -1320,3 +1320,78 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("Self.record(\"ShopContracts.API.Items.Delete.route\", expected: \(expected))"))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a form body follows the styles its encoding states`() throws {
+        let schema = #"{"type": "object", "properties": {"filter": {"type": "object", "properties": {"a": {"type": "string"}}}}}"#
+        let body = #"{"content": {"application/x-www-form-urlencoded": {"schema": \#(schema), "encoding": {"filter": {"style": "deepObject"}}}}}"#
+        let output = try Self.output(paths: #"{"/orders": {"post": {"requestBody": \#(body), "responses": {}}}}"#)
+
+        #expect(Self.all(output).joined().contains("@Form(keys: .snake)"))
+    }
+
+    @Test
+    func `members of a union that share a free object each say what theirs holds`() throws {
+        let member = { (name: String, field: String) in
+            #"{"type": "object", "required": ["kind", "data"], "properties": {"kind": {"type": "string", "enum": ["\#(name)"]}, "data": {"type": "object", "properties": {"\#(field)": {"type": "string"}}}}}"#
+        }
+        let schemas = ##"""
+            {"Event": {"type": "object", "required": ["data"], "properties": {"data": {"type": "object"}},
+                       "oneOf": [{"$ref": "#/components/schemas/Made"}, {"$ref": "#/components/schemas/Gone"}]},
+             "Made": \##(member("made", "name")), "Gone": \##(member("gone", "reason"))}
+            """##
+        let reply = ##"{"$ref": "#/components/schemas/Event"}"##
+        let output = try Self.output(paths: #"{"/events": {"get": \#(Self.operation(reply: reply))}}"#, schemas: schemas)
+        let text = Self.all(output).joined()
+
+        #expect(text.contains("public var name: String?"))
+        #expect(text.contains("public var reason: String?"))
+    }
+
+    @Test
+    func `fixed values without a type are a text of those values`() throws {
+        let reply = #"{"type": "object", "properties": {"size": {"enum": ["small", "large"]}}}"#
+        let output = try Self.output(paths: #"{"/item": {"get": \#(Self.operation(reply: reply))}}"#)
+
+        #expect(Self.all(output).joined().contains("case small"))
+    }
+
+    @Test
+    func `an XML reply that states no root name takes the name of its component`() throws {
+        let content = ##"{"application/xml": {"schema": {"$ref": "#/components/schemas/Grant"}}}"##
+        let output = try Self.output(
+            paths: #"{"/grant": {"get": {"responses": {"200": {"description": "", "content": \#(content)}}}}}"#,
+            schemas: #"{"Grant": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
+        )
+
+        #expect(Self.all(output).joined().contains(#"as: "Grant""#))
+    }
+
+    @Test
+    func `members of a union that are named alike take the names of their components`() throws {
+        let item = #"{"type": "object", "properties": {"object": {"type": "string", "enum": ["item"]}, "id": {"type": "string"}}}"#
+        let reply = ##"{"anyOf": [{"$ref": "#/components/schemas/Full"}, {"$ref": "#/components/schemas/Short"}]}"##
+        let output = try Self.output(
+            paths: #"{"/item": {"get": \#(Self.operation(reply: reply))}}"#,
+            schemas: #"{"Full": \#(item), "Short": \#(item)}"#
+        )
+        let text = Self.all(output).joined()
+
+        #expect(text.contains("case full(Shop.Full)"))
+        #expect(text.contains("case short(Shop.Short)"))
+    }
+
+    @Test
+    func `a name the record keeps for a schema that is gone is given to no other`() throws {
+        let reply = ##"{"$ref": "#/components/schemas/Item"}"##
+        let output = try Self.output(
+            paths: #"{"/item": {"get": \#(Self.operation(reply: reply))}}"#,
+            schemas: #"{"Item": {"type": "object", "properties": {"id": {"type": "string"}}}}"#,
+            record: .init(types: ["Former": "Item"])
+        )
+
+        #expect(output.record.types["Item"] != "Item")
+    }
+}

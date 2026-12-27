@@ -270,3 +270,33 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(refusals.map(\.reason) == [.addressed])
     }
 }
+
+extension `OpenAPI.Generator.Stream Tests` {
+
+    @Test
+    func `a stream takes the name the profile states, beside a call at the same address`() throws {
+        let body = #"{"content": {"application/json": {"schema": {"type": "object", "properties": {"question": {"type": "string"}}}}}}"#
+        let post = #"{"requestBody": \#(body), "responses": {}}"#
+        let streamed = Self.post(Self.media("text/event-stream", Self.part) + ", " + Self.whole)
+        let put = streamed.replacing(#"{"post":"#, with: #""put":"#)
+        let path = #"{"post": \#(post), \#(put)"#
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", operations: ["PUT /chat (stream)": "follow"])
+        let output = try Shop.output(paths: #"{"/chat": \#(path)}"#, schemas: Self.schemas, profile: profile)
+
+        #expect(output.record.operations["PUT /chat (stream)"] == "chat.follow(_:)")
+    }
+
+    @Test
+    func `a profile reads a stream that ends on one of several values, switched by a stated value`() throws {
+        let value = try IETF.RFC.`8259`.Decode.parse(
+            #"""
+            {"namespace": "Shop", "streams": {"POST /chat":
+              {"kind": "lines", "part": "Part", "end": {"done": [true, "yes"]}, "switch": {"format": "sse"}}}}
+            """#.utf8.map { Byte($0) }
+        )
+        let stream = try #require(try OpenAPI.Generator.Profile(value).streams["POST /chat"])
+
+        #expect(stream.end == .part("done", [true, "yes"]))
+        #expect(stream.mark == .init("format", value: "sse"))
+    }
+}

@@ -7,6 +7,6 @@ extension OpenAPI.Generator.Types {
         let weight: Int
         let schema: JSON_Schema
         var tag: String?
-        var isSensitive = false
+        var isSensitive: Bool
     }
 }

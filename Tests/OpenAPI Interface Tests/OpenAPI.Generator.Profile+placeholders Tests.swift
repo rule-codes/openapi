@@ -61,3 +61,17 @@ extension `OpenAPI.Generator.Profile+placeholders Tests` {
         #expect(refusals.map(\.entry) == ["/paths/~1orders/get/responses/200/description"])
     }
 }
+
+extension `OpenAPI.Generator.Profile+placeholders Tests` {
+
+    @Test
+    func `a replaced text that also stands in a list refuses its place there`() {
+        let text = Self.described.replacing(#""enum": ["north\u002done"]"#, with: #""enum": ["printed/key"]"#)
+        let error = #expect(throws: OpenAPI.Generator.Error.self) { try Self.replaced(text, at: Self.example) }
+        guard case .profile(let refusals)? = error else {
+            Issue.record("the place was not refused")
+            return
+        }
+        #expect(refusals.map(\.entry).contains { $0.hasSuffix("/enum/0") })
+    }
+}

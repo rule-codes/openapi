@@ -203,10 +203,8 @@ extension OpenAPI.Generator.Types {
         for part in parts where !part.optional && !part.isList {
             members += "        guard let \(Name.local(part.label)) = files[\(Name.literal(part.key))]?.first else { return nil }\n"
         }
-        let filed = [String: (key: String, optional: Bool, isList: Bool)](
-            parts.map { ($0.label, ($0.key, $0.optional, $0.isList)) },
-            uniquingKeysWith: { first, _ in first }
-        )
+        var filed: [String: (key: String, optional: Bool, isList: Bool)] = [:]
+        for part in parts { filed[part.label] = (part.key, part.optional, part.isList) }
         let arguments = parameters.map { parameter in
             guard let part = filed[parameter.label] else {
                 return parameter.argument(of: "values")

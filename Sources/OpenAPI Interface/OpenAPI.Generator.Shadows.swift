@@ -38,7 +38,7 @@ extension OpenAPI.Generator.Shadows {
         let reads = routes.filter { $0.argument == nil }.map { Self.read($0, profile) }
         let grouped = Dictionary(grouping: reads, by: \.method)
         for yielding in reads where yielding.parts.contains(where: \.isValue) {
-            let taken = grouped[yielding.method, default: []].lazy
+            let taken = (grouped[yielding.method] ?? []).lazy
                 .filter { $0.server == yielding.server && $0.marks.isSubset(of: yielding.marks) }
                 .compactMap { Self.path($0.parts, before: yielding.parts) }
             let unique = Set(taken)

@@ -92,3 +92,16 @@ extension `OpenAPI.Generator.Address Tests` {
         #expect(text.contains(#"case .ss(let value): .object([("SS", try String.coder.json(value))])"#))
     }
 }
+
+extension `OpenAPI.Generator.Address Tests` {
+
+    @Test
+    func `a query parameter that the path already fixes is no argument of the call`() throws {
+        let get = #"{"parameters": [{"name": "kind", "in": "query", "schema": {"type": "string"}}], "responses": {}}"#
+        let output = try `OpenAPI Interface Tests`.output(paths: #"{"/items?kind=a": {"get": \#(get)}}"#)
+        let text = Self.text(output)
+
+        #expect(text.contains(#"HTTP.Query.Pair("kind", "a")"#))
+        #expect(!text.contains("var kind"))
+    }
+}

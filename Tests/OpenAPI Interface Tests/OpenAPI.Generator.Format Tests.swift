@@ -214,3 +214,31 @@ extension `OpenAPI.Generator.Format Tests` {
         #expect(try Self.exports(query) == ["Shop_Types"])
     }
 }
+
+extension `OpenAPI.Generator.Format Tests` {
+
+    @Test
+    func `a stated format reaches a property of a part and each of its alternatives`() throws {
+        let item = """
+            {"allOf": [{"type": "object", "properties": {
+              "some": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+              "other": {"oneOf": [{"type": "string"}, {"type": "null"}]}}}]}
+            """
+        let get = `OpenAPI Interface Tests`.operation(reply: ##"{"$ref": "#/components/schemas/Item"}"##)
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", formats: ["Item": ["some": "date-time", "other": "date-time"]])
+        let output = try `OpenAPI Interface Tests`.output(paths: #"{"/item": {"get": \#(get)}}"#, schemas: #"{"Item": \#(item)}"#, profile: profile)
+        let text = output.types.map(\.element).joined()
+
+        #expect(text.contains("public var some: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>?\n"))
+        #expect(text.contains("public var other: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>?\n"))
+    }
+
+    @Test
+    func `a profile reads the formats of the properties of a schema from its JSON`() throws {
+        let value = try IETF.RFC.`8259`.Decode.parse(
+            #"{"namespace": "Shop", "formats": {"Item": {"note": "date-time"}}}"#.utf8.map { Byte($0) }
+        )
+
+        #expect(try OpenAPI.Generator.Profile(value).formats == ["Item": ["note": "date-time"]])
+    }
+}

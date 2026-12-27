@@ -158,3 +158,30 @@ extension `OpenAPI.Generator.Coverage Tests` {
         #expect(OpenAPI.Generator.Coverage(output, sources: [route]).description.isEmpty)
     }
 }
+
+extension `OpenAPI.Generator.Coverage Tests` {
+
+    @Test
+    func `a record of headers that two sources declare holds the names of both`() throws {
+        let asked = ["x-a", "x-b"].map { #"{"name": "\#($0)", "in": "header", "required": true, "schema": {"type": "string"}}"# }
+        let get = Shop.operation(reply: nil, "\"parameters\": [\(asked.joined(separator: ", "))], ")
+        let output = try Shop.output(paths: #"{"/orders": {"get": \#(get)}}"#)
+        let declared = ["x-a", "x-b"].map { name in
+            "extension Shop.Signed {\n    public static var names: [String] { [\"\(name)\"] }\n}"
+        }
+        let route = Self.route(".get", "\"orders\"", "HTTP.Header.record(Shop.Signed.self)")
+        let coverage = OpenAPI.Generator.Coverage(output, sources: declared + [route])
+
+        #expect(coverage.headers.isEmpty)
+    }
+
+    @Test
+    func `the description names a path that was not read`() throws {
+        let coverage = OpenAPI.Generator.Coverage(
+            try Self.output(),
+            sources: [Self.route(".get", "\"shops\"", "Shop.Address.Part()")]
+        )
+
+        #expect(coverage.description.contains("path not read: GET /shops/Shop.Address.Part()"))
+    }
+}

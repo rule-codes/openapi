@@ -121,3 +121,22 @@ extension `OpenAPI.Generator.Contracts Tests` {
         #expect(!text.contains("contentTypes"))
     }
 }
+
+extension `OpenAPI.Generator.Contracts Tests` {
+
+    @Test
+    func `a path value that two calls take from the same choice of values is one type`() throws {
+        let id = #"{"name": "id", "in": "path", "required": true, "schema": {"oneOf": [{"type": "string"}, {"type": "integer"}]}}"#
+        let call = `OpenAPI Interface Tests`.operation(reply: nil, "\"parameters\": [\(id)], ")
+        let output = try `OpenAPI Interface Tests`.output(paths: "{\"/items/{id}\": {\"get\": \(call), \"delete\": \(call)}}")
+
+        #expect(output.gaps.isEmpty)
+        #expect(output.record.operations["GET /items/{id}"] == "items.get(id:)")
+        #expect(output.record.operations["DELETE /items/{id}"] == "items.delete(id:)")
+    }
+
+    @Test
+    func `a reply of a JSON media type is no raw reply`() {
+        #expect(OpenAPI.Generator.Raw(reply: "application/json; charset=utf-8", format: nil) == nil)
+    }
+}

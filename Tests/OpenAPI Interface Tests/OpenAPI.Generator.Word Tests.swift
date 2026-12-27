@@ -32,3 +32,16 @@ extension `OpenAPI.Generator.Word Tests` {
         #expect(throws: (any Swift.Error).self) { try Self.output(steps: ["/api/embed": name]) }
     }
 }
+
+extension `OpenAPI.Generator.Word Tests` {
+
+    @Test
+    func `a profile that names every word under one path leaves nothing to clash with`() throws {
+        let output = try Shop.output(
+            paths: #"{"/api/embed": {"post": {"responses": {}}}}"#,
+            profile: .init(namespace: "Shop", steps: ["/api": "service", "/api/embed": "embeddings"], arguments: true)
+        )
+
+        #expect(output.record.operations["POST /api/embed"] == "service.embeddings.create()")
+    }
+}
