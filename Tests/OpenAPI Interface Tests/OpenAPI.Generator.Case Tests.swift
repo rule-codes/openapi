@@ -19,6 +19,7 @@ import Testing
     @Test(arguments: [
         ("PENDING", "pending"), ("SUCCEEDED", "succeeded"), ("IN_PROGRESS", "inProgress"),
         ("HTTPServer", "httpServer"), ("IDs", "ids"), ("US_EAST_1", "usEast1"), ("SHA256", "sha256"), ("BITSNL2A", "bitsnl2a"), ("v2Id", "v2Id"), ("GMT+1", "gmtPlusOne"), ("inTransit", "inTransit"),
+        ("us-east-1", "usEast1"), ("-1", "minusOne"),
     ])
     func `a word in capitals is one word of a case`(value: String, name: String) throws {
         let text = try Self.text(#""\#(value)", "other_value""#)

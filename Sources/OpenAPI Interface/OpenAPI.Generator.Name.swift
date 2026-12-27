@@ -21,7 +21,7 @@ extension OpenAPI.Generator.Name {
         var words: [String] = []
         var previous: Character?
         let gap = joiningCapitals && text.contains(where: \.isUppercase) ? " " : ""
-        let spelled = Array(text.replacing("+1", with: "\(gap)plus one").replacing("-1", with: "\(gap)minus one"))
+        let spelled = Array(signed(text.replacing("+1", with: "\(gap)plus one"), gap: gap))
         let isShouted = joiningCapitals && !text.contains(where: \.isLowercase)
         for (index, character) in spelled.enumerated() {
             defer { previous = character }
@@ -40,6 +40,16 @@ extension OpenAPI.Generator.Name {
             }
         }
         return words
+    }
+
+    private static func signed(_ text: String, gap: String) -> String {
+        var parts = text.split(separator: "-1", omittingEmptySubsequences: false)
+        var signed = String(parts.removeFirst())
+        for part in parts {
+            let isJoined = signed.last.map { $0.isLetter || $0.isNumber } == true
+            signed += (isJoined ? "-1" : "\(gap)minus one") + part
+        }
+        return signed
     }
 
     private static func lowered(_ words: [String]) -> String {
