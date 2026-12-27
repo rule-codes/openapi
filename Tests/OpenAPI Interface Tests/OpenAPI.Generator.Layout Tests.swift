@@ -63,6 +63,13 @@ extension `OpenAPI.Generator.Layout Tests` {
             case .second: nil
             """
         ),
+        (
+            "writing: { (value: Shop.Reply, status: Status) throws(Failure) in",
+            """
+            writing: {
+                (value: Shop.Reply, status: Status) throws(Failure) in
+            """
+        ),
     ])
     func `a line that reaches the width is broken where the formatter breaks it`(line: String, written: String) {
         #expect(OpenAPI.Generator.Layout(width: 60).text(line) == written)

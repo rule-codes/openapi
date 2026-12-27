@@ -55,6 +55,9 @@ extension OpenAPI.Generator.Layout {
         if sides.count == 2, line.starts(with: "case ") {
             return lines(sides[0] + [":"], indent) + lines(sides[1], indent + 4)
         }
+        if sides.count == 2, sides[1].starts(with: ["{", " ", "("]), line.suffix(3) == [" ", "i", "n"] {
+            return lines(sides[0] + [":", " ", "{"], indent) + lines(Array(sides[1].dropFirst(2)), indent + 4)
+        }
         if sides.count == 2, isType ?? true {
             let isOpen = sides[1].suffix(2) == [" ", "{"]
             let type = isOpen ? Array(sides[1].dropLast(2)) : sides[1]
