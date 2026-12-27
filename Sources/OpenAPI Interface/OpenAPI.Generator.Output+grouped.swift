@@ -1,6 +1,6 @@
 extension OpenAPI.Generator.Output {
 
-    static func total(_ sizes: some Swift::Sequence<Int>) -> Int { sizes.reduce(0, +) }
+    static func total(_ sizes: some Swift::Sequence<Int>) -> Int { sizes.reduce(0) { $0 + $1 } }
 
     static func grouped<Element>(_ elements: [Element], within limit: Int, by size: (Element) -> Int) -> [[Element]] {
         let sized = elements.map { (element: $0, size: size($0)) }
