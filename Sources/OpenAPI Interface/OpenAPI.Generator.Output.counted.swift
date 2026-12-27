@@ -43,6 +43,7 @@ extension OpenAPI.Generator.Output {
                     open?.counts.append(1)
                 } else {
                     open?.counts.append(media(whole))
+                    open?.counts.append(enveloped(whole))
                     minimums.append(whole.ranges(of: ".atLeast(").count)
                     isDotted = isDotted || whole.contains("in: .dotted")
                     if isDotted, whole.contains("marks: [\"") { open?.counts.append(1) }
@@ -76,15 +77,19 @@ extension OpenAPI.Generator.Output {
         var replies: [(name: String, count: Int)] = []
         var owner = ""
         var isMarkup = false
+        var reply = ""
         for line in lines {
             if line.hasPrefix("extension ") {
                 owner = String(line.dropFirst("extension ".count).prefix { $0 != ":" })
             } else if line.contains(" static var reply: ") {
                 isMarkup = line.contains(" static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<")
-            } else if line == "    }" {
+                reply = ""
+            } else if isMarkup, line == "    }" {
                 isMarkup = false
-            } else if isMarkup, line.contains("within: ") {
-                replies.append((owner + ".reply", 5))
+                let count = reply.contains("XML.Coder(XML.Member(") ? enveloped(reply) : reply.contains("within: ") ? 5 : 0
+                if count > 0 { replies.append((owner + ".reply", count)) }
+            } else if isMarkup {
+                reply += line
             }
         }
         return replies
@@ -98,6 +103,12 @@ extension OpenAPI.Generator.Output {
     private static func media(_ line: some StringProtocol) -> Int {
         guard line.contains("HTTP.Body.Octets(type: ") else { return 0 }
         return line.split(separator: "\"").enumerated().count { $0.offset % 2 == 1 && $0.element.utf8.count > 15 }
+    }
+
+    private static func enveloped(_ text: some StringProtocol) -> Int {
+        var count = text.contains("parameters: [") ? 1 : 0
+        if text.contains("XML.Coder(XML.Member(") { count += text.contains("within: ") ? 8 : 5 }
+        return count
     }
 
     private static func text(_ calls: [(name: String, count: Int)], of module: String) -> String {

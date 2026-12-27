@@ -65,6 +65,10 @@
             let modules = output.modules()
             #expect(output.gaps.isEmpty)
             #expect(OpenAPI.Generator.Coverage(output, sources: modules.flatMap { $0.files.map(\.element) }).isComplete)
+            let counts = OpenAPI.Generator.Output.counted(modules).flatMap { $0.files.map(\.element) }.joined()
+            for (name, count) in [("AddItem.route", 2), ("FindItems.route", 10), ("AddItem.reply", 8)] {
+                #expect(counts.contains("Self.record(\"DepotContracts.API.\(name)\", expected: \(count))"))
+            }
             for module in modules {
                 for (name, text) in module.files {
                     let lines = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()

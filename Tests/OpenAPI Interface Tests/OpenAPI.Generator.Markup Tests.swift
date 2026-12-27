@@ -118,6 +118,8 @@ extension `OpenAPI.Generator.Markup Tests` {
         #expect(!text.contains("#Sell"))
         #expect(!text.contains("SOAPAction"))
         #expect(OpenAPI.Generator.Coverage(output, sources: Shop.all(output)).isComplete)
+        let counted = OpenAPI.Generator.Output.counted(output.modules())
+        #expect(counted.first?.files["Routes Tests"]?.contains("API.Sell.route\", expected: 10)") == true)
         let missing = Shop.all(output).map { $0.replacing(".API.Buy: HTTP", with: ".API.Bought: HTTP") }
         #expect(OpenAPI.Generator.Coverage(output, sources: missing).missing == ["POST /#Buy"])
     }
