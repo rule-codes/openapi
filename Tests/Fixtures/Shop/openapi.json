@@ -250,6 +250,79 @@
     "/gates/spare/open": {
       "post": {"responses": {"204": {"description": ""}}}
     },
+    "/imports": {
+      "post": {
+        "parameters": [
+          {
+            "name": "delimiter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-content-types": [
+              "text/csv"
+            ]
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/receipts": {
       "post": {
         "servers": [{"url": "https://{x-account}.files.{region}.shop.example/v1", "x-signing-name": "files", "variables": {"region": {"default": "eu"}, "x-account": {"default": ""}}}],

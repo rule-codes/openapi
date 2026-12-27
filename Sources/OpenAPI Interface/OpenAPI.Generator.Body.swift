@@ -57,6 +57,12 @@ extension OpenAPI.Generator.Body {
             let encoding = Self.encoding(type, media)
             let schema = media.schema ?? .object(JSON_Schema.Object())
             let shape = try schemas.shape(schema)
+            if shape.kind == .string, OpenAPI.Generator.Body.Content(type) == .lines,
+                let raw = OpenAPI.Generator.Raw(lines: type)
+            {
+                fallback = fallback ?? .raw(raw)
+                continue
+            }
             if shape.properties.isEmpty, shape.items == nil, [.get, .delete, .head].contains(route.method) { continue }
             switch encoding {
             case .query?:
@@ -86,6 +92,39 @@ extension OpenAPI.Generator.Body {
             && types.contains { $0.contains("json") }
     }
 
+    func type(in body: OpenAPI.Map<OpenAPI.Media>) -> String? {
+        switch self {
+        case .record(_, _, let media), .value(_, let media), .markup(_, let media, _): media
+        case .upload: body.names.first { $0.hasPrefix("multipart/form-data") }
+        case .query: body.names.first { $0.contains("urlencoded") }
+        case .raw(let raw): body.names.first { OpenAPI.Generator.Raw(body: $0) == raw || OpenAPI.Generator.Raw(lines: $0) == raw }
+        case .none, .media, .other: nil
+        }
+    }
+
+    static func holdsFiles(
+        _ schema: JSON_Schema?,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> Bool {
+        let shape = try schemas.shape(schema ?? .object(JSON_Schema.Object()))
+        return try !files(of: shape, &schemas).isEmpty
+    }
+
+    private static func files(
+        of shape: OpenAPI.Generator.Shape,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> [(name: String, isList: Bool)] {
+        var files: [(name: String, isList: Bool)] = []
+        for (name, property) in shape.properties {
+            if let items = try schemas.shape(property).items, try schemas.isFile(items) {
+                files.append((name, true))
+            } else if try schemas.isFile(property) {
+                files.append((name, false))
+            }
+        }
+        return files
+    }
+
     private static func offersBytes(
         _ media: OpenAPI.Media,
         _ schemas: inout OpenAPI.Generator.Schemas
@@ -101,14 +140,7 @@ extension OpenAPI.Generator.Body {
     ) throws(OpenAPI.Error) -> Self? {
         let shape = try schemas.shape(media.schema ?? .object(JSON_Schema.Object()))
         guard !shape.properties.isEmpty else { return nil }
-        var files: [(name: String, isList: Bool)] = []
-        for (name, property) in shape.properties {
-            if let items = try schemas.shape(property).items, try schemas.isFile(items) {
-                files.append((name, true))
-            } else if try schemas.isFile(property) {
-                files.append((name, false))
-            }
-        }
+        let files = try Self.files(of: shape, &schemas)
         let styles = (media.encoding ?? [:]).map { _, encoding in encoding.style }
         var json: [String: Bool] = [:]
         for (name, property) in shape.properties where !files.contains(where: { $0.name == name }) {

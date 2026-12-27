@@ -118,6 +118,32 @@
         }
 
         @Test
+        func `a body offered in three content types has a call for each, told apart by its content type`() throws {
+            let bytes = "id\n1".utf8.map(Byte.init(bitPattern:))
+            let calls: [(call: Shop.API.Call, type: String, target: String, body: String)] = [
+                (.imports(.create(.init(dryRun: true), [.init(id: "1")])), "application/json", "/v1/imports?dry_run=true", #"[{"id":"1"}]"#),
+                (.imports(.createNDJSON(.init(), bytes)), "application/x-ndjson", "/v1/imports", "id\n1"),
+                (.imports(.createCSV(.init(delimiter: ";"), bytes)), "text/csv", "/v1/imports?delimiter=;", "id\n1"),
+            ]
+            for (call, type, target, body) in calls {
+                var sent = try Shop.API.router.request(for: call)
+                #expect(sent.target.reference == target)
+                #expect(sent.headers.filter { $0.name == .contentType }.map { "\($0.value)" } == [type])
+                #expect(Self.text(sent) == body)
+                #expect(try Shop.API.router.parse(&sent) == call)
+            }
+        }
+
+        @Test
+        func `a file offered beside other content types is sent by a call of its own`() throws {
+            let file = HTTP.Body.Multipart.File(name: "a.csv", content: [])
+            let call = Shop.API.Call.imports(.createMultipart(.init(), .init(file: file)))
+            var sent = try Shop.API.router.request(for: call)
+            #expect(sent.headers.filter { $0.name == .contentType }.map { "\($0.value)".hasPrefix("multipart/form-data; boundary=") } == [true])
+            #expect(try Shop.API.router.parse(&sent) == call)
+        }
+
+        @Test
         func `a query is sent with the method QUERY and its body as text`() throws {
             let call = Shop.API.Call.orders(.query("red"))
             let sent = try Shop.API.router.request(for: call)
@@ -413,7 +439,7 @@
                 ModelContextProtocol.Server.Tool.tools(of: api).map(\.definition.name) == [
                     "counters_update", "orders_list", "orders_create", "orders_query", "orders_update", "orders_notes_get", "orders_progress_get",
                     "status_get", "samples_update", "chat_create", "raw_head", "jobs_create",
-                    "gates_update", "gates_delete", "gates_open", "gates_all_create", "gates_spare_delete", "gates_spare_open_create", "receipts_create",
+                    "gates_update", "gates_delete", "gates_open", "gates_all_create", "gates_spare_delete", "gates_spare_open_create", "imports_create", "receipts_create",
                 ]
             )
         }
@@ -448,7 +474,7 @@
         @Test
         func `the generated contract is offered as subcommands`() async throws {
             let api = Self.shop(replying: #"{"object":"buyer","name":"Ada"}"#, as: "application/json").contract
-            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw", "jobs", "gates", "receipts"])
+            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw", "jobs", "gates", "imports", "receipts"])
             let arguments = ["chat", "create", "--request", #"{"question":"who"}"#]
             let answer = try await Command.Invocation.parse(arguments, of: api, name: "shop").run()
             #expect(try JSON.parse(answer) == Shop.Buyer(name: "Ada").json)

@@ -49,14 +49,18 @@ extension OpenAPI.Generator.Tree {
             }
         }
         var routes: [Route] = []
+        var variants: [Route] = []
         let below = Below(paths, places.map(\.words))
         for (path, address, words, item) in places.filter({ !$0.address.query.isEmpty }) + places.filter({ $0.address.query.isEmpty }) {
             for method in Self.methods {
                 guard let operation = item.operations[method] else { continue }
                 let route = try Route(operation, method, path, address, words, item, below, profile, &schemas)
-                routes.append(route)
+                let sent = try route.sent(profile, &schemas)
+                routes.append(sent.main)
+                variants += sent.others
             }
         }
+        routes += variants
         let runs = Set(routes.filter { $0.name == "callAsFunction" }.map(\.place))
         for var route in routes {
             route.yield(beside: runs)

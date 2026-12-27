@@ -1,24 +1,36 @@
 #if Compiled
     public import Coder
+    public import HTTP
+    public import HTTP_Router_Reply
     public import IETF_RFC_9562
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Gate: Sendable {
+        public struct Sample: Sendable {
             package let contract: ShopContracts.API
-            package let gateId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>
+            package let sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>
         }
     }
 
     extension Shop.Path {
-        public func gate(_ gateId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) -> Shop.Path.Gate { .init(contract: contract, gateId: gateId) }
+        public func sample(_ sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) -> Shop.Path.Sample { .init(contract: contract, sampleId: sampleId) }
     }
 
-    extension Shop.Path.Gate {
-        public func update() async throws(Shop.Failure) { try await self.contract.gates.update(gateId: self.gateId) }
+    extension Shop.Path.Sample {
+        public func update(
+            _ query: ShopContracts.API.Samples.Request.UpdateQuery,
+            _ headers: ShopContracts.API.Samples.Request.UpdateHeaders,
+            _ request: ShopContracts.API.Samples.Request.Update
+        ) async throws(Shop.Failure) -> Shop.Sample {
+            try await self.contract.samples.update(sampleId: self.sampleId, query, headers, request).body
+        }
 
-        public func delete() async throws(Shop.Failure) { try await self.contract.gates.delete(gateId: self.gateId) }
-
-        public func open() async throws(Shop.Failure) { try await self.contract.gates.open(gateId: self.gateId) }
+        public func updateReply(
+            _ query: ShopContracts.API.Samples.Request.UpdateQuery,
+            _ headers: ShopContracts.API.Samples.Request.UpdateHeaders,
+            _ request: ShopContracts.API.Samples.Request.Update
+        ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Samples.Reply.UpdateHeaders, Shop.Sample> {
+            try await self.contract.samples.update(sampleId: self.sampleId, query, headers, request)
+        }
     }
 #endif

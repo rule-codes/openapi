@@ -1,19 +1,17 @@
 #if Compiled
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Receipts: Sendable {
+    extension Shop.Path.Gates.Spare {
+        public struct Open: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
-    extension Shop.Path {
-        public var receipts: Shop.Path.Receipts { .init(contract: contract) }
+    extension Shop.Path.Gates.Spare {
+        public var open: Shop.Path.Gates.Spare.Open { .init(contract: contract) }
     }
 
-    extension Shop.Path.Receipts {
-        public func create(_ headers: ShopContracts.API.Receipts.Request.CreateHeaders, _ request: ShopContracts.API.Receipts.Request.Create) async throws(Shop.Failure) -> Shop.Answer {
-            try await self.contract.receipts.create(headers, request)
-        }
+    extension Shop.Path.Gates.Spare.Open {
+        public func create() async throws(Shop.Failure) { try await self.contract.gates.spare.open.create() }
     }
 #endif

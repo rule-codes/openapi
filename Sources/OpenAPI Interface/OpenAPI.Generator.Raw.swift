@@ -44,6 +44,11 @@ extension OpenAPI.Generator.Raw {
         }
     }
 
+    init?(lines type: String) {
+        guard let media = Self.media(Self.essence(type)) else { return nil }
+        self = media
+    }
+
     static func essence(_ type: String) -> String {
         String(type.prefix { $0 != ";" }.filter { !$0.isWhitespace }).lowercased()
     }

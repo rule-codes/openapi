@@ -1,26 +1,26 @@
 #if Compiled
-    public import Coder
+    public import Byte
+    public import HTTP
+    public import HTTP_Router_Reply
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Order: Sendable {
+    extension Shop.Path.Zips {
+        public struct Download: Sendable {
             package let contract: ShopContracts.API
-            package let orderId: String
         }
     }
 
-    extension Shop.Path {
-        public func order(_ orderId: String) -> Shop.Path.Order { .init(contract: contract, orderId: orderId) }
+    extension Shop.Path.Zips {
+        public var download: Shop.Path.Zips.Download { .init(contract: contract) }
     }
 
-    extension Shop.Path.Order {
-        public func update(
-            note: Shop.Change<ShopContracts.API.Orders.Request.Update.Note>? = nil,
-            quota: Coder::Coder.Text<UInt64>? = nil,
-            filter: Shop.FilterForm? = nil,
-            created: ShopContracts.API.Orders.Request.Update.Created? = nil
-        ) async throws(Shop.Failure) -> Shop.Event {
-            try await self.contract.orders.update(orderId: self.orderId, ShopContracts.API.Orders.Request.Update(note: note, quota: quota, filter: filter, created: created))
+    extension Shop.Path.Zips.Download {
+        public func create(shopApiArg: Shop.Zip, shopApiTags: [String]? = nil) async throws(Shop.Failure) -> [Byte] {
+            try await self.contract.zips.download.create(ShopContracts.API.Zips.Download.Request.CreateHeaders(shopApiArg: shopApiArg, shopApiTags: shopApiTags)).body
+        }
+
+        public func createReply(shopApiArg: Shop.Zip, shopApiTags: [String]? = nil) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Zips.Download.Reply.CreateHeaders, [Byte]> {
+            try await self.contract.zips.download.create(ShopContracts.API.Zips.Download.Request.CreateHeaders(shopApiArg: shopApiArg, shopApiTags: shopApiTags))
         }
     }
 #endif

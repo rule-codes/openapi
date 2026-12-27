@@ -6,7 +6,7 @@ extension OpenAPI.Generator {
 
         let path: OpenAPI.Path
 
-        let address: OpenAPI.Generator.Address
+        var address: OpenAPI.Generator.Address
 
         let argument: String?
 
@@ -26,13 +26,13 @@ extension OpenAPI.Generator {
 
         var place: [String]
 
-        let name: String
+        var name: String
 
         let isAction: Bool
 
-        let parameters: [OpenAPI.Parameter]
+        var parameters: [OpenAPI.Parameter]
 
-        let body: OpenAPI.Map<OpenAPI.Media>
+        var body: OpenAPI.Map<OpenAPI.Media>
 
         let requiresBody: Bool
 
@@ -50,11 +50,13 @@ extension OpenAPI.Generator {
 
         let isDoubtful: Bool
 
-        let stream: Stream.Finding
+        var stream: Stream.Finding
 
         let refusesSuccess: Bool
 
         let soap: Soap?
+
+        var variant: String?
     }
 }
 
