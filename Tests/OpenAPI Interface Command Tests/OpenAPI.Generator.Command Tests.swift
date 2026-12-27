@@ -49,12 +49,15 @@
             try write(#"{"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "paths": {\#(items)}}"#, to: "openapi.json")
         }
 
-        func run(_ command: String, of description: String = "openapi.json") async throws {
+        func run(_ command: String, of description: String = "openapi.json", more: [String: String] = [:]) async throws {
             var arguments = [command, "--description", "\(root)/\(description)", "--profile", "\(root)/profile.json"]
             arguments +=
                 command == "coverage"
                 ? ["--sources", "\(root)/Sources"]
                 : ["--record", "\(root)/record.json", "--output", "\(root)/Sources", "--counts", "\(root)/Counts"]
+            for (name, value) in more {
+                if let place = arguments.firstIndex(of: name) { arguments[arguments.index(after: place)] = value }
+            }
             var parsed = try Command.parse(OpenAPI.Generator.Command.self, from: arguments, initial: .coverage(.init()))
             try await parsed.run()
         }
@@ -222,6 +225,98 @@
             try await Self.inside { vendor in
                 let error = await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
                 #expect(error?.description.hasPrefix("\(vendor.root)/profile.json: ") == true)
+            }
+        }
+
+        static func failure(_ vendor: Vendor, _ command: String = "generate", _ more: [String: String] = [:]) async -> String? {
+            await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run(command, more: more) }?.description
+        }
+
+        @Test
+        func `a description that is no document, and a profile that does not fit it, are named with what is wrong`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.write("{", to: "openapi.json")
+                #expect(await Self.failure(vendor)?.hasPrefix("\(vendor.root)/openapi.json: ") == true)
+                try vendor.write("{}", to: "openapi.json")
+                #expect(await Self.failure(vendor)?.hasPrefix("\(vendor.root)/openapi.json: missing(\"openapi\"") == true)
+                let reply = ##"{"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/None"}}}}"##
+                try vendor.write(
+                    #"{"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "paths": {"/a": {"get": {"responses": {"200": \#(reply)}}}}}"#,
+                    to: "openapi.json"
+                )
+                #expect(await Self.failure(vendor)?.hasPrefix("the description cannot be generated: unresolved(") == true)
+                try vendor.describe("/orders")
+                try vendor.write(#"{"namespace": "Shop", "types": {"None": "Order"}}"#, to: "profile.json")
+                #expect(await Self.failure(vendor)?.hasPrefix("the profile does not fit the description:\n") == true)
+                #expect(try vendor.text("record.json") == nil)
+            }
+        }
+
+        @Test
+        func `a placeholder is refused where the description could not be read again`() async throws {
+            try await Self.inside { vendor in
+                let description = #"""
+                    {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "paths": {},
+                     "components": {"schemas": {"A": {"type": "string", "example": ":"}}}}
+                    """#
+                try vendor.write(description, to: "openapi.json")
+                try vendor.write(#"{"namespace": "Shop", "placeholders": ["/components/schemas/A/example"]}"#, to: "profile.json")
+                #expect(await Self.failure(vendor)?.hasPrefix("the profile does not fit the description:\n") == true)
+                #expect(try vendor.text("openapi.json") == description)
+            }
+        }
+
+        @Test
+        func `a further description is joined to the first, also where a placeholder is replaced`() async throws {
+            try await Self.inside { vendor in
+                try vendor.describe("/items")
+                try vendor.write(try #require(try vendor.text("openapi.json")), to: "also.json")
+                try vendor.write(
+                    #"""
+                    {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
+                     "paths": {"/orders": {"get": {"responses": {"200": {"description": ""}}}}},
+                     "components": {"schemas": {"A": {"type": "string", "example": "from-the-vendor"}}}}
+                    """#,
+                    to: "openapi.json"
+                )
+                try vendor.write(
+                    #"{"namespace": "Shop", "also": ["\#(vendor.root)/also.json"], "placeholders": ["/components/schemas/A/example"]}"#,
+                    to: "profile.json"
+                )
+                try await vendor.run("generate")
+                #expect(try vendor.text("openapi.json")?.contains("\"example\": \"placeholder\"") == true)
+                #expect(try vendor.written().contains("struct Orders: "))
+                #expect(try vendor.written().contains("struct Items: "))
+                try await vendor.run("coverage")
+            }
+        }
+
+        @Test
+        func `a file that is no longer written is deleted`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.describe("/orders")
+                try await vendor.run("generate")
+                let path = "Sources/Shop/Generated/Shop.Contracts.99.swift"
+                try vendor.write("extension Shop {}\n", to: path)
+                try await vendor.run("generate")
+                #expect(try vendor.text(path) == nil)
+                #expect(try vendor.written().contains("struct Orders: "))
+            }
+        }
+
+        @Test
+        func `a place that cannot be written or read is named`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.describe("/orders")
+                let none = vendor.root + "/none/record.json"
+                #expect(await Self.failure(vendor, "generate", ["--record": none])?.hasPrefix(none + ": ") == true)
+                #expect(await Self.failure(vendor, "generate", ["--record": ""])?.hasPrefix(": ") == true)
+                let file = vendor.root + "/openapi.json"
+                #expect(await Self.failure(vendor, "generate", ["--output": file, "--record": vendor.root + "/new.json"])?.hasPrefix(file + ": ") == true)
+                #expect(await Self.failure(vendor, "coverage", ["--sources": ""])?.hasPrefix(": ") == true)
             }
         }
     }

@@ -18,7 +18,7 @@
             public init(
                 places: Places = Places(),
                 record: String = "Tests/Fixtures/record.json",
-                output: String = "",
+                output: String = "Sources",
                 counts: String = "Tests/Allocations"
             ) {
                 self.places = places
@@ -74,16 +74,15 @@
             generator.record = earlier ?? generator.record
             let output = try generator.written()
             let namespace = generator.profile.namespace
-            let sources = self.output.isEmpty ? "Sources" : self.output
             let modules = output.modules()
-            let folders = modules.map { "\(sources)/\($0.name)/Generated" }
+            let folders = modules.map { "\(self.output)/\($0.name)/Generated" }
             var old: [File] = []
             for folder in folders { old += try OpenAPI.Generator.Command.Places.files(in: folder) }
             if let earlier {
                 let changes = output.record.changes(since: earlier)
                 guard changes.isEmpty else { throw .changes(changes, record: record) }
             } else if !old.isEmpty {
-                throw .occupied(sources, record: record)
+                throw .occupied(self.output, record: record)
             }
             if let replaced = try places.placeheld() {
                 do {
@@ -92,12 +91,12 @@
                     throw .file(places.description, error)
                 }
             }
-            try Self.write(modules, of: namespace, to: sources, over: old)
+            try Self.write(modules, of: namespace, to: self.output, over: old)
             var counted: [File] = []
             for module in modules { counted += try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(module.name)/Generated") }
             try Self.write(OpenAPI.Generator.Output.counted(modules), of: namespace, to: counts, over: counted)
             try save(output.record)
-            print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")
+            print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.flatMap(\.files).count) files")
             for gap in output.gaps { print(gap) }
             for operation in output.doubtful {
                 print("a name to look at: \(operation) is get, but its reply looks like a list: name it list in the profile, or keep it")
