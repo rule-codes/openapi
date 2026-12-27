@@ -12,7 +12,7 @@ extension OpenAPI.Generator.Profile {
         var refusals: [OpenAPI.Generator.Refusal] = []
         var held: [(tokens: ArraySlice<String>, place: String, text: String)] = []
         for place in placeholders {
-            guard let location = JSON_Schema.Location(pointer: place), location.isExample else {
+            guard let location = JSON_Schema.Location(place), location.isExample else {
                 refusals.append(.init(kind: .placeholder, entry: place, reason: .unexampled))
                 continue
             }

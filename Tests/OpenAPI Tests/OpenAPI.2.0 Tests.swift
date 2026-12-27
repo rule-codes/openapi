@@ -124,6 +124,7 @@ extension `OpenAPI.2.0 Tests` {
                 "x-kept": 1,
             ],
             "Owner": ["type": "array", "items": ["type": "string"], "collectionFormat": "csv"],
+            "Any": true, "Kind": ["discriminator": ["propertyName": "kind"]],
         ]
         #expect(
             try Self.converted(["definitions": definitions])["components"] == [
@@ -139,6 +140,7 @@ extension `OpenAPI.2.0 Tests` {
                         "x-kept": 1,
                     ],
                     "Owner": ["type": "array", "items": ["type": "string"], "x-collectionFormat": "csv"],
+                    "Any": true, "Kind": ["discriminator": ["propertyName": "kind"]],
                 ]
             ]
         )
@@ -350,6 +352,7 @@ extension `OpenAPI.2.0 Tests` {
         let flow: IETF.RFC.`8259`.Value = ["type": "oauth2", "flow": "none"]
         #expect(throws: OpenAPI.Error.unexpected("1.2", at: .init(["swagger"]))) { try Self.converted(["swagger": "1.2"]) }
         #expect(throws: OpenAPI.Error.unexpected("json", at: .init(["consumes"]))) { try Self.converted(["consumes": "json"]) }
+        #expect(throws: OpenAPI.Error.unexpected(1, at: .init(["schemes", "0"]))) { try Self.converted(["schemes": [1]]) }
         #expect(throws: OpenAPI.Error.unexpected(1, at: .init(["definitions"]))) { try Self.converted(["definitions": 1]) }
         #expect(throws: OpenAPI.Error.unexpected(flow, at: .init(["securityDefinitions", "key", "flow"]))) {
             try Self.converted(["securityDefinitions": ["key": flow]])
@@ -360,6 +363,8 @@ extension `OpenAPI.2.0 Tests` {
         #expect(throws: OpenAPI.Error.missing("name", at: .init(["parameters"]))) {
             try Self.operation(["parameters": [["in": "formData", "type": "string"]]])
         }
+        #expect(throws: OpenAPI.Error.unexpected(1, at: place.appending("parameters"))) { try Self.operation(["parameters": 1]) }
+        #expect(throws: OpenAPI.Error.self) { try Self.converted(["definitions": ["A": ["properties": 1]]]) }
         for target in ["#/parameters/None", "#/definitions/Order"] {
             #expect(throws: OpenAPI.Error.unexpected(.string(target), at: place.appending("parameters"))) {
                 try Self.operation(["parameters": [["$ref": .string(target)]]])

@@ -4,9 +4,9 @@ extension OpenAPI {
 
         private var root: OpenAPI.`2.0`.Object
 
-        private let consumes: [IETF.RFC.`8259`.Value]
+        private let consumes: [String]
 
-        private let produces: [IETF.RFC.`8259`.Value]
+        private let produces: [String]
 
         private let parameters: OpenAPI.`2.0`.Object
 
@@ -14,8 +14,8 @@ extension OpenAPI {
             root = try OpenAPI.`2.0`.Object(value, at: JSON_Schema.Location())
             let version: IETF.RFC.`8259`.Value = try root.require("swagger")
             guard version == "2.0" else { throw .unexpected(version, at: JSON_Schema.Location(["swagger"])) }
-            consumes = try root.list("consumes")
-            produces = try root.list("produces")
+            consumes = try root.texts("consumes")
+            produces = try root.texts("produces")
             parameters = try root.object("parameters")
         }
     }
@@ -68,15 +68,15 @@ extension OpenAPI.`2.0` {
         var result = OpenAPI.`2.0`.Object()
         let host = root.take("host")?.string
         let base = root.take("basePath")?.string ?? ""
-        let schemes = try root.list("schemes")
+        let schemes = try root.texts("schemes")
         if let host {
             let servers = (schemes.isEmpty ? ["https"] : schemes).map { scheme -> IETF.RFC.`8259`.Value in
-                ["url": .string("\(scheme.string ?? "https")://\(host)\(base)")]
+                ["url": .string("\(scheme)://\(host)\(base)")]
             }
             result["servers"] = .array(IETF.RFC.`8259`.Array(servers))
         } else {
             if !base.isEmpty { result["servers"] = [["url": .string(base)]] }
-            if !schemes.isEmpty { result["x-schemes"] = .array(IETF.RFC.`8259`.Array(schemes)) }
+            if !schemes.isEmpty { result["x-schemes"] = .array(IETF.RFC.`8259`.Array(schemes.map { .string($0) })) }
         }
         return result.members
     }
@@ -122,15 +122,15 @@ extension OpenAPI.`2.0` {
         at location: JSON_Schema.Location
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         var operation = try OpenAPI.`2.0`.Object(value, at: location)
-        let consumed = operation["consumes"] == nil ? consumes : try operation.list("consumes")
-        let produced = operation["produces"] == nil ? produces : try operation.list("produces")
+        let consumed = operation["consumes"] == nil ? consumes : try operation.texts("consumes")
+        let produced = operation["produces"] == nil ? produces : try operation.texts("produces")
         _ = operation.take("consumes")
         _ = operation.take("produces")
         var result = OpenAPI.`2.0`.Object()
         var parameters: [IETF.RFC.`8259`.Value] = []
         var body: IETF.RFC.`8259`.Value?
         var fields: [OpenAPI.`2.0`.Object] = []
-        var own: Set<String> = []
+        var own: Set<[IETF.RFC.`8259`.Value?]> = []
         let declared = try operation.list("parameters")
         for parameter in declared {
             let resolved = try resolved(parameter, at: location)
@@ -146,7 +146,7 @@ extension OpenAPI.`2.0` {
             case "body":
                 body =
                     if let target = parameter["$ref"]?.string {
-                        ["$ref": .string(target.replacing("#/parameters/", with: "#/components/requestBodies/"))]
+                        ["$ref": .string(Self.moved(target, from: "#/parameters/", to: "#/components/requestBodies/"))]
                     } else {
                         try self.body(resolved, consumes: consumed)
                     }
@@ -180,10 +180,14 @@ extension OpenAPI.`2.0` {
         at location: JSON_Schema.Location
     ) throws(OpenAPI.Error) -> OpenAPI.`2.0`.Object {
         guard let target = parameter["$ref"]?.string else { return try OpenAPI.`2.0`.Object(parameter, at: location) }
-        guard target.hasPrefix("#/parameters/"),
-            let value = parameters[String(target.dropFirst(13)).replacing("~1", with: "/").replacing("~0", with: "~")]
+        guard target.hasPrefix("#/parameters/"), let path = JSON_Schema.Location(String(target.dropFirst("#/parameters".count))),
+            let value = parameters[path.tokens.joined(separator: "/")]
         else { throw .unexpected(.string(target), at: location.appending("parameters")) }
         return try OpenAPI.`2.0`.Object(value, at: location)
+    }
+
+    private static func moved(_ target: String, from section: String, to component: String) -> String {
+        target.replacing(section, with: component)
     }
 
     private func reference(
@@ -191,14 +195,14 @@ extension OpenAPI.`2.0` {
         at location: JSON_Schema.Location
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         if let target = parameter["$ref"]?.string {
-            return ["$ref": .string(target.replacing("#/parameters/", with: "#/components/parameters/"))]
+            return ["$ref": .string(Self.moved(target, from: "#/parameters/", to: "#/components/parameters/"))]
         }
         return try Self.parameter(OpenAPI.`2.0`.Object(parameter, at: location))
     }
 
     private func body(
         _ parameter: OpenAPI.`2.0`.Object,
-        consumes: [IETF.RFC.`8259`.Value]
+        consumes: [String]
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         var parameter = parameter
         var result = OpenAPI.`2.0`.Object()
@@ -206,7 +210,7 @@ extension OpenAPI.`2.0` {
         let schema = Self.schema(try parameter.require("schema"))
         var content = OpenAPI.`2.0`.Object()
         for type in consumes.isEmpty ? ["application/json"] : consumes {
-            content[type.string ?? "application/json"] = ["schema": schema]
+            content[type] = ["schema": schema]
         }
         if let description = parameter.take("description") { result["description"] = description }
         if let required = parameter.take("required") { result["required"] = required }
@@ -218,11 +222,11 @@ extension OpenAPI.`2.0` {
 
     private func response(
         _ value: IETF.RFC.`8259`.Value,
-        produces: [IETF.RFC.`8259`.Value],
+        produces: [String],
         at location: JSON_Schema.Location
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         if let target = value["$ref"]?.string {
-            return ["$ref": .string(target.replacing("#/responses/", with: "#/components/responses/"))]
+            return ["$ref": .string(Self.moved(target, from: "#/responses/", to: "#/components/responses/"))]
         }
         var response = try OpenAPI.`2.0`.Object(value, at: location)
         var result = OpenAPI.`2.0`.Object()
@@ -241,7 +245,6 @@ extension OpenAPI.`2.0` {
         var content = OpenAPI.`2.0`.Object()
         if let schema = response.take("schema").map(Self.schema) {
             for type in produces.isEmpty ? ["application/json"] : produces {
-                let type = type.string ?? "application/json"
                 var media: OpenAPI.`2.0`.Object = OpenAPI.`2.0`.Object()
                 media["schema"] = schema
                 media["example"] = examples[type]
@@ -293,7 +296,7 @@ extension OpenAPI.`2.0` {
 
     private static func form(
         _ parameters: [OpenAPI.`2.0`.Object],
-        consumes: [IETF.RFC.`8259`.Value]
+        consumes: [String]
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         var properties = OpenAPI.`2.0`.Object()
         var encoding = OpenAPI.`2.0`.Object()
@@ -347,7 +350,7 @@ extension OpenAPI.`2.0` {
         for (name, member) in object {
             switch name {
             case "$ref":
-                result[name] = member.string.map { .string($0.replacing("#/definitions/", with: "#/components/schemas/")) } ?? member
+                result[name] = member.string.map { .string(moved($0, from: "#/definitions/", to: "#/components/schemas/")) } ?? member
 
             case "properties", "patternProperties":
                 guard case .object(let properties) = member else {

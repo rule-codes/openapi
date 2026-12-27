@@ -24,7 +24,7 @@ extension OpenAPI.`2.0`.Object {
         set { members[name] = newValue }
     }
 
-    var key: String { "\(members["in"]?.string ?? "") \(members["name"]?.string ?? "")" }
+    var key: [IETF.RFC.`8259`.Value?] { [members["in"], members["name"]] }
 
     var isBody: Bool { members["in"] == "body" || members["in"] == "formData" }
 
@@ -43,6 +43,11 @@ extension OpenAPI.`2.0`.Object {
         guard let value = take(name) else { return [] }
         guard case .array(let elements) = value else { throw .unexpected(value, at: location.appending(name)) }
         return Swift::Array(elements)
+    }
+
+    mutating func texts(_ name: String) throws(OpenAPI.Error) -> [String] {
+        guard let value = take(name) else { return [] }
+        return try Swift::Array(value, at: location.appending(name))
     }
 
     mutating func object(_ name: String) throws(OpenAPI.Error) -> Self {

@@ -1,14 +1,5 @@
 extension JSON_Schema.Location {
 
-    init?(pointer: String) {
-        guard pointer.hasPrefix("/") else { return nil }
-        self.init(
-            pointer.dropFirst().split(separator: "/", omittingEmptySubsequences: false).map { token in
-                String(token).replacing("~1", with: "/").replacing("~0", with: "~")
-            }
-        )
-    }
-
     var isExample: Bool {
         var isName = false
         for token in tokens {
