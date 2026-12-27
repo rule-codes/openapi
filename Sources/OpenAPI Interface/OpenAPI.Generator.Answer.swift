@@ -21,7 +21,6 @@ extension OpenAPI.Generator.Answer {
     var own: Coded? {
         guard !result.isEmpty else { return nil }
         let output = String(result.dropFirst(" -> ".count))
-        let type = output.hasSuffix("?") ? "Swift.Optional<\(output.dropLast())>" : output
-        return Coded(output: output, type: "\(type).Reply", value: "\(type).reply", isJSON: true)
+        return output.hasSuffix("?") ? .nullable(String(output.dropLast())) : .json(output)
     }
 }

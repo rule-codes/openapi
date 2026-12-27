@@ -50,7 +50,8 @@ extension `OpenAPI.Generator.Answer Tests` {
             paths: #"{"/order": {"put": {"x-refused-success": \#(isStated), "responses": {\#(Self.status("200", Self.order))}}}}"#,
             schemas: #"{"Order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#
         )
-        #expect(Self.text(output).contains(".init(Shop.Order.reply, or: Shop.Failure.Refusal(withinSuccess: true))") == isStated)
+        #expect(Self.text(output).contains(".init(HTTP.Reply.JSON(Shop.Order.coder), or: Shop.Failure.Refusal(withinSuccess: true))") == isStated)
+        #expect(Self.text(output).contains("public import HTTP_Router_JSON\n"))
     }
 
     @Test
