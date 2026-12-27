@@ -47,7 +47,8 @@ extension OpenAPI.Generator.Types {
     init(document: OpenAPI.Document, profile: OpenAPI.Generator.Profile, record: OpenAPI.Generator.Record) {
         var names: [String: String] = [:]
         var refusals: [OpenAPI.Generator.Refusal] = []
-        var used: Set<String> = Name.Clash.types(of: profile.namespace)
+        let own = document.extensions["x-soap"] == nil ? [] : [Self.fault]
+        var used: Set<String> = Name.Clash.types(of: profile.namespace).union(own)
         for (schema, name) in profile.types {
             if !Name.isType(name) {
                 refusals.append(.init(kind: .type, entry: schema, reason: .invalid))
@@ -65,7 +66,7 @@ extension OpenAPI.Generator.Types {
             refusals.append(.init(kind: .property, entry: key, reason: .invalid))
         }
         used.formUnion(record.types.filter { document.components?.schemas?[$0.name] == nil }.map(\.element))
-        let reserved = Name.Clash.types(of: profile.namespace)
+        let reserved = Name.Clash.types(of: profile.namespace).union(own)
         let spelled = Set(schemas.map { Name($0).type })
         for schema in schemas where names[schema] == nil {
             let type = Name(schema).type
@@ -157,6 +158,19 @@ extension OpenAPI.Generator.Types {
         reached.insert(schema)
         written[schema] = name
         return name
+    }
+
+    static let fault = "Fault"
+
+    mutating func faulted() -> (text: String, root: Root?)? {
+        guard let soap = schemas.document.extensions["x-soap"]?.object else { return nil }
+        var detail = Self.open(.xml)
+        var root: Root?
+        if let schema = soap["fault"]?.string, let type = names[schema] {
+            detail = "\(space).\(waited(schema, type, .xml))"
+            root = Root(operation: Self.fault, place: "detail", schema: OpenAPI.Generator.Schemas.named(schema))
+        }
+        return ("extension \(space) {\n    public typealias \(Self.fault) = W3C.SOAP.Fault<\(detail)>\n}\n", root)
     }
 
     mutating func declare(_ name: String, in holder: String) {

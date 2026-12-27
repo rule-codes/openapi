@@ -1,0 +1,21 @@
+{
+  "namespace": "Depot",
+  "wsdl": {
+    "file": "Tests/Fixtures/Depot/depot.wsdl",
+    "service": "DepotService",
+    "port": "DepotSoap",
+    "formats": {"BarcodeType": "gtin"},
+    "parameters": [
+      {"name": "X-Depot-Site", "in": "header", "required": true, "schema": {"type": "string"}},
+      {"name": "call", "in": "query", "required": true, "schema": {"type": "string", "const": "{operation}"}}
+    ]
+  },
+  "formatTypes": {
+    "gtin": {
+      "type": "GS1.GeneralSpecificationsStandard.GTIN",
+      "module": "GS1_General_Specifications_Standard",
+      "json": "GS1_General_Specifications_Standard_JSON",
+      "form": "GS1_General_Specifications_Standard_Form"
+    }
+  }
+}

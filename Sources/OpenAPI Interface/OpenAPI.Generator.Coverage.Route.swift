@@ -129,6 +129,7 @@ extension OpenAPI.Generator.Coverage.Route {
     }
 
     private mutating func read(_ part: Substring) {
+        if part.contains("W3C.SOAP.Edition.") { isAddressed = true }
         if part == "HTTP.Target.Address()" {
             isAddressed = true
             return

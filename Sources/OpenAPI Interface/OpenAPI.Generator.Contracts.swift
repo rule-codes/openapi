@@ -401,7 +401,8 @@ extension OpenAPI.Generator.Contracts {
             let holder = "\(full).\(written.request)"
             let shape = try types.schemas.shape(schema)
             let type: String
-            if isRequired, !shape.properties.isEmpty {
+            let isClosed = shape.kind == .object && shape.additional == .boolean(false)
+            if isRequired, !shape.properties.isEmpty || isClosed {
                 let record = try types.record(symbol, shape, in: holder, .xml)
                 written.requests.append(record.text)
                 type = "\(holder).\(symbol)"
@@ -412,7 +413,8 @@ extension OpenAPI.Generator.Contracts {
             }
             let names = Self.names(media) ?? ["application", "xml"]
             let stated = names == ["application", "xml"] ? "" : ", type: \(Name.literal(names[0])), subtype: \(Name.literal(names[1]))"
-            let coded = "HTTP.Body.Coded(HTTP.Body.XML(\(try types.coder(schema, type, .xml)), as: \(tag)\(stated)))"
+            let (coder, root) = try types.enveloped(schema, try types.coder(schema, type, .xml), as: tag)
+            let coded = "HTTP.Body.Coded(HTTP.Body.XML(\(coder), as: \(root)\(stated)\(route.soap?.parameters ?? "")))"
             parts.append(isRequired ? coded : "HTTP.Body.Optional(\(coded))")
 
         case .raw(let raw):
@@ -455,7 +457,7 @@ extension OpenAPI.Generator.Contracts {
             let operation = "\(full).\(Self.operation(name, symbol))"
             let parts = parts.map { route.streamed?.mark?.marked($0, streams: part != nil) ?? $0 }
             written.routes.append(self.route(call, operation, parts, part))
-            if route.argument != nil { addressed[call.key] = operation }
+            if route.argument != nil || route.soap != nil { addressed[call.key] = operation }
             written.offers.append(.init(call, of: operation, in: profile.namespace, body: draft.body, answer: answer))
         }
         if route.streamed?.isAlone != true { add(draft.name, symbol, nil, try answer(route, symbol, in: full, &types, &written)) }
@@ -630,7 +632,8 @@ extension OpenAPI.Generator.Contracts {
                 return nil
             }
             let type = try types.type(schema, named: name, in: holder, .xml, &written.replies, &used)
-            return .markup(type, try types.coder(schema, type, .xml), as: tag, within: outer)
+            let (coder, root) = try types.enveloped(schema, try types.coder(schema, type, .xml), as: tag)
+            return .markup(type, coder, as: root, within: outer)
         }
     }
 
@@ -685,6 +688,7 @@ extension OpenAPI.Generator.Contracts {
         if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
         if isSlashed { lines.append("HTTP.Segment(\"\")") }
         if !isAddressed { lines += call.route.address.parts(marking: call.route.marks) }
+        if let header = call.route.soap?.header { lines.append(header) }
         lines += call.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
         if let stream = call.stream {
             lines.append(stream.accept)

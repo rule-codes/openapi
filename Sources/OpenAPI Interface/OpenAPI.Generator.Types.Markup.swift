@@ -1,5 +1,12 @@
 extension OpenAPI.Generator.Types {
 
+    func enveloped(_ schema: JSON_Schema, _ coder: String, as tag: String) throws(OpenAPI.Error) -> (coder: String, tag: String) {
+        let markup = try schemas.markup(schema)
+        guard let soap = markup.soap, soap.part != .envelope else { return (coder, tag) }
+        let within = markup.surrounding.map { ", within: \($0)" } ?? ""
+        return ("XML.Coder(XML.Member(\(tag), \(coder)\(within)))", soap.edition.envelope)
+    }
+
     func root(_ schema: JSON_Schema) throws(OpenAPI.Error) -> (tag: String, outer: String?)? {
         let markup = try schemas.markup(schema)
         let target = OpenAPI.Generator.Schemas.reference(schema)
@@ -43,6 +50,8 @@ extension OpenAPI.Generator.Types {
     private mutating func member(_ key: String, _ schema: JSON_Schema, _ type: String) throws(OpenAPI.Error) -> String {
         let markup = try schemas.markup(schema)
         let tag = markup.tag(markup.name ?? key)
+        if markup.isText { return "XML.Member(text: \(try coder(schema, type, .xml)))" }
+        if let outer = markup.surrounding { return "XML.Member(\(tag), \(try coder(schema, type, .xml)), within: \(outer))" }
         if markup.isAttribute { return "XML.Member(attribute: \(tag), \(try coder(schema, type, .xml)))" }
         guard type.hasPrefix("[") else { return "XML.Member(\(tag), \(try coder(schema, type, .xml)))" }
         let shape = try schemas.shape(schema)

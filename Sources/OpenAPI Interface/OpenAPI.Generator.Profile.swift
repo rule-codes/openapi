@@ -50,6 +50,8 @@ extension OpenAPI.Generator {
         public var arguments: Bool = false
 
         public var queries: Queries?
+
+        public var wsdl: Service?
     }
 }
 
@@ -84,6 +86,8 @@ extension OpenAPI.Generator.Profile {
             case "placeholders": profile.placeholders = try member.texts(at: place)
             case "reserved": profile.reserved = try member.texts(at: place)
             case "addresses": profile.addresses = try member.texts(at: place)
+
+            case "wsdl": profile.wsdl = try Service(member, at: place)
 
             case "arguments":
                 guard let isAsked = member.bool else { throw .unexpected(member, at: place) }

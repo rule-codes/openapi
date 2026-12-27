@@ -15,6 +15,8 @@
 
             case occupied(String, record: String)
 
+            case trait(String, for: String)
+
             case incomplete(OpenAPI.Generator.Coverage)
         }
     }
@@ -37,6 +39,8 @@
             case .occupied(let output, let record):
                 "nothing is written, because \(output) holds Swift files and \(record) does not exist: the generator deletes what "
                     + "it does not write there, so it needs a folder of its own"
+
+            case .trait(let trait, let file): "\(file) is read with the trait \(trait) of openapi, which this package does not name"
 
             case .incomplete(let coverage):
                 "the package does not cover the description:\n\(coverage)"

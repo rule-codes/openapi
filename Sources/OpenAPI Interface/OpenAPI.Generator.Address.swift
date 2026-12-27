@@ -8,11 +8,17 @@ extension OpenAPI.Generator {
 
         var header: (name: String, value: String)?
 
+        var mark: String?
+
         init(_ text: String) {
             var text = text[...]
             if let mark = text.firstIndex(of: "#"), let equals = text[mark...].firstIndex(of: "=") {
                 header = (String(text[text.index(after: mark)..<equals]), String(text[text.index(after: equals)...]))
                 text = text[..<mark]
+            }
+            if let start = text.firstIndex(of: "#") {
+                mark = String(text[text.index(after: start)...])
+                text = text[..<start]
             }
             guard let mark = text.firstIndex(of: "?") else {
                 template = Template(description: String(text))
@@ -35,7 +41,9 @@ extension OpenAPI.Generator.Address {
         return "?" + query.map { $0.value.isEmpty ? $0.name : "\($0.name)=\($0.value)" }.joined(separator: "&")
     }
 
-    var suffix: String { Self.suffix(query) + (header.map(Self.fragment) ?? "") }
+    var suffix: String { Self.suffix(query) + (header.map(Self.fragment) ?? mark.map { "#\($0)" } ?? "") }
+
+    var isMarked: Bool { header != nil || mark != nil }
 
     static func fragment(_ header: (name: String, value: String)) -> String { "#\(header.name)=\(header.value)" }
 

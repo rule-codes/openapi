@@ -63,6 +63,43 @@
         }
     }
 
+    #if WSDL
+        extension `OpenAPI.Generator.Command Tests` {
+
+            private static let service = """
+                <definitions targetNamespace="urn:t" xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:s="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:t="urn:t">
+                <types><schema xmlns="http://www.w3.org/2001/XMLSchema"><import namespace="urn:t" schemaLocation="types.xsd"/></schema></types>
+                <message name="In"><part name="p" element="t:Ask"/></message><message name="Out"><part name="p" element="t:Told"/></message>
+                <portType name="P"><operation name="Ask"><input message="t:In"/><output message="t:Out"/></operation></portType>
+                <binding name="B" type="t:P"><s:binding/><operation name="Ask"><s:operation/><input><s:body/></input><output><s:body/></output></operation></binding>
+                <service name="S"><port name="B" binding="t:B"><s:address location="https://t.example/a"/></port></service></definitions>
+                """
+
+            private static let types = """
+                <x:schema xmlns:x="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
+                <x:element name="Ask" type="t:Ask"/><x:element name="Told" type="t:Ask"/>
+                <x:complexType name="Ask"><x:sequence><x:element name="Word" type="x:string"/></x:sequence></x:complexType></x:schema>
+                """
+
+            @Test
+            func `a service that the profile names by its WSDL file is generated and covered`() async throws {
+                try await Self.inside { vendor in
+                    try vendor.write(Self.service, to: "service.wsdl")
+                    try vendor.write(Self.types, to: "types.xsd")
+                    try vendor.write(#"{"namespace": "Told", "wsdl": {"file": "\#(vendor.root)/service.wsdl"}}"#, to: "profile.json")
+                    try await vendor.run("generate")
+                    let written = try vendor.written()
+                    #expect(written.contains("func ask(_ request: ToldContracts.API.Request.Ask) async throws(Told.Failure) -> Told.Ask"))
+                    #expect(written.contains("public typealias Fault = W3C.SOAP.Fault<XML>"))
+                    try await vendor.run("coverage")
+                    try vendor.write("extension Told {}", to: "Sources/Told/Generated/Told.Contracts.swift")
+                    try File(File.Path("\(vendor.root)/service.wsdl")).delete()
+                    await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("coverage") }
+                }
+            }
+        }
+    #endif
+
     extension `OpenAPI.Generator.Command Tests` {
 
         @Test

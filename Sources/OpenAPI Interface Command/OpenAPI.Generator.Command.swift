@@ -37,7 +37,10 @@
                     description does not mark them, too (reserved), and those that hold a whole address with its query (addresses). In \
                     spelling, verb is the character before an action at the end of a path, as in Google's {name}:publish. \
                     A GraphQL schema is named in graphql: the file (schema), the address its requests go to (path) and, by the name \
-                    of a custom scalar, the JSON Schema of its values (scalars). With arguments (true) one more module reads the arguments of each call as JSON, for MCP tools and subcommands.
+                    of a custom scalar, the JSON Schema of its values (scalars). \
+                    A service described in WSDL is named with wsdl: its file and, where wanted, its service and port, formats for its \
+                    simple types by name, and parameters (headers or query) that every operation takes. \
+                    With arguments (true) one more module reads the arguments of each call as JSON, for MCP tools and subcommands.
                     """
             )
         }

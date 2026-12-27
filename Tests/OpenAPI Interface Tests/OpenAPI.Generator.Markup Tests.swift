@@ -101,6 +101,40 @@ extension `OpenAPI.Generator.Markup Tests` {
         #expect(OpenAPI.Generator.Coverage(output, sources: Shop.all(output)).isComplete)
     }
 
+    private static func asked(_ name: String) -> String {
+        let schema = #"{"type": "object", "properties": {"A": {"type": "string"}}, "xml": {"name": "\#(name)", "x-soap": {"version": "1.2", "part": "body"}}}"#
+        return """
+            {"post": {"operationId": "\(name)", "x-soap": {"version": "1.2", "action": "urn:\(name)"},
+              "requestBody": {"required": true, "content": {"application/soap+xml": {"schema": \(schema)}}}, "responses": {"200": {"description": ""}}}}
+            """
+    }
+
+    @Test
+    func `operations at one address are told apart by a mark that is not sent, and by their names in the code`() throws {
+        let output = try Shop.output(paths: ##"{"/#Sell": \##(Self.asked("Sell")), "/#Buy": \##(Self.asked("Buy"))}"##)
+        let text = Self.text(output)
+        #expect(output.record.operations == ["POST /#Sell": "sell(_:)", "POST /#Buy": "buy(_:)"])
+        #expect(text.contains(#", type: "application", subtype: "soap+xml", parameters: [("action", "urn:Sell")])"#))
+        #expect(!text.contains("#Sell"))
+        #expect(!text.contains("SOAPAction"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: Shop.all(output)).isComplete)
+        let missing = Shop.all(output).map { $0.replacing(".API.Buy: HTTP", with: ".API.Bought: HTTP") }
+        #expect(OpenAPI.Generator.Coverage(output, sources: missing).missing == ["POST /#Buy"])
+    }
+
+    @Test
+    func `a fault is a type of the namespace where the description is that of a SOAP service`() throws {
+        let value = try IETF.RFC.`8259`.Decode.parse(
+            """
+            {"openapi": "3.1.0", "info": {"title": "t", "version": "1"}, "x-soap": {"version": "1.1", "fault": "Gone"}, "paths": {},
+             "components": {"schemas": {"Gone": {"type": "object", "properties": {"Why": {"type": "string"}}}, "Fault": {"type": "object", "properties": {"A": {"type": "string"}}}}}}
+            """.utf8.map { Byte($0) }
+        )
+        let output = try OpenAPI.Generator(try OpenAPI.Document(value), profile: .init(namespace: "Shop", records: ["Fault"])).output()
+        #expect(output.types["Types.Fault"]?.contains("public typealias Fault = W3C.SOAP.Fault<Shop.Gone>") == true)
+        #expect(output.record.types["Fault"] == "FaultValue")
+    }
+
     @Test
     func `XML whose root has no name is a gap`() throws {
         let output = try Shop.output(

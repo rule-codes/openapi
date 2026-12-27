@@ -4,6 +4,9 @@
     import File_System
     import GraphQL
     import IETF_RFC_8259_YAML
+    #if WSDL
+        import OpenAPI_WSDL
+    #endif
 
     extension OpenAPI.Generator.Command {
 
@@ -33,7 +36,7 @@
                     placeholder: "file",
                     help: .init(
                         abstract:
-                            "The vendor's description, OpenAPI 3.0 or 3.1 or Swagger 2.0, in JSON or YAML (default: Tests/Fixtures/openapi.json). It may be absent where the profile names a GraphQL schema."
+                            "The vendor's description, OpenAPI 3.0 or 3.1 or Swagger 2.0, in JSON or YAML (default: Tests/Fixtures/openapi.json). It may be absent where the profile names a GraphQL schema (graphql) or a WSDL file (wsdl)."
                     )
                 )
                 Command::Command.Option(
@@ -47,12 +50,21 @@
 
         func generator() throws(OpenAPI.Generator.Command.Error) -> OpenAPI.Generator {
             let profile = try Self.read(profile) { value throws(OpenAPI.Error) in try OpenAPI.Generator.Profile(value) }
+            let described = try Self.described(by: profile.wsdl)
+            if let described { for line in described.left { print(line) } }
             var others: [IETF.RFC.`8259`.Value] = []
             for path in profile.also {
                 others.append(try Self.read(path) { value throws(OpenAPI.Error) in value })
             }
             let make = { (value: IETF.RFC.`8259`.Value) throws(OpenAPI.Error) in
                 try OpenAPI.Document(try profile.description(value, with: others))
+            }
+            if let file = profile.wsdl?.file, let described {
+                do throws(OpenAPI.Error) {
+                    return OpenAPI.Generator(try make(described.value), profile: profile)
+                } catch {
+                    throw .read(file, error)
+                }
             }
             guard let queries = profile.queries else {
                 return OpenAPI.Generator(try Self.read(description, as: make), profile: profile)
@@ -70,9 +82,36 @@
             return OpenAPI.Generator(document, profile: profile, schema: schema)
         }
 
+        private static func described(
+            by service: OpenAPI.Generator.Profile.Service?
+        ) throws(OpenAPI.Generator.Command.Error) -> (value: IETF.RFC.`8259`.Value, left: [String])? {
+            guard let service else { return nil }
+            #if WSDL
+                let documents = try OpenAPI.WSDL.documents(
+                    at: service.file,
+                    reading: { path throws(OpenAPI.Generator.Command.Error) in try contents(of: path).bytes },
+                    failing: OpenAPI.Generator.Command.Error.file
+                )
+                do throws(OpenAPI.WSDL.Error) {
+                    let read = try OpenAPI.WSDL(
+                        documents,
+                        service: service.name,
+                        port: service.port,
+                        formats: service.formats,
+                        parameters: service.parameters
+                    )
+                    return (read.value, read.unread.map(\.description))
+                } catch {
+                    throw .file(service.file, error)
+                }
+            #else
+                throw .trait("WSDL", for: service.file)
+            #endif
+        }
+
         func placeheld() throws(OpenAPI.Generator.Command.Error) -> String? {
             let profile = try Self.read(profile) { value throws(OpenAPI.Error) in try OpenAPI.Generator.Profile(value) }
-            guard !profile.placeholders.isEmpty else { return nil }
+            guard !profile.placeholders.isEmpty, profile.wsdl == nil else { return nil }
             var others: [IETF.RFC.`8259`.Value] = []
             for path in profile.also {
                 others.append(try Self.read(path) { value throws(OpenAPI.Error) in value })

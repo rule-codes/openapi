@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions name="Depot" targetNamespace="urn:depot:messages" xmlns="http://schemas.xmlsoap.org/wsdl/"
+  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+  xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:d="urn:depot:messages">
+  <types>
+    <xs:schema targetNamespace="urn:depot:messages" elementFormDefault="qualified">
+      <xs:include schemaLocation="parts.xsd"/>
+      <xs:element name="Credentials">
+        <xs:complexType><xs:sequence><xs:element name="Token" type="xs:string"/></xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="AddItemRequest" type="d:AddItemRequestType"/>
+      <xs:element name="AddItemResponse" type="d:AddItemResponseType"/>
+      <xs:element name="FindItems">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:choice><xs:element name="Barcode" type="d:BarcodeType"/><xs:element name="Words" type="xs:string"/></xs:choice>
+            <xs:group ref="d:Paging"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="FindItemsResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="Item" type="d:ItemType" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="Total" type="xs:int"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="Ping"><xs:complexType/></xs:element>
+      <xs:element name="PingResponse"><xs:complexType/></xs:element>
+      <xs:element name="Refused" type="d:RefusedType"/>
+      <xs:complexType name="AbstractRequestType" abstract="true">
+        <xs:sequence>
+          <xs:element name="Version" type="xs:string" minOccurs="0"/>
+          <xs:any processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:complexType>
+      <xs:complexType name="AddItemRequestType">
+        <xs:complexContent>
+          <xs:extension base="d:AbstractRequestType">
+            <xs:sequence><xs:element name="Item" type="d:ItemType"/></xs:sequence>
+          </xs:extension>
+        </xs:complexContent>
+      </xs:complexType>
+      <xs:complexType name="AddItemResponseType">
+        <xs:sequence>
+          <xs:element name="ItemId" type="xs:string"/>
+          <xs:element name="Fee" type="d:AmountType" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:complexType>
+      <xs:complexType name="RefusedType">
+        <xs:sequence><xs:element name="Reason" type="xs:string"/></xs:sequence>
+      </xs:complexType>
+      <xs:group name="Paging">
+        <xs:sequence><xs:element name="Page" type="xs:int" minOccurs="0"/><xs:element name="Size" type="xs:int" minOccurs="0"/></xs:sequence>
+      </xs:group>
+    </xs:schema>
+  </types>
+  <message name="AddItemRequest"><part name="credentials" element="d:Credentials"/><part name="body" element="d:AddItemRequest"/></message>
+  <message name="AddItemResponse"><part name="body" element="d:AddItemResponse"/></message>
+  <message name="FindItemsIn"><part name="parameters" element="d:FindItems"/></message>
+  <message name="FindItemsOut"><part name="parameters" element="d:FindItemsResponse"/></message>
+  <message name="PingIn"><part name="parameters" element="d:Ping"/></message>
+  <message name="PingOut"><part name="parameters" element="d:PingResponse"/></message>
+  <message name="Refusal"><part name="refused" element="d:Refused"/></message>
+  <portType name="DepotPort">
+    <operation name="AddItem">
+      <input message="d:AddItemRequest"/><output message="d:AddItemResponse"/><fault name="refused" message="d:Refusal"/>
+    </operation>
+    <operation name="FindItems"><input message="d:FindItemsIn"/><output message="d:FindItemsOut"/></operation>
+    <operation name="Ping"><input message="d:PingIn"/><output message="d:PingOut"/></operation>
+    <operation name="Notify"><input message="d:PingIn"/></operation>
+    <operation name="Export"><input message="d:PingIn"/><output message="d:PingOut"/></operation>
+  </portType>
+  <binding name="DepotSoap" type="d:DepotPort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="AddItem">
+      <soap:operation soapAction=""/>
+      <input><soap:header message="d:AddItemRequest" part="credentials" use="literal"/><soap:body use="literal" parts="body"/></input>
+      <output><soap:body use="literal"/></output>
+    </operation>
+    <operation name="FindItems">
+      <soap:operation soapAction="urn:depot/FindItems"/>
+      <input><soap:body use="literal"/></input><output><soap:body use="literal"/></output>
+    </operation>
+    <operation name="Ping">
+      <soap:operation soapAction="urn:depot/Ping"/>
+      <input><soap:body use="literal"/></input><output><soap:body use="literal"/></output>
+    </operation>
+    <operation name="Notify"><soap:operation soapAction=""/><input><soap:body use="literal"/></input></operation>
+    <operation name="Export">
+      <soap:operation soapAction=""/>
+      <input><soap:body use="encoded"/></input><output><soap:body use="encoded"/></output>
+    </operation>
+  </binding>
+  <binding name="DepotSoap12" type="d:DepotPort">
+    <soap12:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="FindItems">
+      <soap12:operation soapAction="urn:depot/FindItems"/>
+      <input><soap12:body use="literal"/></input><output><soap12:body use="literal"/></output>
+    </operation>
+  </binding>
+  <service name="DepotService">
+    <port name="DepotSoap" binding="d:DepotSoap"><soap:address location="https://api.depot.example/soap"/></port>
+    <port name="DepotSoap12" binding="d:DepotSoap12"><soap12:address location="https://api.depot.example/soap12"/></port>
+  </service>
+</definitions>

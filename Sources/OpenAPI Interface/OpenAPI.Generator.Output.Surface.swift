@@ -27,6 +27,7 @@ extension OpenAPI.Generator.Output.Surface {
         ("HTTP.Reply.Message<", ["HTTP", "HTTP_Router_Reply", "IETF_RFC_9110"]),
         ("GraphQL.", ["GraphQL_Interface"]),
         ("HTTP.Stream<", ["HTTP", "HTTP_Router_Stream"]),
+        ("W3C.SOAP.Fault<", ["W3C_SOAP"]),
     ]
 
     func modules(importing imported: Set<String>, formats: [OpenAPI.Generator.Format]) -> Set<String> {

@@ -1,6 +1,6 @@
 # openapi
 
-Use this package when you read or write the OpenAPI description of an HTTP API: its paths, operations, parameters, bodies, responses and schemas, as values. It reads OpenAPI 3.0 and 3.1, and Swagger 2.0, which it turns into the same values as a 3.0 description. The command takes a description in JSON or YAML, and a GraphQL schema.
+Use this package when you read or write the OpenAPI description of an HTTP API: its paths, operations, parameters, bodies, responses and schemas, as values. It reads OpenAPI 3.0 and 3.1, and Swagger 2.0, which it turns into the same values as a 3.0 description. The command takes a description in JSON or YAML, a GraphQL schema, and the WSDL 1.1 description of a SOAP service.
 
 Class: standard.
 
@@ -11,12 +11,14 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `.package(url: "https://github.com/rule-codes/openapi", branch: "main")`
 - `.product(name: "OpenAPI", package: "openapi")`
 - `.product(name: "OpenAPI Interface", package: "openapi")`
-- `.product(name: "OpenAPI Interface Command", package: "openapi")`, which needs `traits: ["Command"]` on the `.package` line
+- `.product(name: "OpenAPI Interface Command", package: "openapi")`, which needs `traits: ["Command"]` on the `.package` line, and `traits: ["Command", "WSDL"]` for a WSDL description
+- `.product(name: "OpenAPI WSDL", package: "openapi")`, which needs `traits: ["WSDL"]`
 
 ## Products
 
 - `OpenAPI` (library)
 - `OpenAPI Interface` (library), which writes the Swift source of an `@Interface` client of the API a description gives: its contracts with their routes, its types, and a chain of calls over them
+- `OpenAPI WSDL` (library), which gives a WSDL 1.1 description of a SOAP service as an OpenAPI description, from which the client is written as from any other
 - `OpenAPI Interface Command` (library), the command `OpenAPI.Generator.Command.main()` with which a vendor's package writes its interface from the description it keeps (`generate`), and lists what it lacks (`coverage`)
 
 `generate` writes at least two modules, each into the `Generated` folder of its target under `Sources`:
@@ -374,6 +376,58 @@ A reply whose schema has the format `binary` is given as its bytes, whatever its
 
 A body whose `required` is not `true` is an optional argument, because XML has no empty value as JSON has `{}`. A root without a name (no `name`, and no component that gives one) is a gap. A reply with another root element is refused. Elements the description does not state are not kept.
 
+### SOAP services
+
+A service described in WSDL 1.1 is named in the profile, and no `--description` is given:
+
+```json
+{
+  "namespace": "Depot",
+  "wsdl": {
+    "file": "Tests/Fixtures/depot.wsdl",
+    "service": "DepotService",
+    "port": "DepotSoap",
+    "formats": {"BarcodeType": "gtin"},
+    "parameters": [
+      {"name": "X-Depot-Site", "in": "header", "required": true, "schema": {"type": "string"}},
+      {"name": "call", "in": "query", "required": true, "schema": {"type": "string", "const": "{operation}"}}
+    ]
+  },
+  "formatTypes": {"gtin": {"type": "GS1.GeneralSpecificationsStandard.GTIN", "module": "GS1_General_Specifications_Standard",
+    "json": "GS1_General_Specifications_Standard_JSON", "form": "GS1_General_Specifications_Standard_Form"}}
+}
+```
+
+- `file`: the WSDL file. The WSDL files and schemas it takes in by a relative path are read from beside it; one at a web address is not fetched.
+- `service` and `port`: needed only where the file has more than one. Without `port`, ports of one port type count as one, and SOAP 1.1 goes before 1.2.
+- `formats`: by the name of a simple type, the format of every value of that type, one of those under *Formats* or one that `formatTypes` declares. The format of one property is stated in the profile's own `formats`, by complex type and element.
+- `parameters`: headers and query parameters that the vendor asks of every operation, as OpenAPI writes them. `{operation}` stands for the operation's name.
+
+The file is first turned into an OpenAPI description, so every other entry of the profile holds for it too. An operation's key is `POST /#AddItem`, a complex type is a schema of its name, and `corrections` is merged into that description. An element that has a type of its own within it is a schema of the element's name.
+
+```swift
+let depot = Depot.Path(api)
+let added = try await depot.addItem(.init(xDepotSite: "nl"), .init(body: .init(item: item), credentials: .init(token: token)))
+```
+
+A call takes the element its message states, and gives the element of the reply. Where the binding asks for SOAP headers, the request has a property for each beside `body`. The envelope, the `SOAPAction` header of SOAP 1.1 and the `action` of SOAP 1.2 are written by the route.
+
+`Depot.Fault` is the fault of the service, a `W3C.SOAP.Fault` of w3c-soap whose `detail` has a property for each fault element the operations declare. The package's failure type holds it, and its `refusal` reads it with `Depot.Fault(envelope:)`.
+
+| XML Schema | The type |
+|---|---|
+| an element that may be absent, may be `nil` by `nillable`, or stands in a choice | an optional property |
+| an element that may be repeated, by itself or with the group around it | a list |
+| a type that extends another | the properties of both, the base's first |
+| text with attributes | a property `value` beside them, or `content` where an attribute has that name |
+| an attribute with the name of an element beside it | a property with `Attribute` after its name |
+| a simple type with enumerated values | an enumeration |
+| `anyType`, or an element without a type | `XML` |
+
+`generate` and `coverage` name what they do not read, each on a line that begins with `not read`: an operation whose use is `encoded`, whose body is not one element, that has the name of another, or that the service sends unasked; the headers of a reply; the types that stand in for an abstract one, which a message tells by `xsi:type` or by a substitution group; and the text between the elements of mixed content. Three things are left out without a line: the content of a wildcard (`any`, `anyAttribute`), that only one element of a choice may be sent, and facets other than enumerated values.
+
+The vendor's package takes w3c-soap, `xml`, and the trait `XML` of http-router.
+
 ### Dotted forms
 
 A form whose media type has `"x-style": "dotted"` is written as the AWS Query protocol does: `Tags.member.1.Key=a`. Its lists follow the schema's `xml`, and count from 1. Where the address holds a query that the form's schema states as constants, as in `/?Action=GetCallerIdentity&Version=2011-06-15`, the form carries it and the address does not.
@@ -434,6 +488,7 @@ The vendor's package takes the package of each value it uses, and `json` and `fo
 ## Traits
 
 - `Command`
+- `WSDL`
 
 ## Platforms
 
@@ -445,7 +500,7 @@ The vendor's package takes the package of each value it uses, and `json` and `fo
 
 ## Editions
 
-Reads descriptions of OpenAPI 3.0 and 3.1. The names are those of 3.1. A schema of 3.0 keeps its `nullable`; one that writes `exclusiveMaximum` or `exclusiveMinimum` as a Boolean is refused.
+Reads descriptions of OpenAPI 3.0 and 3.1, and with the trait `WSDL` those of WSDL 1.1, whose bindings are SOAP 1.1 or 1.2. The names are those of 3.1. A schema of 3.0 keeps its `nullable`; one that writes `exclusiveMaximum` or `exclusiveMinimum` as a Boolean is refused.
 
 ## Interface
 
@@ -493,6 +548,13 @@ Reads descriptions of OpenAPI 3.0 and 3.1. The names are those of 3.1. A schema 
 - `OpenAPI.Style` (enum)
 - `OpenAPI.Tag` (struct)
 
+### OpenAPI_WSDL
+
+- `OpenAPI.WSDL` (struct)
+- `OpenAPI.WSDL.Error` (enum)
+- `OpenAPI.WSDL.Unread` (struct)
+- `OpenAPI.WSDL.Unread.Reason` (enum)
+
 ### OpenAPI_Interface
 
 - `OpenAPI.Generator` (struct)
@@ -503,6 +565,7 @@ Reads descriptions of OpenAPI 3.0 and 3.1. The names are those of 3.1. A schema 
 - `OpenAPI.Generator.Output` (struct)
 - `OpenAPI.Generator.Output.Module` (struct)
 - `OpenAPI.Generator.Profile` (struct)
+- `OpenAPI.Generator.Profile.Service` (struct)
 - `OpenAPI.Generator.Profile.Spelling` (struct)
 - `OpenAPI.Generator.Profile.Stream` (struct)
 - `OpenAPI.Generator.Profile.Stream.End` (enum)

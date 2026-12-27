@@ -53,6 +53,8 @@ extension OpenAPI.Generator {
         let stream: Stream.Finding
 
         let refusesSuccess: Bool
+
+        let soap: Soap?
     }
 }
 
@@ -116,7 +118,7 @@ extension OpenAPI.Generator.Route {
         let acts = OpenAPI.Generator.Tree.acting.contains(method)
         let isAction =
             profile.spelling.acts(path.segments.last { !$0.parts.isEmpty })
-            || acts && !isNamed && address.header == nil
+            || acts && !isNamed && !address.isMarked
                 && (Self.isAction(words, item, hasParameter: hasParameter)
                     || profile.spelling.splits(path.segments.last { !$0.parts.isEmpty }) && Self.acting(item).count == 1)
         let holds =
@@ -134,7 +136,7 @@ extension OpenAPI.Generator.Route {
         let name: String
         if let given = profile.operations[key] {
             name = given
-        } else if isNamed || address.header != nil, let identifier = operation.identifier {
+        } else if isNamed || address.isMarked, let identifier = operation.identifier {
             name = OpenAPI.Generator.Name(identifier).property
         } else if isAction {
             name = holds ? "callAsFunction" : OpenAPI.Generator.Name(literals.last ?? "").property
@@ -187,7 +189,8 @@ extension OpenAPI.Generator.Route {
             lists: lists,
             isDoubtful: isDoubtful,
             stream: stream,
-            refusesSuccess: operation.extensions["x-refused-success"]?.bool == true
+            refusesSuccess: operation.extensions["x-refused-success"]?.bool == true,
+            soap: operation.extensions["x-soap"].flatMap(Soap.init)
         )
     }
 

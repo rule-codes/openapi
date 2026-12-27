@@ -54,13 +54,15 @@ extension OpenAPI.Generator {
             let file = Support.file(text, formats: profile.known)
             if name.hasPrefix("Types.") { shared[name] = file } else { own[name] = file }
         }
+        let fault = types.faulted()
+        if let fault { shared["Types.\(Types.fault)"] = Support.file(fault.text, formats: profile.known) }
         for (name, text) in try types.named() { shared[name] = Support.file(text, formats: profile.known) }
         let records = profile.records.compactMap { name in
             types.schemas.document.components?.schemas?[name].map { schema in
                 Types.Root(operation: name, place: "record", schema: schema)
             }
         }
-        let unheld = try types.unheld(below: contracts.roots + records)
+        let unheld = try types.unheld(below: contracts.roots + records + [fault?.root].compactMap(\.self))
         let support = Support(profile, origins: origins, servers: document.servers ?? [], beside: Set(types.written.map(\.element)))
         var offers = contracts.offers
         offers.write(renamed: support.renamed)

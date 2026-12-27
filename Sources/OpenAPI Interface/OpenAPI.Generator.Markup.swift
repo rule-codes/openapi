@@ -12,6 +12,10 @@ extension OpenAPI.Generator {
 
         private(set) var isWrapped = false
 
+        private(set) var isText = false
+
+        private(set) var soap: (edition: OpenAPI.Generator.Soap, part: OpenAPI.Generator.Soap.Part)?
+
         private(set) var within: String?
 
         private(set) var entries: (name: String?, key: String, value: String)?
@@ -27,13 +31,33 @@ extension OpenAPI.Generator.Markup {
         namespace = stated("namespace")?.string
         isAttribute = stated("attribute")?.bool == true
         isWrapped = stated("wrapped")?.bool == true
+        isText = stated("nodeType")?.string == "text"
         within = stated("x-within")?.string
+        if let value = stated("x-soap"), let edition = OpenAPI.Generator.Soap(value) {
+            soap = value.object?["part"]?.string.flatMap(OpenAPI.Generator.Soap.Part.init(rawValue:)).map { (edition, $0) }
+        }
         if let entries = stated("x-entries")?.object {
             self.entries = (entries["name"]?.string, entries["key"]?.string ?? "key", entries["value"]?.string ?? "value")
         }
     }
 
-    func tag(_ name: String) -> String { Self.tag(name, prefix: prefix, namespace: within == nil ? namespace : nil) }
+    func tag(_ name: String) -> String {
+        switch soap?.part {
+        case .envelope?: soap?.edition.envelope ?? ""
+        case .content?: soap?.edition.body ?? ""
+        case .header?, .body?, nil: stated(name)
+        }
+    }
+
+    var surrounding: String? {
+        switch soap?.part {
+        case .header?: soap?.edition.header
+        case .body?: soap?.edition.body
+        case .envelope?, .content?, nil: nil
+        }
+    }
+
+    private func stated(_ name: String) -> String { Self.tag(name, prefix: prefix, namespace: within == nil ? namespace : nil) }
 
     var outer: String? { within.map { Self.tag($0, prefix: nil, namespace: namespace) } }
 
