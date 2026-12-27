@@ -52,7 +52,8 @@ extension OpenAPI.Generator.Coverage {
             }
             var routed = operation
             if let base = output.bases[operation], let space = operation.firstIndex(of: " ") {
-                routed = "\(operation[..<space]) \(base)\(operation[operation.index(after: space)...])"
+                let path = operation[operation.index(after: space)...]
+                routed = "\(operation[..<space]) \(base)\(path == "/" ? "" : path)"
             }
             if let fixed = isStream ? output.streamed[operation] : output.fixed[operation], !fixed.isEmpty {
                 routed += routed.contains("?") ? "&" + fixed.dropFirst() : fixed

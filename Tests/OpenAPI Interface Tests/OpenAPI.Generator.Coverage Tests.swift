@@ -74,6 +74,12 @@ extension `OpenAPI.Generator.Coverage Tests` {
     }
 
     @Test
+    func `the root below a server's base path is covered`() throws {
+        let output = try Shop.output(paths: #"{"/": {"servers": [{"url": "/v1"}], "get": \#(Shop.operation())}}"#)
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
+    }
+
+    @Test
     func `a body and a reply without a model are listed`() throws {
         let output = try Shop.output(
             paths: """
