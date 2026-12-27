@@ -246,6 +246,12 @@ extension OpenAPI.Generator.Contracts {
         return Name.capitalized(name) + labels.prefix(told ?? labels.count).map(Name.capitalized).joined()
     }
 
+    private static func operation(_ name: String, _ symbol: String) -> String {
+        guard name == "callAsFunction" else { return symbol == "Init" ? "`init`" : symbol }
+        let variant = symbol.dropFirst(Name.capitalized(name).count)
+        return variant.isEmpty ? "Run" : "\(variant)"
+    }
+
     private static func query(_ route: Route) -> OpenAPI.Generator.Shape? {
         var shape = OpenAPI.Generator.Shape(kinds: [.object])
         for parameter in route.parameters where parameter.place == .query {
@@ -438,7 +444,7 @@ extension OpenAPI.Generator.Contracts {
                 at: place
             )
             if hasEnding { written.following += 1 }
-            let operation = name == "callAsFunction" ? "\(full).Run" : "\(full).\(symbol == "Init" ? "`init`" : symbol)"
+            let operation = "\(full).\(Self.operation(name, symbol))"
             let parts = parts.map { route.streamed?.mark?.marked($0, streams: part != nil) ?? $0 }
             written.routes.append(self.route(call, operation, parts, part))
             if route.argument != nil { addressed[call.key] = operation }

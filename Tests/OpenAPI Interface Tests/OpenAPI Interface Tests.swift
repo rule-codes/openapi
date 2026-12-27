@@ -306,6 +306,26 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `two calls of one area that are functions are routed by the names @Interface gives their labels`() throws {
+        let both = ##"""
+            {"get": {"parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {}},
+             "post": {"parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {}}}
+            """##
+        let profile = OpenAPI.Generator.Profile(
+            namespace: "Shop",
+            operations: ["POST /_orders/_preview": "callAsFunction", "POST /_orders/{id}/_preview": "callAsFunction"]
+        )
+        let output = try Self.output(
+            paths: #"{"/_orders/_preview": {"get": {"responses": {}}, "post": {"responses": {}}}, "/_orders/{id}/_preview": \#(both)}"#,
+            profile: profile
+        )
+        let text = Self.all(output).joined()
+
+        #expect(text.ranges(of: ".Preview.Run: HTTP.Acknowledged").count == 1, "\(text.split(separator: "\n").filter { $0.contains("HTTP.Ack") })")
+        #expect(text.ranges(of: ".Preview.Id: HTTP.Acknowledged").count == 1)
+    }
+
+    @Test
     func `a head, an options and a trace are named by their method, beside a get on one path`() throws {
         let one = Self.operation(reply: #"{"type": "object", "properties": {"id": {"type": "string"}}}"#)
         let text = #"{"responses": {"200": {"description": "", "content": {"text/plain": {"schema": {"type": "string"}}}}}}"#
