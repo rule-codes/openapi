@@ -185,6 +185,16 @@ extension `OpenAPI.Generator.Answer Tests` {
     }
 
     @Test
+    func `a redirect that the response states as a success is a status beside the others`() throws {
+        let range = Self.header("Range")
+        let part = #""308": {"description": "", "x-success": true, "headers": {\#(range)}}"#
+        let text = Self.text(try Self.output(Self.status("200", Self.order), part))
+        #expect(text.contains("case status308\n"))
+        #expect(text.contains("redirects: true"))
+        #expect(text.contains("public var range: String?\n"))
+    }
+
+    @Test
     func `a list of values in a reply header keeps a value it does not have`() throws {
         let tier = Self.header("X-Tier", #"{"type": "string", "enum": ["flex", "priority"]}"#)
         let text = Self.text(try Self.output(Self.status("200", Self.order, headers: [tier])))

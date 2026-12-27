@@ -293,9 +293,11 @@ extension OpenAPI.Generator.Route {
         var successes: [(code: String, response: OpenAPI.Response)] = []
         let codes = statuses.names.sorted().filter { $0.count == 3 }
         let successful = codes.filter { $0.hasPrefix("2") }
-        for code in successful.isEmpty ? codes.filter(Status.redirects) : successful {
+        for code in codes where successful.isEmpty ? Status.redirects(code) : code.hasPrefix("2") || Status.redirects(code) {
             guard let component = statuses[code] else { continue }
-            successes.append((code, try document.resolve(component, in: \.responses)))
+            let response = try document.resolve(component, in: \.responses)
+            guard successful.isEmpty || code.hasPrefix("2") || response.extensions["x-success"]?.bool == true else { continue }
+            successes.append((code, response))
         }
         return successes
     }
