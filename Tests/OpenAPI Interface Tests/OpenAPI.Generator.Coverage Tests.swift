@@ -1,5 +1,6 @@
-import OpenAPI_Interface
 import Testing
+
+@testable import OpenAPI_Interface
 
 @Suite struct `OpenAPI.Generator.Coverage Tests` {}
 
@@ -29,6 +30,20 @@ extension `OpenAPI.Generator.Coverage Tests` {
 }
 
 extension `OpenAPI.Generator.Coverage Tests` {
+
+    @Test
+    func `an operation whose address is an argument is found where the contracts stand in several modules`() throws {
+        let get = Shop.operation()
+        let output = try Shop.output(
+            paths: """
+                {"/orders": {"get": \(get)}, "/orders/{id}/notes": {"get": \(get)}, "/items": {"get": \(get)},
+                 "/shops/replay": {"get": {"x-address": "url", "responses": {"200": {"description": ""}}}}}
+                """
+        )
+        let modules = output.modules(files: 60, types: 1_000_000, contracts: 7_000)
+        #expect(modules.count > 2)
+        #expect(OpenAPI.Generator.Coverage(output, sources: modules.flatMap { $0.files.map(\.element) }).isComplete)
+    }
 
     @Test
     func `the generated files cover all that has words`() throws {

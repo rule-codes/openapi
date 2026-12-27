@@ -90,7 +90,10 @@ extension OpenAPI.Generator.Coverage.Route {
 
     var pattern: String { isAddressed ? Self.pattern(ofOperation: operation) : Self.pattern(of: description) }
 
-    static func pattern(ofOperation operation: String) -> String { "@" + operation }
+    static func pattern(ofOperation operation: String) -> String {
+        if let root = operation.firstRange(of: ".API.") { return "@" + operation[root.upperBound...] }
+        return "@" + operation.drop { $0 != "." }.dropFirst()
+    }
 
     func headers(declared records: [String: [String]]) -> [String] { fields + self.records.flatMap { records[$0] ?? [] } }
 
