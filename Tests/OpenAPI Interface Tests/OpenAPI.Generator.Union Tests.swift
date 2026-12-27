@@ -61,4 +61,23 @@ extension `OpenAPI.Generator.Union Tests` {
         #expect(text.contains("case numberLists([[Double]])"))
         #expect(text.contains("case textList([String])"))
     }
+
+    @Test
+    func `variants that detail what their base leaves free stay one type each`() throws {
+        let schema = """
+            {"allOf": [
+              {"type": "object", "required": ["kind", "data"], "properties": {"kind": {"type": "string"}, "data": {"type": "object"}}},
+              {"oneOf": [
+                {"type": "object", "properties": {"kind": {"type": "string", "const": "user.created"}, "data": {"type": "object", "properties": {"email": {"type": "string"}}}}},
+                {"type": "object", "properties": {"kind": {"type": "string", "const": "user.deleted"}, "data": {"type": "object", "properties": {"reason": {"type": "string"}}}}}]}]}
+            """
+        let output = try Self.output(#"{"application/json": {"schema": \#(schema)}}"#)
+        let text = Shop.all(output).joined()
+
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("case userCreated("))
+        #expect(text.contains("case userDeleted("))
+        #expect(text.contains("public var email: String"))
+        #expect(text.contains("public var reason: String"))
+    }
 }

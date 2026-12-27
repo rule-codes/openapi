@@ -10,6 +10,8 @@ extension OpenAPI.Generator {
 
         private var shaping: Set<IETF.RFC.`3986`.URI> = []
 
+        private var sources: [JSON_Schema: [String: [JSON_Schema]]] = [:]
+
         init(_ document: OpenAPI.Document, formats: [OpenAPI.Generator.Format] = OpenAPI.Generator.Format.standard) {
             self.document = document
             self.formats = formats
@@ -93,8 +95,76 @@ extension OpenAPI.Generator.Schemas {
             if shape.kinds == nil { shape.kinds = [.object] }
             for part in parts { shape.add(try self.shape(part)) }
         }
+        try distribute(&shape)
+        if let origins = sources[schema] { shape.origins = origins }
         if !shape.properties.isEmpty || shape.groups.count > 1 { try fold(&shape, within: []) }
         return shape
+    }
+
+    private mutating func distribute(_ shape: inout OpenAPI.Generator.Shape) throws(OpenAPI.Error) {
+        guard shape.groups.count == 1, let group = shape.groups.first, group.count > 1, !shape.properties.isEmpty else { return }
+        var variants: [OpenAPI.Generator.Shape] = []
+        for member in group {
+            let variant = try self.shape(member)
+            guard !variant.properties.isEmpty else { return }
+            variants.append(variant)
+        }
+        guard try isDiscriminated(variants), try refines(variants, shape.properties) else { return }
+        var members: [JSON_Schema] = []
+        members.reserveCapacity(variants.count)
+        for variant in variants {
+            var properties = shape.properties
+            for (name, property) in variant.properties { properties[name] = property }
+            var required = shape.required
+            required += variant.required.filter { !required.contains($0) }
+            var keywords: [JSON_Schema.Keyword] = [
+                .type(.one(.object)),
+                .properties(properties.map { JSON_Schema.Member(name: $0.name, schema: $0.element) }),
+            ]
+            if !required.isEmpty { keywords.append(.required(required)) }
+            let member = JSON_Schema.object(JSON_Schema.Object(keywords))
+            var origins = shape.origins
+            for (name, schemas) in variant.origins { origins[name, default: []] += schemas }
+            sources[member] = origins
+            members.append(member)
+        }
+        shape.properties = [:]
+        shape.required = []
+        shape.origins = [:]
+        shape.any = nil
+        shape.others = []
+        shape.one = members
+    }
+
+    private mutating func isDiscriminated(_ variants: [OpenAPI.Generator.Shape]) throws(OpenAPI.Error) -> Bool {
+        for (name, _) in variants[0].properties {
+            var seen: [IETF.RFC.`8259`.Value] = []
+            for variant in variants {
+                guard let property = variant.properties[name], let values = try shape(property).values, values.count == 1, !seen.contains(values[0])
+                else { break }
+                seen.append(values[0])
+            }
+            if seen.count == variants.count { return true }
+        }
+        return false
+    }
+
+    private mutating func refines(
+        _ variants: [OpenAPI.Generator.Shape],
+        _ properties: OpenAPI.Map<JSON_Schema>
+    ) throws(OpenAPI.Error) -> Bool {
+        for (name, held) in properties {
+            guard try isFree(held) else { continue }
+            for variant in variants {
+                if let property = variant.properties[name], try !isFree(property) { return true }
+            }
+        }
+        return false
+    }
+
+    private mutating func isFree(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let shape = try shape(schema)
+        return shape.kind == .object && shape.properties.isEmpty && shape.members.isEmpty
     }
 
     private mutating func fold(
