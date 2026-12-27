@@ -573,6 +573,33 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a property whose type stores more than 256 words is stored indirectly`() throws {
+        let object = { (count: Int) in
+            let fields = (0..<count).map { #""field\#($0)": {"type": "string"}"# }.joined(separator: ", ")
+            return #"{"type": "object", "properties": {\#(fields)}}"#
+        }
+        let output = try Self.output(
+            paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
+            schemas: ##"""
+                {"order": {"type": "object", "properties": {
+                    "narrow": {"$ref": "#/components/schemas/narrow"}, "wide": {"$ref": "#/components/schemas/wide"},
+                    "own": \##(object(129)), "wides": {"type": "array", "items": {"$ref": "#/components/schemas/wide"}},
+                    "holder": {"$ref": "#/components/schemas/holder"}}},
+                 "holder": {"type": "object", "properties": {"wide": {"$ref": "#/components/schemas/wide"}}},
+                 "narrow": \##(object(128)), "wide": \##(object(129))}
+                """##
+        )
+        let order = try #require(output.types["Types.Order"])
+        #expect(order.contains("public var narrow: Shop.Narrow?\n"))
+        #expect(order.contains("public var wide: Shop.Indirect<Shop.Wide>?\n"))
+        #expect(order.contains("public var own: Shop.Indirect<Shop.Order.Own>?\n"))
+        #expect(order.contains("public var wides: [Shop.Wide]?\n"))
+        #expect(order.contains("public var holder: Shop.Holder?\n"))
+        #expect(output.types["Types.Holder"]?.contains("public var wide: Shop.Indirect<Shop.Wide>?\n") == true)
+        #expect(output.record.types.names == ["order", "narrow", "wide", "holder"])
+    }
+
+    @Test
     func `only the property that closes a loop of types is stored indirectly`() throws {
         let output = try Self.output(
             paths: ##"{"/orders": {"get": \##(Self.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,

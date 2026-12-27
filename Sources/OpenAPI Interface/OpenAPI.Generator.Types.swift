@@ -24,6 +24,8 @@ extension OpenAPI.Generator {
 
         var loops: Loops
 
+        var sizes = OpenAPI.Generator.Sizes()
+
         private(set) var written: OpenAPI.Map<String> = [:]
 
         private var reached: Set<String> = []

@@ -97,7 +97,7 @@ extension OpenAPI.Generator.Types {
                 continue
             }
             var type = try type(schema, named: profile.properties[key] ?? key, in: full, encoding, &body, &used)
-            if let owner, try loops.closes(schema, in: owner, &schemas) {
+            if try isBoxed(schema) {
                 type = "\(space).\(encoding.box)<\(type)>"
             }
             if joined.contains(key), type.hasPrefix("["), !type.hasPrefix("[String: ") {
@@ -117,6 +117,11 @@ extension OpenAPI.Generator.Types {
             fields.append(Field(key: name, name: name, type: "[String: \(element)]", optional: false, isRest: true, isSensitive: shape.isSensitive || isSensitive))
         }
         return fields
+    }
+
+    private mutating func isBoxed(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        if let owner, try loops.closes(schema, in: owner, &schemas) { return true }
+        return try sizes.exceeds(schema, in: owner, &loops, &schemas)
     }
 
     func spelled(_ key: String) -> String { profile.properties[key] ?? Name(key).property }
