@@ -15,10 +15,15 @@ extension OpenAPI.Generator.Shadows {
         case value(ending: String, isLong: Bool)
     }
 
+    private struct Server: Equatable {
+        let origin: String?
+        let prefix: String?
+    }
+
     private struct Read {
         let key: String
         let method: OpenAPI.Method
-        let host: [String?]
+        let server: Server
         let parts: [Part]
         let marks: Set<String>
     }
@@ -34,7 +39,7 @@ extension OpenAPI.Generator.Shadows {
         let grouped = Dictionary(grouping: reads, by: \.method)
         for yielding in reads where yielding.parts.contains(where: \.isValue) {
             let taken = grouped[yielding.method, default: []].lazy
-                .filter { $0.host == yielding.host && $0.marks.isSubset(of: yielding.marks) }
+                .filter { $0.server == yielding.server && $0.marks.isSubset(of: yielding.marks) }
                 .compactMap { Self.path($0.parts, before: yielding.parts) }
             let unique = Set(taken)
             if !unique.isEmpty { paths[yielding.key] = unique.sorted() }
@@ -57,7 +62,7 @@ extension OpenAPI.Generator.Shadows {
             parts.append(.value(ending: ending, isLong: reserved.contains(name)))
         }
         let marks = route.address.parts(marking: route.marks) + route.fixed.map { "\($0.name)=\($0.value)" }
-        return Read(key: route.key, method: route.method, host: [route.origin, route.prefix], parts: parts, marks: Set(marks))
+        return Read(key: route.key, method: route.method, server: Server(origin: route.origin, prefix: route.prefix), parts: parts, marks: Set(marks))
     }
 
     private static func path(_ taking: [Part], before yielding: [Part]) -> String? {

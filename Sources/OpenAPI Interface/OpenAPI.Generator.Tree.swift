@@ -37,7 +37,7 @@ extension OpenAPI.Generator.Tree {
         for (text, item) in paths.items {
             if let reference = item.reference { throw .unresolved(reference) }
             let address = OpenAPI.Generator.Address(text)
-            guard let path = OpenAPI.Path(address.path) else { continue }
+            guard let path = address.template.path else { continue }
             let segments = try Self.place(of: item, at: path).segments
             guard segments.starts(with: profile.root.segments) else { continue }
             if let words = profile.spelling.words(segments.dropFirst(profile.root.segments.count)) {
