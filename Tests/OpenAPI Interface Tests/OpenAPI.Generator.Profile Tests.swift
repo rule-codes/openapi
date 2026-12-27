@@ -300,3 +300,36 @@ extension `OpenAPI.Generator.Profile Tests` {
         }
     }
 }
+
+extension `OpenAPI.Generator.Profile Tests` {
+
+    @Test
+    func `a base whose discriminator names the schemas that extend it is their union`() throws {
+        let description = ##"""
+            {"components": {"schemas": {
+              "Part": {"type": "object", "required": ["type"], "properties": {"type": {"type": "string"}},
+                       "discriminator": {"propertyName": "type", "mapping": {"text": "#/components/schemas/Text"}}},
+              "Text": {"type": "object", "required": ["text"], "allOf": [{"$ref": "#/components/schemas/Part"}],
+                       "properties": {"type": {"type": "string", "enum": ["text"]}, "text": {"type": "string"}}}}}}
+            """##
+        let expected = ##"""
+            {"components": {"schemas": {
+              "Part": {"discriminator": {"propertyName": "type", "mapping": {"text": "#/components/schemas/Text"}},
+                       "oneOf": [{"$ref": "#/components/schemas/Text"}]},
+              "Text": {"type": "object", "required": ["text", "type"],
+                       "properties": {"type": {"type": "string", "enum": ["text"]}, "text": {"type": "string"}}}}}}
+            """##
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop")
+
+        let described = try profile.description(try self.value(description))
+
+        #expect(described == (try self.value(expected)))
+    }
+}
+
+extension `OpenAPI.Generator.Profile Tests` {
+
+    private func value(_ text: String) throws -> IETF.RFC.`8259`.Value {
+        try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) })
+    }
+}

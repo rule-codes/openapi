@@ -50,6 +50,8 @@ The contract's own function always gives the whole reply, an `HTTP.Reply.Message
 
 Within a contract, the operations whose path has a word after a parameter, such as `/topics/{id}:publish`, come first: a router tries them in this order, and `/topics/{id}` would take the word as part of the id.
 
+A schema that states a `discriminator` with a `mapping`, and whose every mapped schema takes it in with `allOf`, is their union: each of them holds the base's properties as its own. TypeSpec writes its unions this way.
+
 ### How a vendor's package is made from its description
 
 Before the first `generate`, which writes the record that fixes the names:

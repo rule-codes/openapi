@@ -11,7 +11,71 @@ extension OpenAPI.Generator.Profile {
             described = try Self.joined(described, Self.served(added, beside: described), at: JSON_Schema.Location(), depth: 0)
         }
         if let corrections { described = try Self.corrected(described, by: corrections, at: JSON_Schema.Location()) }
-        return Self.unwrapped(described)
+        return Self.unwrapped(Self.inherited(described))
+    }
+
+    private static func inherited(_ value: IETF.RFC.`8259`.Value) -> IETF.RFC.`8259`.Value {
+        guard var object = value.object, var components = object["components"]?.object,
+            var schemas = components["schemas"]?.object
+        else { return value }
+        for name in schemas.map(\.key) {
+            guard let base = schemas[name]?.object, base["oneOf"] == nil, base["anyOf"] == nil,
+                let mapping = base["discriminator"]?.object?["mapping"]?.object
+            else { continue }
+            let reference = "#/components/schemas/\(name)"
+            var members: [String] = []
+            for member in mapping {
+                guard let text = member.value.string else { continue }
+                let target = text.hasPrefix("#/components/schemas/") ? String(text.dropFirst(21)) : text
+                if !members.contains(target) { members.append(target) }
+            }
+            guard !members.isEmpty, members.allSatisfy({ extends(schemas[$0]?.object, reference) }) else { continue }
+            for other in schemas.map(\.key) {
+                guard let held = schemas[other]?.object, extends(held, reference) else { continue }
+                schemas[other] = .object(extended(held, without: reference, by: base))
+            }
+            var union = IETF.RFC.`8259`.Object()
+            for member in base where annotations.contains(member.key) || member.key == "discriminator" {
+                union[member.key] = member.value
+            }
+            var choices = IETF.RFC.`8259`.Array()
+            for member in members {
+                var choice = IETF.RFC.`8259`.Object()
+                choice["$ref"] = .string("#/components/schemas/\(member)")
+                choices.append(.object(choice))
+            }
+            union["oneOf"] = .array(choices)
+            schemas[name] = .object(union)
+        }
+        components["schemas"] = .object(schemas)
+        object["components"] = .object(components)
+        return .object(object)
+    }
+
+    private static func extends(_ schema: IETF.RFC.`8259`.Object?, _ reference: String) -> Bool {
+        guard let parts = schema?["allOf"]?.array else { return false }
+        return parts.contains { $0.object?["$ref"]?.string == reference }
+    }
+
+    private static func extended(
+        _ schema: IETF.RFC.`8259`.Object,
+        without reference: String,
+        by base: IETF.RFC.`8259`.Object
+    ) -> IETF.RFC.`8259`.Object {
+        var schema = schema
+        var parts = IETF.RFC.`8259`.Array()
+        for part in schema["allOf"]?.array ?? [] where part.object?["$ref"]?.string != reference { parts.append(part) }
+        for part in base["allOf"]?.array ?? [] { parts.append(part) }
+        schema["allOf"] = parts.isEmpty ? .none : .array(parts)
+        var properties = schema["properties"]?.object ?? IETF.RFC.`8259`.Object()
+        for member in base["properties"]?.object ?? IETF.RFC.`8259`.Object() where properties[member.key] == nil {
+            properties[member.key] = member.value
+        }
+        schema["properties"] = .object(properties)
+        var required = schema["required"]?.array ?? []
+        for name in base["required"]?.array ?? [] where !required.contains(name) { required.append(name) }
+        if !required.isEmpty { schema["required"] = .array(required) }
+        return schema
     }
 
     private static func served(
