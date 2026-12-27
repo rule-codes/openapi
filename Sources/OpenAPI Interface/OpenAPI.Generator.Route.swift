@@ -205,12 +205,14 @@ extension OpenAPI.Generator.Route {
 
     private static func place(_ words: [Word], _ profile: OpenAPI.Generator.Profile) -> [String] {
         words.indices.compactMap { index in
-            words[index].literal.map { profile.steps[entry(words[...index], profile)] ?? member($0) }
+            words[index].literal.map { profile.steps[entry(words[...index], profile)] ?? member($0, of: profile.namespace) }
         }
     }
 
-    private static func member(_ word: String) -> String {
-        OpenAPI.Generator.Name.Clash.areas(besideRun: false).contains(OpenAPI.Generator.Name(word).property) ? "\(word) value" : word
+    private static func member(_ word: String, of namespace: String) -> String {
+        let name = OpenAPI.Generator.Name(word)
+        let hides = namespace.split(separator: ".").first.map(String.init) == name.type
+        return hides || OpenAPI.Generator.Name.Clash.areas(besideRun: false).contains(name.property) ? "\(word) value" : word
     }
 
     mutating func yield(beside runs: Set<[String]>) {

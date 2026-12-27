@@ -1107,6 +1107,14 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a path word that is the namespace's own name does not hide the namespace`() throws {
+        let output = try Self.output(paths: #"{"/models/shop/{id}": {"get": \#(Self.operation())}}"#)
+        #expect(output.record.operations["GET /models/shop/{id}"] == "models.shopValue.get(id:)")
+        #expect(Self.all(output).joined().contains("ShopValue"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: Self.all(output)).isComplete)
+    }
+
+    @Test
     func `a query written into a path is a fixed query of its route, beside the plain operation`() throws {
         let operation = Self.operation()
         let output = try Self.output(
