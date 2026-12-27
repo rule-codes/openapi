@@ -71,6 +71,7 @@ extension OpenAPI.Components {
         guard target.value.hasPrefix(prefix) else { return nil }
         let token = target.value.dropFirst(prefix.count)
         guard !token.isEmpty, !token.contains("/") else { return nil }
+        guard token.contains("~") else { return String(token) }
         return JSON_Schema.Location("/\(token)")?.tokens.first
     }
 
