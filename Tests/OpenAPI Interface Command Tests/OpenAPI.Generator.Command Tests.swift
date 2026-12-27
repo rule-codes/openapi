@@ -319,5 +319,51 @@
                 #expect(await Self.failure(vendor, "coverage", ["--sources": ""])?.hasPrefix(": ") == true)
             }
         }
+
+        @Test
+        func `the command says how much it wrote, and what to look at`() async throws {
+            try await Self.inside { vendor in
+                let list = #"{"type": "object", "properties": {"data": {"type": "array", "items": {"type": "string"}}, "has_more": {"type": "boolean"}}}"#
+                func answer(_ type: String, _ schema: String) -> String {
+                    #"{"responses": {"200": {"description": "", "content": {"\#(type)": {"schema": \#(schema)}}}}}"#
+                }
+                try vendor.write(#"{"namespace": "Shop", "arguments": true}"#, to: "profile.json")
+                try vendor.write(
+                    #"""
+                    {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
+                     "paths": {"/feeds": {"get": \#(answer("application/xml", #"{"type": "object", "properties": {"id": {"type": "string"}}}"#))}, "/vectors": {"get": \#(answer("application/json", list))},
+                               "/files": {"get": \#(answer("image/png", #"{"type": "string", "format": "binary"}"#))}}}
+                    """#,
+                    to: "openapi.json"
+                )
+                let generated = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) { [root = vendor.root as String] in
+                    try await Vendor(root: root).run("generate")
+                }
+                #expect(
+                    generated.map { String(decoding: $0.standardOutputContent, as: UTF8.self) } == """
+                        3 calls and 0 types in 14 files
+                        reply without a model: GET /feeds (application/xml)
+                        a name to look at: GET /vectors is get, but its reply looks like a list: name it list in the profile, or keep it
+                        left out of the arguments: GET /files, since its reply is neither JSON nor text
+
+                        """
+                )
+                try vendor.describe("/orders", "/items")
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.write("{}", to: "record.json")
+                try await vendor.run("generate")
+                try vendor.describe("/orders")
+                let covered = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) { [root = vendor.root as String] in
+                    try await Vendor(root: root).run("coverage")
+                }
+                #expect(
+                    covered.map { String(decoding: $0.standardOutputContent, as: UTF8.self) } == """
+                        all 1 operations of the description are in \(vendor.root)/Sources
+                        not in the description: GET /items
+
+                        """
+                )
+            }
+        }
     }
 #endif

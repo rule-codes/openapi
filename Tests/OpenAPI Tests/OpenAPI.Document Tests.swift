@@ -107,6 +107,21 @@ import Testing
         #expect(try OpenAPI.Document(written) == document)
     }
 
+    @Test(
+        arguments: [
+            ("examples", ["summary": "s", "value": 1, "x-kept": 2]),
+            ("headers", ["required": true, "examples": ["e": ["x-kept": 1]], "x-kept": 2]),
+            ("links", ["operationId": "o", "x-kept": 2]),
+            ("parameters", ["name": "n", "in": "query", "examples": ["e": ["value": 1]], "x-kept": 2]),
+            ("requestBodies", ["content": ["a/b": ["encoding": ["f": ["contentType": "text/plain", "x-kept": 1]], "x-kept": 2]]]),
+            ("responses", ["description": "d", "x-kept": 2]),
+            ("securitySchemes", ["type": "oauth2", "flows": ["x-kept": 2]]),
+        ] as [(String, IETF.RFC.`8259`.Value)]
+    )
+    func `a component keeps its examples and what the specification does not name`(_ kind: String, _ value: IETF.RFC.`8259`.Value) throws {
+        #expect(try Self.read(["components": .object(.init([(key: kind, value: ["c": value])]))]).value["components"]?[kind]?["c"] == value)
+    }
+
     @Test
     func `the discriminator of a schema is the one made in code`() throws {
         let schema = try JSON_Schema(["discriminator": ["propertyName": "kind", "mapping": ["a": "A"], "x-d": 1]])

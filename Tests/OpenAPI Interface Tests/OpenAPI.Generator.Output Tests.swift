@@ -52,6 +52,61 @@ import Testing
     }
 
     @Test
+    func `a step depends on the steps of each path above it`() {
+        let path = String(repeating: "x", count: 10)
+        let steps = Output.Steps(["Path": path, "Path.A": path, "Path.A.B": path, "API": path], of: "Shop", within: 10)
+        #expect(steps.names == ["Shop Calls 1", "Shop Calls 2", "Shop"])
+        #expect(["Path", "Path.A", "Path.A.B", "API"].map(steps.step) == ["Shop Calls 1", "Shop Calls 2", "Shop", "Shop Calls 1"])
+        #expect(steps.above("Path.A.B") == ["Shop Calls 1", "Shop Calls 2"])
+        #expect(steps.above("Path") == [])
+        #expect(steps.above("API.Orders") == [])
+    }
+
+    @Test
+    func `a step passes on what its signatures name, and imports for itself what only its bodies name`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        let type = String(repeating: " ", count: 4_000)
+        output.types = ["Types.A": "extension Shop {\n    struct A {}\n}\n//\(type)\n", "Types.B": "extension Shop {\n    struct B { let a: Shop.A }\n}\n//\(type)\n"]
+        output.contracts = [
+            "API": "extension Shop {\n    public struct API {}\n}\n",
+            "API.Orders": "extension Shop.API {\n    public struct Orders {}\n}\n//\(type)\n",
+            "API.Items": "extension Shop.API {\n    public struct Items {}\n}\n//\(type)\n",
+            "Path": """
+            extension Shop {
+                public var orders: Shop.API.Orders { Shop.API.Items(Shop.A.self) }
+                public func made(by value: Shop.B) throws(Shop.Failure) {
+                    Shop.API.Items()
+                }
+            }
+
+            """,
+        ]
+        let modules = output.modules(files: 1, types: 4_000, contracts: 4_100)
+        #expect(modules.map(\.name) == ["Shop Types 1", "Shop Types", "Shop Contracts 1", "Shop Contracts 2", "Shop"])
+        let text = try #require(modules.last?.files["Contracts.1"])
+        #expect(
+            text.split(separator: "\n").filter { $0.contains("import ") } == [
+                "public import Shop_Contracts_1", "public import Shop_Contracts_2", "public import Shop_Types", "import Shop_Types_1",
+            ]
+        )
+        #expect(text.contains("    public var orders: ShopContracts1.Orders { ShopContracts2.Items(Shop.A.self) }\n"))
+    }
+
+    @Test
+    func `an area of half the limit keeps its request types, and a larger one gives them a module`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        let text = "extension Shop.API.Orders {\n    public enum Request {}\n}\n\nextension Shop.API.Orders.Request {\n    public struct Get {}\n}\n"
+        output.contracts = ["API": "extension Shop {\n    public struct API {}\n}\n", "API.Orders": text]
+        output.requests = ["API.Orders": "Request"]
+        func areas(_ limit: Int) -> [Bool] {
+            output.modules(files: 60, types: 1_000_000, contracts: limit).map { $0.files.contains { $0.element.contains("public struct Get") } }
+        }
+        #expect(output.modules(files: 60, types: 1_000_000, contracts: text.utf8.count * 2).count == 2)
+        #expect(areas(text.utf8.count * 2) == [false, true])
+        #expect(areas(text.utf8.count) == [false, true, false])
+    }
+
+    @Test
     func `only a whole name of an area takes the name of its module`() {
         let placement = Output.Placement(["API": 1, "API.Orders": 5, "API.Orders.Notes": 5], of: "Shop", within: 5)
         #expect(placement.count == 2)
@@ -60,6 +115,7 @@ import Testing
         #expect(text.text == "ShopContracts.API ShopContracts2.Orders.Get ShopContracts1.Orders.Notes MyShop.API Mall.Shop.API Shop.APIs")
         #expect(text.modules == [0, 1, 2])
         #expect(placement.placed("").text == "")
+        #expect(Output.Placement(["API": 1, "API.Orders": 5], of: "Shop", within: 6).count == 0)
     }
 
     @Test
@@ -118,6 +174,8 @@ import Testing
                 @HTTP.Route<Shop.Orders> static var route {
                     "identifiers-of-orders/open"
                     HTTP.Body.Octets(type: "a-type-of-more-letters", subtype: "zip")
+                    HTTP.Body.Octets(
+                        type: "a-type-of-more-letters")
                     HTTP.Query(marks: ["a)"], in: .dotted)
                     Shop.Name("{(")
                 }
@@ -126,7 +184,7 @@ import Testing
         let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text]), .init(name: "None", files: [:])])
         #expect(counted.map(\.name) == ["Shop"])
         #expect(counted[0].files["Routes Tests"]?.contains("Self.record(\"Shop.Orders.route\", expected: ") == true)
-        #expect(counted[0].files["Routes Tests"]?.contains("expected: 5)") == true)
+        #expect(counted[0].files["Routes Tests"]?.contains("expected: 6)") == true)
     }
 
     @Test
