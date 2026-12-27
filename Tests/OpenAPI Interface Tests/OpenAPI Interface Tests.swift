@@ -66,6 +66,19 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a field a union member requires twice is tested once`() throws {
+        let reply = ##"{"anyOf": [{"$ref": "#/components/schemas/Full"}, {"$ref": "#/components/schemas/Short"}]}"##
+        let schemas = ##"""
+            {"Base": {"type": "object", "required": ["data"], "properties": {"data": {"type": "integer"}}},
+             "Full": {"allOf": [{"$ref": "#/components/schemas/Base"}, {"type": "object", "required": ["data"]}]},
+             "Short": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}}
+            """##
+        let output = try Self.output(paths: #"{"/models": {"get": \#(Self.operation(reply: reply))}}"#, schemas: schemas)
+
+        #expect(!Self.all(output).joined().contains(#"["data", "data"]"#))
+    }
+
+    @Test
     func `a list keeps the nulls its items allow`() throws {
         let reply = #"""
             {"type": "object", "required": ["documents", "metadatas", "ids"], "properties": {

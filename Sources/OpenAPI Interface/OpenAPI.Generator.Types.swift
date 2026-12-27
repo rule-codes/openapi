@@ -418,7 +418,7 @@ extension OpenAPI.Generator.Types {
         switch shape.kind {
         case .object:
             var required: [String] = []
-            for name in shape.required {
+            for name in shape.required where !required.contains(name) {
                 if let property = shape.properties[name], try schemas.nullable(property) { continue }
                 required.append(name)
             }
