@@ -34,7 +34,7 @@ Each module of contracts declares a type of its own that holds them. `Shop.API.O
 
 Each module is spread over at most 600 files of about equal size. A profile's `"module"` names the last module and its folder, and opens the names of the contracts' modules, where that is not the namespace, as for a namespace another package declares. A schema no operation refers to is written only when `"records"` names it.
 
-Operations that share a method and an address are told apart in the description's path: `/#X-Amz-Target=Shop.GetItem` sends that header with the call, and takes its name from its `operationId`; `/layers?find=Version` sends that query. A query value that is the operation's `operationId` gives the call its name. The method `QUERY` (the member `query` of a path, which OpenAPI 3.2 adds) gives the call `query`, and the vendor's package takes `ietf-rfc-10008` for it. A GET whose operation has `x-lists: true` is named `list`, also where its reply does not show that it is a list, and one with `x-lists: false` is named `get`, also where its reply looks like a list. Without `x-lists` the reply decides.
+Operations that share a method and an address are told apart in the description's path: `/#X-Amz-Target=Shop.GetItem` sends that header with the call, and takes its name from its `operationId`; `/layers?find=Version` sends that query. A query value that is the operation's `operationId` gives the call its name. The method `QUERY` (the member `query` of a path, which OpenAPI 3.2 adds) gives the call `query`, and the vendor's package takes `ietf-rfc-10008` for it. A GET whose operation has `x-lists: true` is named `list`, also where its reply does not show that it is a list, and one with `x-lists: false` is named `get`, also where its reply looks like a list. Without `x-lists` the reply decides. A GET that is named `get` though its reply is an object with one list beside a cursor or a count is printed by `generate` as a name to look at, until the record holds it; nothing is renamed by itself.
 
 Where a success reply declares headers, or an operation has more than one success status, a call gives the body as any other does, and the same call with `Reply` after its name gives the whole reply:
 
@@ -50,9 +50,33 @@ The contract's own function always gives the whole reply, an `HTTP.Reply.Message
 
 Within a contract, the operations whose path has a word after a parameter, such as `/topics/{id}:publish`, come first: a router tries them in this order, and `/topics/{id}` would take the word as part of the id.
 
+### How a vendor's package is made from its description
+
+Before the first `generate`, which writes the record that fixes the names:
+
+- **Read the vendor's server or client code where it is open**, and correct the description by it. `coverage` compares the sources with the description, so it finds no wrong address or method, no reply the vendor sends as bytes while the description states JSON, no upload the description leaves out and no wrong word on authentication. A description made from a server's routes can list paths with no body or reply at all, and `coverage` calls that complete.
+- **Correct what the generator does not read well.** A choice of objects that state no required field is read as its first member: state a field the vendor always sends as `required`. `patternProperties` is not read: state `additionalProperties`. A wildcard in a path is a parameter with `allowReserved`, which keeps its slashes. A second operation at the same method and address is a path of its own, told apart as `/path#Content-Type=application/octet-stream`.
+- **Corrections are a merge patch.** A renamed path needs `null` under its old name, and a changed reply needs `null` for each status it replaces. The safe way is to write the description as it should be and to take the difference from the vendor's.
+- **Two names for one place give two steps** of the chain, as `{name}` beside `{promptName}`: give the parameter one name.
+- **Set the names now.** Look at schemas that end in `Schema`, at path parameters such as `userId` (`steps`), at PUT calls that change only what is sent (`operations`: `update`), at pages wrapped in an object (`x-lists: true`) and at each line `a name to look at` that `generate` prints. `"root"` in the profile drops a common prefix such as `/api/public` from every call; `steps` and `x-lists` are still keyed by the full path.
+- **Give each address its own profile** where a caller chooses the address by itself, as for the host of one index: its own namespace, record and `generate` run. `"also"` joins the files of one.
+
+In the package:
+
+- A description in YAML is named with `--description` in `generate` and `coverage`.
+- Build with the package's trait `Generator` and without `--skip-update`: `swift package update` leaves openapi out where the trait is off, and an old generator then runs.
+- The chain of calls starts at `<Namespace>.Path(api)`, not at the API.
+- A multipart body needs the trait `Multipart` of `http-router` and its product `HTTP Router Multipart`; without them the build fails with "no such module".
+- A call to a server of its own fails as `unreachable` unless the client is made with `.origin(api, and: <Namespace>.origins)`. Only a test of that request shows it.
+- The generator writes `@_exported public import` of the modules of types itself.
+- A test of a counted call with `expected: 0` fails: take each number from the first count.
+- In a new repository `rule codes readme --write` refuses the README that is there: write `## Left out` and `## Notice` first, and pass `--repository <owner/name>`.
+
 ### More than one description
 
 A profile's `"also"` names further descriptions, joined to the first by path and component. Two components of one name agree where they differ only in wording (`description`, `example`, `title`, `x-enum` and the like). Where they differ otherwise, `"renames"` gives the schema of one file another name: `{"renames": {"Tests/Fixtures/oauth.yaml": {"Error": "OAuthError"}}}`.
+
+A further description keeps its own servers: where they differ from the first's, they stand on each of its paths that has none of its own and that no earlier description has.
 
 ### Corrections
 
@@ -228,6 +252,8 @@ Where GitHub's secret scanner refuses an example key that a vendor prints in its
 ### Names
 
 A name is the vendor's word in Swift form. A word Swift reserves is written in backticks: `self`, `init` and `default` are properties, cases and calls, and a vendor's `String`, `Error`, `Optional`, `JSON` or `Any` is the type `Shop.String` and so on. The generated code beside such a type names Swift's own as `Swift.String`, and a type of another package by its module, as `JSON::JSON`. A type the generator adds for its own use (`Alternatives`, `Change`, `Choices`, `Expandable`, `Indirect`, `Joined`, `Looped`, `Nested`) is written only where it is used, and it takes another name where the vendor has that one.
+
+A name of the profile that is already taken is refused, and the refusal names the operation that holds it. A step's name stands in the place of the path word before the parameter: with `{"/orders/{id}": "order"}` the value is taken by `order(7)`.
 
 Only these words get another name, with `Value` after it:
 

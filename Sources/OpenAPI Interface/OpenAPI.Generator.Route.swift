@@ -46,6 +46,8 @@ extension OpenAPI.Generator {
 
         let lists: Bool
 
+        let isDoubtful: Bool
+
         let stream: Stream.Finding
 
         let refusesSuccess: Bool
@@ -135,6 +137,8 @@ extension OpenAPI.Generator.Route {
         }
         let told = profile.operations[key] == nil
         let word = told && !isNamed && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
+        let mayBeList = told && name == "get" && operation.extensions["x-lists"] == nil
+        let isDoubtful = mayBeList ? try Self.wraps(reply, &schemas) : false
         let argument = try Self.argument(operation, at: path)
         let server = argument == nil ? (operation.servers ?? item.servers)?.first : nil
         let origin = server?.origin
@@ -164,6 +168,7 @@ extension OpenAPI.Generator.Route {
             statuses: statuses,
             headers: Self.kept(try Self.replied(operation, schemas.document), omitting: profile.omitted),
             lists: lists,
+            isDoubtful: isDoubtful,
             stream: stream,
             refusesSuccess: operation.extensions["x-refused-success"]?.bool == true
         )
@@ -255,6 +260,11 @@ extension OpenAPI.Generator.Route {
         if let stated = operation.extensions["x-lists"]?.bool { return stated }
         guard let schema = reply.schema else { return false }
         return try schemas.lists(schema)
+    }
+
+    private static func wraps(_ reply: Reply, _ schemas: inout OpenAPI.Generator.Schemas) throws(OpenAPI.Error) -> Bool {
+        guard let schema = reply.schema else { return false }
+        return try schemas.wraps(schema)
     }
 
     private static func same(_ one: OpenAPI.Parameter, _ other: OpenAPI.Parameter) -> Bool {

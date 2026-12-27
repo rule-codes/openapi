@@ -98,6 +98,24 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `a further description keeps its own server on its paths`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop")
+        let described = try profile.description(
+            try Self.value(#"{"servers": [{"url": "https://api.shop.example"}], "paths": {"/a": {}}}"#),
+            with: [
+                try Self.value(
+                    #"{"servers": [{"url": "https://files.shop.example"}], "paths": {"/b": {}, "/c": {"servers": [{"url": "https://c.example"}]}}}"#
+                ),
+                try Self.value(#"{"servers": [{"url": "https://api.shop.example", "description": "again"}], "paths": {"/d": {}}}"#),
+            ]
+        )
+        let expected =
+            #"{"servers": [{"url": "https://api.shop.example"}], "paths": {"/a": {}, "#
+            + #""/b": {"servers": [{"url": "https://files.shop.example"}]}, "/c": {"servers": [{"url": "https://c.example"}]}, "/d": {}}}"#
+        #expect(described == (try Self.value(expected)))
+    }
+
+    @Test
     func `components that differ in a field named description do not agree`() throws {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop")
         #expect(throws: OpenAPI.Error.self) {

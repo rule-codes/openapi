@@ -205,7 +205,8 @@ extension OpenAPI.Generator.Contracts {
             var name = isReserved ? route.name + "Value" : route.name
             let isTaken = children.contains(name) || drafts.contains { $0.name == name && $0.labels == labels }
             if isGiven, isTaken || isReserved || !Name.isProperty(name) {
-                refusals.append(.init(kind: .operation, entry: route.key, reason: isTaken || isReserved ? .taken : .invalid))
+                let holder = Self.holder(of: name, labels, among: children, drafts)
+                refusals.append(.init(kind: .operation, entry: route.key, reason: isTaken || isReserved ? .taken : .invalid, holder: holder))
             } else if isTaken {
                 name += Name(route.variables.last ?? route.words.last?.literal ?? "").type
             }
@@ -228,7 +229,8 @@ extension OpenAPI.Generator.Contracts {
                 var streamed = given ?? Route.Stream.name(name)
                 let isTaken = { (name: String) in children.contains(name) || drafts.contains { $0.name == name && $0.labels == labels } }
                 if given != nil, isTaken(streamed) || clashes.contains(streamed) || !Name.isProperty(streamed) {
-                    refusals.append(.init(kind: .operation, entry: entry, reason: Name.isProperty(streamed) ? .taken : .invalid))
+                    let holder = Self.holder(of: streamed, labels, among: children, drafts)
+                    refusals.append(.init(kind: .operation, entry: entry, reason: Name.isProperty(streamed) ? .taken : .invalid, holder: holder))
                 }
                 let same = drafts.filter { $0.labels == labels }.map(\.name)
                 streamed = Name.Free(reserved: children.union(same))(streamed)
@@ -237,6 +239,11 @@ extension OpenAPI.Generator.Contracts {
             drafts.append(draft)
         }
         return drafts
+    }
+
+    private static func holder(of name: String, _ labels: [String], among words: Set<String>, _ drafts: [Draft]) -> String? {
+        if let draft = drafts.first(where: { $0.name == name && $0.labels == labels }) { return draft.route.key }
+        return words.contains(name) ? "the path word \(name)" : nil
     }
 
     private static func symbol(_ name: String, _ labels: [String], among names: [(name: String, labels: [String])]) -> String {

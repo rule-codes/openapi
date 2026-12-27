@@ -418,4 +418,22 @@ extension OpenAPI.Generator.Schemas {
         for (_, property) in properties where try kind(property) == .array { return true }
         return false
     }
+
+    private static let paging: Set<String> = [
+        "count", "cursor", "hasmore", "next", "nextcursor", "nextpage", "nextpagetoken", "pagetoken", "pagination", "paging", "total",
+        "totalcount",
+    ]
+
+    mutating func wraps(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        var arrays = 0
+        var isPaged = false
+        for (name, property) in try shape(schema).properties {
+            if try kind(property) == .array {
+                arrays += 1
+            } else if Self.paging.contains(name.lowercased().filter { $0 != "_" && $0 != "-" }) {
+                isPaged = true
+            }
+        }
+        return arrays == 1 && isPaged
+    }
 }

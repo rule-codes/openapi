@@ -109,6 +109,7 @@ extension OpenAPI.Generator {
             apart: apart,
             record: record,
             gaps: contracts.gaps + unheld,
+            doubtful: contracts.calls.filter { $0.route.isDoubtful && self.record.operations[$0.key] == nil }.map(\.route.key),
             bases: bases,
             fixed: fixed,
             described: described.map(\.key),

@@ -7,10 +7,14 @@ extension OpenAPI.Generator {
         public var entry: String
 
         public var reason: Reason
+
+        public var holder: String?
     }
 }
 
 extension OpenAPI.Generator.Refusal: CustomStringConvertible {
 
-    public var description: String { "\(kind.rawValue) \(entry): \(reason.rawValue)" }
+    public var description: String {
+        "\(kind.rawValue) \(entry): \(reason.rawValue)" + (holder.map { ", by \($0)" } ?? "")
+    }
 }

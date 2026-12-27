@@ -16,6 +16,8 @@ extension OpenAPI.Generator {
 
         public var gaps: [Gap]
 
+        public var doubtful: [String]
+
         public var bases: OpenAPI.Map<String>
 
         public var fixed: OpenAPI.Map<String>

@@ -225,6 +225,36 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a get whose reply wraps a list beside a cursor is a name to look at until it is recorded`() throws {
+        let wrapped = #"{"type": "object", "properties": {"vectors": {"type": "array", "items": {"type": "string"}}, "next_cursor": {"type": "string"}}}"#
+        let plain = #"{"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "account": {"type": "string"}}}"#
+        let paths = """
+            {"/vectors": {"get": \(Self.operation(reply: wrapped))}, "/orders": {"get": \(Self.operation(reply: plain))},
+             "/said": {"get": \(Self.operation(reply: wrapped, #""x-lists": false, "#))}}
+            """
+        let output = try Self.output(paths: paths)
+        #expect(output.doubtful == ["GET /vectors"])
+        #expect(output.record.operations["GET /vectors"] == "vectors.get()")
+        #expect(try Self.output(paths: paths, record: output.record).doubtful.isEmpty)
+    }
+
+    @Test
+    func `a taken operation name is refused with the operation that holds it`() throws {
+        let error = #expect(throws: OpenAPI.Generator.Error.self) {
+            try Self.output(
+                paths: #"{"/orders": {"get": \#(Self.operation()), "post": \#(Self.operation())}}"#,
+                profile: .init(namespace: "Shop", operations: ["POST /orders": "get"])
+            )
+        }
+        guard case .profile(let refusals)? = error else {
+            Issue.record("the profile was not refused")
+            return
+        }
+        #expect(refusals.map(\.holder) == ["GET /orders"])
+        #expect(refusals.map(String.init(describing:)) == ["operations POST /orders: the name is already used at its place, by GET /orders"])
+    }
+
+    @Test
     func `a body or a reply without a model is named as a gap`() throws {
         let output = try Self.output(
             paths: """

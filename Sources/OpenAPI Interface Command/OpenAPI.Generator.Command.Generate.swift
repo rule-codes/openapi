@@ -99,6 +99,9 @@
             try save(output.record)
             print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.reduce(0) { $0 + $1.files.count }) files")
             for gap in output.gaps { print(gap) }
+            for operation in output.doubtful {
+                print("a name to look at: \(operation) is get, but its reply looks like a list: name it list in the profile, or keep it")
+            }
             for (operation, reason) in output.left { print("left out of the arguments: \(operation), since \(reason)") }
         }
 

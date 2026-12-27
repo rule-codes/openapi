@@ -8,10 +8,30 @@ extension OpenAPI.Generator.Profile {
         for (index, other) in others.enumerated() {
             let names = also.indices.contains(index) ? renames[also[index]] : nil
             let added = Self.removing(corrections, from: names.map { Self.renamed(other, by: $0) } ?? other)
-            described = try Self.joined(described, added, at: JSON_Schema.Location(), depth: 0)
+            described = try Self.joined(described, Self.served(added, beside: described), at: JSON_Schema.Location(), depth: 0)
         }
         if let corrections { described = try Self.corrected(described, by: corrections, at: JSON_Schema.Location()) }
         return Self.unwrapped(described)
+    }
+
+    private static func served(
+        _ other: IETF.RFC.`8259`.Value,
+        beside first: IETF.RFC.`8259`.Value
+    ) -> IETF.RFC.`8259`.Value {
+        guard var object = other.object, let servers = object["servers"], let paths = object["paths"]?.object else { return other }
+        if let held = first.object?["servers"], agree(held, servers, areNames: false) { return other }
+        let taken = first.object?["paths"]?.object
+        var placed = IETF.RFC.`8259`.Object()
+        for member in paths {
+            if taken?[member.key] == nil, var item = member.value.object, item["servers"] == nil {
+                item["servers"] = servers
+                placed[member.key] = .object(item)
+            } else {
+                placed[member.key] = member.value
+            }
+        }
+        object["paths"] = .object(placed)
+        return .object(object)
     }
 
     private static func unwrapped(_ value: IETF.RFC.`8259`.Value) -> IETF.RFC.`8259`.Value {
