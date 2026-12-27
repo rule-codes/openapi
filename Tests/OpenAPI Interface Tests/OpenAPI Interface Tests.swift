@@ -1162,6 +1162,18 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a long route reads each literal segment with the value after it, and a short one apart`() throws {
+        let long = "/v1/a/{a}/b/{b}/c/{c}/d/{d}/e/{e}/f"
+        let output = try Self.output(
+            paths: #"{"\#(long)": {"get": \#(Self.operation())}, "/a/{a}": {"get": \#(Self.operation())}}"#
+        )
+        let text = output.modules().flatMap { $0.files.map(\.element) }.joined()
+        #expect(text.contains(#"HTTP.Segment.Value<String>(after: "e")"#))
+        #expect(text.contains("\"a\"\n        \\.a"))
+        #expect(OpenAPI.Generator.Coverage(output, sources: Self.all(output)).isComplete)
+    }
+
+    @Test
     func `a query written into a path is a fixed query of its route, beside the plain operation`() throws {
         let operation = Self.operation()
         let output = try Self.output(

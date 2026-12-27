@@ -160,6 +160,7 @@ extension OpenAPI.Generator.Coverage.Route {
         } else if part.hasPrefix("HTTP.Segment.form(") || part.hasPrefix("HTTP.Segments.Address<") {
             path += "/{}"
         } else if part.hasPrefix("HTTP.Segment.Value<") || part.hasPrefix("HTTP.Segments.Reserved<") {
+            if let literal = part.firstRange(of: "after: \"").flatMap({ Self.quoted(part[$0.upperBound...]) }) { path += "/" + literal }
             path += "/{}" + (part.firstRange(of: "ending: \"").flatMap { Self.quoted(part[$0.upperBound...]) } ?? "")
         } else if !Self.pathless.contains(where: part.hasPrefix) {
             isRead = false

@@ -652,9 +652,19 @@ extension OpenAPI.Generator.Contracts {
                 literals.append(segment.description)
                 continue
             }
+            let ending = segment.parts.dropFirst().map(\.description).joined()
+            let isPlain =
+                !profile.addresses.contains(variable) && !reserved.contains(variable) && !formatted.contains(parameter.type)
+                && !parameter.type.hasPrefix("\(profile.namespace).")
+            if segments.count > 10, isPlain, let literal = literals.first, literals.count == 1 {
+                var arguments = ["after: \(Name.literal(literal))"]
+                if !ending.isEmpty { arguments.append("ending: \(Name.literal(ending))") }
+                lines.append("HTTP.Segment.Value<\(parameter.type)>(\(arguments.joined(separator: ", ")))")
+                literals = []
+                continue
+            }
             if !literals.isEmpty { lines.append(Name.literal(literals.joined(separator: "/"))) }
             literals = []
-            let ending = segment.parts.dropFirst().map(\.description).joined()
             if profile.addresses.contains(variable) {
                 lines.append("HTTP.Segments.Address<\(parameter.type)>()")
             } else if reserved.contains(variable) {
