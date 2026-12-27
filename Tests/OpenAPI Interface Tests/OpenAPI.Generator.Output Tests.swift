@@ -62,8 +62,8 @@ import Testing
         #expect(steps.above("API.Orders") == [])
     }
 
-    @Test
-    func `a step passes on what its signatures name, and imports for itself what only its bodies name`() throws {
+    @Test(arguments: [("public func made(by value: Shop.B) throws(Shop.Failure)", "import Shop_Types_1"), ("public func made(by value: Shop.A)", "public import Shop_Types_1")])
+    func `a step passes on what its signatures name, and imports for itself what only its bodies name`(_ made: String, _ below: String) throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         let type = String(repeating: " ", count: 4_000)
         output.types = ["Types.A": "extension Shop {\n    struct A {}\n}\n//\(type)\n", "Types.B": "extension Shop {\n    struct B { let a: Shop.A }\n}\n//\(type)\n"]
@@ -74,7 +74,7 @@ import Testing
             "Path": """
             extension Shop {
                 public var orders: Shop.API.Orders { Shop.API.Items(Shop.A.self) }
-                public func made(by value: Shop.B) throws(Shop.Failure) {
+                \(made) {
                     Shop.API.Items()
                 }
             }
@@ -85,8 +85,8 @@ import Testing
         #expect(modules.map(\.name) == ["Shop Types 1", "Shop Types", "Shop Contracts 1", "Shop Contracts 2", "Shop"])
         let text = try #require(modules.last?.files["Contracts.1"])
         #expect(
-            text.split(separator: "\n").filter { $0.contains("import ") } == [
-                "public import Shop_Contracts_1", "public import Shop_Contracts_2", "public import Shop_Types", "import Shop_Types_1",
+            text.split(separator: "\n").filter { $0.contains("import ") }.map { String($0) } == [
+                "public import Shop_Contracts_1", "public import Shop_Contracts_2", "public import Shop_Types", below,
             ]
         )
         #expect(text.contains("    public var orders: ShopContracts1.Orders { ShopContracts2.Items(Shop.A.self) }\n"))
@@ -106,6 +106,31 @@ import Testing
         #expect(areas(text.utf8.count) == [false, true, false])
     }
 
+    @Test(arguments: [["A", "Z"], ["Z", "A"]])
+    func `types of one height stand in the order of their names, however they were described`(_ order: [String]) {
+        var types: OpenAPI.Map<String> = [:]
+        for name in order { types["Types.\(name)"] = "Shop.A Shop.Z" }
+        types["Types.M"] = "let text: String"
+        let layers = Output.Layers(types, of: "Shop", within: 1)
+        #expect(["A", "Z", "M"].map(layers.layer) == [0, 0, 1])
+    }
+
+    @Test(arguments: [(nil, ["public import Shop_Calls_1"]), ("Shop Publications", ["public import Shop_Calls_1", "public import Shop_Publications"])])
+    func `a step takes the namespace from the step below, unless another package declares it`(_ outer: String?, _ imports: [String]) throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}", profile: .init(namespace: "Shop", outer: outer))
+        output.contracts = ["Path": "extension Shop {\n    struct Path {}\n}\n", "Path.A": "extension Shop.Path {\n    struct A {}\n}\n"]
+        let step = output.modules(files: 1, types: 1_000_000, contracts: 1_000_000, calls: 1)[2]
+        let text = try #require(step.files["Contracts.1"])
+        #expect(text.split(separator: "\n").filter { $0.contains("import ") }.map { String($0) } == imports)
+    }
+
+    @Test
+    func `without a contract the last module holds only the root of the contracts`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        output.contracts = [:]
+        #expect(output.modules().last?.files.names == ["Exports", "Contracts"])
+    }
+
     @Test
     func `only a whole name of an area takes the name of its module`() {
         let placement = Output.Placement(["API": 1, "API.Orders": 5, "API.Orders.Notes": 5], of: "Shop", within: 5)
@@ -114,7 +139,7 @@ import Testing
         let text = placement.placed("Shop.API Shop.API.Orders.Get Shop.API.Orders.Notes MyShop.API Mall.Shop.API Shop.APIs")
         #expect(text.text == "ShopContracts.API ShopContracts2.Orders.Get ShopContracts1.Orders.Notes MyShop.API Mall.Shop.API Shop.APIs")
         #expect(text.modules == [0, 1, 2])
-        #expect(placement.placed("").text == "")
+        #expect(placement.placed("").text.isEmpty)
         #expect(Output.Placement(["API": 1, "API.Orders": 5], of: "Shop", within: 6).count == 0)
     }
 
@@ -148,6 +173,8 @@ import Testing
     func `a type that several modules of contracts use stands with the lowest types, and one that one module uses stands there`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: `OpenAPI Interface Tests`.areas, profile: .init(namespace: "Shop", outer: "Shop Publications"))
         let joined = "public import Shop_Publications\n\nextension Shop {\n    public struct Joined<Value> {}\n}\n"
+        output.apart = ["Joined": "import Byte\npublic import JSON\nimport XML\n\nextension Shop {}\n"]
+        #expect(output.modules()[0].files["Joined"] == "import Byte\npublic import JSON\npublic import Shop_Publications\nimport XML\n\nextension Shop {}\n")
         output.apart = ["Joined": joined]
         let unused = output.modules()
         #expect(unused[0].files["Joined"] == joined)

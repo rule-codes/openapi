@@ -29,8 +29,8 @@ extension OpenAPI.Generator.Output {
                 isRoute = line.hasSuffix("{")
                 part = ""
                 minimums = []
-            } else if line == "    }" {
-                if isRoute { open?.counts += checked(total(minimums)) }
+            } else if isRoute, line == "    }" {
+                open?.counts += checked(total(minimums))
                 isRoute = false
             } else if isRoute {
                 part += part.isEmpty ? line : line.drop(while: \.isWhitespace)

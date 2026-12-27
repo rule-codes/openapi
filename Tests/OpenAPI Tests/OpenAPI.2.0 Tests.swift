@@ -233,6 +233,20 @@ extension `OpenAPI.2.0 Tests` {
     }
 
     @Test
+    func `a shared body stays beside the parameters of an operation that have another name or place`() throws {
+        let body: IETF.RFC.`8259`.Value = ["name": "order", "in": "body", "schema": ["type": "string"]]
+        let limit: IETF.RFC.`8259`.Value = ["name": "limit", "in": "query", "type": "integer"]
+        let paths: IETF.RFC.`8259`.Value = ["/orders": ["parameters": [body], "post": ["parameters": [limit], "responses": [:]]]]
+        #expect(
+            try Self.converted(["paths": paths])["paths"]?["/orders"]?["post"] == [
+                "parameters": [["name": "limit", "in": "query", "schema": ["type": "integer"]]],
+                "requestBody": ["content": ["application/json": ["schema": ["type": "string"]]], "x-name": "order"],
+                "responses": [:],
+            ]
+        )
+    }
+
+    @Test
     func `fields of a form are the properties of one body`() throws {
         let plain = try Self.operation([
             "parameters": [
@@ -365,6 +379,7 @@ extension `OpenAPI.2.0 Tests` {
         }
         #expect(throws: OpenAPI.Error.unexpected(1, at: place.appending("parameters"))) { try Self.operation(["parameters": 1]) }
         #expect(throws: OpenAPI.Error.self) { try Self.converted(["definitions": ["A": ["properties": 1]]]) }
+        #expect(throws: OpenAPI.Error.self) { try Self.converted(["definitions": ["A": ["$ref": 1]]]) }
         for target in ["#/parameters/None", "#/definitions/Order"] {
             #expect(throws: OpenAPI.Error.unexpected(.string(target), at: place.appending("parameters"))) {
                 try Self.operation(["parameters": [["$ref": .string(target)]]])
