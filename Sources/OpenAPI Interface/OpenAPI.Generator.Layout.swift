@@ -20,13 +20,25 @@ extension OpenAPI.Generator.Layout {
     func text(_ text: String) -> String {
         let source = text.split(separator: "\n", omittingEmptySubsequences: false)
         var written: [String] = []
-        for (index, line) in source.enumerated() {
+        var hanging: [Int] = []
+        for (index, stated) in source.enumerated() {
+            let own = stated.prefix { $0 == " " }.count
+            let depth = hanging.count
+            if let call = hanging.last, !stated.isEmpty, own <= call { hanging.removeLast() }
+            let closes = hanging.count < depth && stated.dropFirst(own).hasPrefix(")")
+            let steps = closes ? depth : hanging.count
+            let line = steps == 0 || stated.isEmpty ? String(stated) : String(repeating: "    ", count: steps) + stated
             guard line.utf8.count >= width else {
-                written.append(String(line))
+                written.append(line)
                 continue
             }
             let indent = line.prefix { $0 == " " }.count
             let broken = lines(Array(line.dropFirst(indent)), indent)
+            if broken.count == 1, let parts = member(of: line) {
+                written += [parts.head, String(repeating: " ", count: indent + 4) + parts.member]
+                hanging.append(own)
+                continue
+            }
             let isCase = broken.count > 1 && line.dropFirst(indent).hasPrefix("case ")
             if isCase, written.last?.dropFirst(indent).hasPrefix("case ") == true { written.append("") }
             written += broken
@@ -34,6 +46,11 @@ extension OpenAPI.Generator.Layout {
             if isCase, following.hasPrefix("case ") || following.hasPrefix("default") { written.append("") }
         }
         return written.joined(separator: "\n")
+    }
+
+    private func member(of line: String) -> (head: String, member: String)? {
+        guard line.count > width, line.hasSuffix("("), let dot = line.lastIndex(of: "."), line[..<dot].count <= width else { return nil }
+        return (String(line[..<dot]), String(line[dot...]))
     }
 
     private func lines(_ line: [Character], _ indent: Int) -> [String] {

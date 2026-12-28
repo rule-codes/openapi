@@ -99,4 +99,25 @@ extension `OpenAPI.Generator.Layout Tests` {
     func `a line that reaches the width is broken where the formatter breaks it`(line: String, written: String) {
         #expect(OpenAPI.Generator.Layout(width: 60).text(line) == written)
     }
+
+    @Test
+    func `a call whose name alone is too long breaks before its last member`() {
+        let text = """
+            return .one(
+                try Aaaaaaaaaaaaaaa.Bbbbbbbbbbbbbbbbbbbb.coder.parse(
+                    json: json
+                )
+            )
+            """
+        let written = """
+            return .one(
+                try Aaaaaaaaaaaaaaa.Bbbbbbbbbbbbbbbbbbbb.coder
+                    .parse(
+                        json: json
+                    )
+            )
+            """
+
+        #expect(OpenAPI.Generator.Layout(width: 56).text(text) == written)
+    }
 }
