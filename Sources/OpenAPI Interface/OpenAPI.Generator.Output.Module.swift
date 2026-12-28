@@ -198,14 +198,16 @@ extension OpenAPI.Generator.Output {
         var named: Set<Int> = []
         var given: Set<Int> = []
         var reached = Set((self.reached[name] ?? []).compactMap { placement.modules[$0] })
+        var beneath: Set<Int> = []
         if let number {
             for below in contracts where below.hasPrefix("\(name).") {
-                if let module = placement.modules[below] { reached.insert(module) }
+                if let module = placement.modules[below] { beneath.insert(module) }
             }
+            reached.formUnion(beneath)
             let parent = Placement.parent(name).map { placement.type($0, in: number) } ?? placement.holder(0)
             let (text, modules) = placement.placed(declaration.text.drop { $0 != "\n" })
             declaration.text = "extension \(parent) {" + text
-            stated = modules
+            stated = declaration.text.contains("@Interface(") ? modules.union(beneath) : modules
             for child in contracts where Placement.parent(child) == name {
                 guard let module = placement.modules[child], module != number else { continue }
                 let type = placement.type(child, in: module)

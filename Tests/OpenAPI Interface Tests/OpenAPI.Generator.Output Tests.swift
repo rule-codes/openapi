@@ -109,6 +109,23 @@ import Testing
     }
 
     @Test
+    func `an interface imports publicly the modules of everything beneath it`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        let filler = String(repeating: " ", count: 4_000)
+        output.contracts = [
+            "API": "extension Shop {\n    public struct API {}\n}\n",
+            "API.Orders": "extension Shop.API {\n    @Interface(.concrete)\n    public struct Orders {}\n}\n",
+            "API.Orders.Items": "extension Shop.API.Orders {\n    @Interface(.concrete)\n    public struct Items {}\n}\n//\(filler)\n",
+            "API.Orders.Items.Parts": "extension Shop.API.Orders.Items {\n    public struct Parts {}\n}\n//\(filler)\n",
+        ]
+        let modules = output.modules(files: 1, types: 4_000, contracts: 4_100)
+        let text = modules.flatMap { $0.files.map(\.element) }.joined()
+
+        #expect(text.contains("public import Shop_Contracts"))
+        #expect(!text.split(separator: "\n").contains { $0.hasPrefix("import Shop_Contracts") })
+    }
+
+    @Test
     func `an area of half the limit keeps its request types, and a larger one gives them a module`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         let text = "extension Shop.API.Orders {\n    public enum Request {}\n}\n\nextension Shop.API.Orders.Request {\n    public struct Get {}\n}\n"
