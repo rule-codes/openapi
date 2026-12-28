@@ -79,6 +79,18 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `a parameter two descriptions state in two ways keeps both, and validation words are no difference`() throws {
+        let profile = try Self.profile(#"{"namespace": "Shop", "also": ["more.json"]}"#)
+        let first = ##"{"paths": {}, "components": {"parameters": {"id": {"name": "a"}}, "schemas": {"code": {"maxLength": 2}}}}"##
+        let second =
+            ##"{"paths": {"/b": {"$ref": "#/components/parameters/id"}}, "components": {"parameters": {"id": {"name": "b"}}, "schemas": {"code": {"pattern": "x"}}}}"##
+        let joined =
+            ##"{"paths": {"/b": {"$ref": "#/components/parameters/id-2"}}, "components": {"parameters": {"id": {"name": "a"}, "id-2": {"name": "b"}}, "schemas": {"code": {"maxLength": 2}}}}"##
+        let described = try profile.description(try Self.value(first), with: [try Self.value(second)])
+        #expect(described == (try Self.value(joined)))
+    }
+
+    @Test
     func `what a correction takes out is taken out of each description before they are joined`() throws {
         let profile = try Self.profile(
             #"{"namespace": "Shop", "also": ["more.json"], "corrections": {"paths": {"/any": null}}}"#

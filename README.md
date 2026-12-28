@@ -82,7 +82,7 @@ In the package:
 
 ### More than one description
 
-A profile's `"also"` names further descriptions, joined to the first by path and component. Two components of one name agree where they differ only in wording (`description`, `example`, `title`, `x-enum` and the like). Where they differ otherwise, `"renames"` gives the schema of one file another name: `{"renames": {"Tests/Fixtures/oauth.yaml": {"Error": "OAuthError"}}}`.
+A profile's `"also"` names further descriptions, joined to the first by path and component. Two components of one name agree where they differ only in wording (`description`, `example`, `title`, `x-enum` and the like). Where they differ otherwise, `"renames"` gives the schema of one file another name: `{"renames": {"Tests/Fixtures/oauth.yaml": {"Error": "OAuthError"}}}`. Words that only limit a value (`pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `maxItems`) are no difference either; those of the first are kept. A parameter, header, request body or response of one name that two files state in two ways needs no entry: each file keeps its own.
 
 A further description keeps its own servers: where they differ from the first's, they stand on each of its paths that has none of its own and that no earlier description has.
 

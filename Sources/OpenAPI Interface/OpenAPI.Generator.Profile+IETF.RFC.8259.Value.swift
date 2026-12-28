@@ -7,7 +7,8 @@ extension OpenAPI.Generator.Profile {
         var described = others.isEmpty ? first : Self.removing(corrections, from: first)
         for (index, other) in others.enumerated() {
             let names = also.indices.contains(index) ? renames[also[index]] : nil
-            let added = Self.removing(corrections, from: names.map { Self.renamed(other, by: $0) } ?? other)
+            let cleaned = Self.removing(corrections, from: names.map { Self.renamed(other, by: $0) } ?? other)
+            let added = Self.distinct(cleaned, beside: described, at: index)
             described = try Self.joined(described, Self.served(added, beside: described), at: JSON_Schema.Location(), depth: 0)
         }
         if let corrections { described = try Self.corrected(described, by: corrections, at: JSON_Schema.Location()) }
@@ -159,6 +160,44 @@ extension OpenAPI.Generator.Profile {
         return .object(object)
     }
 
+    private static func distinct(
+        _ other: IETF.RFC.`8259`.Value,
+        beside first: IETF.RFC.`8259`.Value,
+        at index: Int
+    ) -> IETF.RFC.`8259`.Value {
+        let taken = first.object?["components"]?.object
+        var described = other
+        for kind in unnamed {
+            guard let held = taken?[kind]?.object, let given = described.object?["components"]?.object?[kind]?.object
+            else { continue }
+            var names: [String: String] = [:]
+            var references: [String: String] = [:]
+            for member in given {
+                guard let present = held[member.key], !agree(present, member.value, areNames: false) else { continue }
+                let new = "\(member.key)-\(index + 2)"
+                names[member.key] = new
+                references["#/components/\(kind)/\(member.key)"] = "#/components/\(kind)/\(new)"
+            }
+            if !names.isEmpty { described = moved(referring(described, to: references), kind, by: names) }
+        }
+        return described
+    }
+
+    private static func moved(
+        _ description: IETF.RFC.`8259`.Value,
+        _ kind: String,
+        by names: [String: String]
+    ) -> IETF.RFC.`8259`.Value {
+        guard var object = description.object, var components = object["components"]?.object,
+            let held = components[kind]?.object
+        else { return description }
+        var moved = IETF.RFC.`8259`.Object()
+        for member in held { moved[names[member.key] ?? member.key] = member.value }
+        components[kind] = .object(moved)
+        object["components"] = .object(components)
+        return .object(object)
+    }
+
     private static func joined(
         _ first: IETF.RFC.`8259`.Value,
         _ other: IETF.RFC.`8259`.Value,
@@ -189,9 +228,13 @@ extension OpenAPI.Generator.Profile {
 
     private static let annotations: Set<String> = ["description", "example", "examples", "externalDocs", "title", "x-enum"]
 
+    private static let validations: Set<String> = ["maxItems", "maxLength", "maximum", "minLength", "minimum", "pattern"]
+
+    private static let unnamed = ["headers", "parameters", "requestBodies", "responses"]
+
     private static func agree(_ first: IETF.RFC.`8259`.Value, _ other: IETF.RFC.`8259`.Value, areNames: Bool) -> Bool {
         if let first = first.object, let other = other.object {
-            let ignored: Set<String> = areNames ? [] : annotations
+            let ignored: Set<String> = areNames ? [] : annotations.union(validations)
             let kept = first.map(\.key).filter { !ignored.contains($0) }
             guard Set(kept) == Set(other.map(\.key).filter { !ignored.contains($0) }) else { return false }
             return kept.allSatisfy { key in
@@ -211,15 +254,7 @@ extension OpenAPI.Generator.Profile {
     ) -> IETF.RFC.`8259`.Value {
         var references: [String: String] = [:]
         for (name, new) in names { references["#/components/schemas/\(name)"] = "#/components/schemas/\(new)" }
-        let described = referring(description, to: references)
-        guard var object = described.object, var components = object["components"]?.object,
-            let schemas = components["schemas"]?.object
-        else { return described }
-        var moved = IETF.RFC.`8259`.Object()
-        for member in schemas { moved[names[member.key] ?? member.key] = member.value }
-        components["schemas"] = .object(moved)
-        object["components"] = .object(components)
-        return .object(object)
+        return moved(referring(description, to: references), "schemas", by: Dictionary(uniqueKeysWithValues: names.map { ($0, $1) }))
     }
 
     private static func referring(
