@@ -40,6 +40,8 @@ extension OpenAPI.Generator {
 
         let reply: Reply
 
+        let versioned: String?
+
         let statuses: [Status]
 
         let headers: [OpenAPI.Parameter]
@@ -182,6 +184,7 @@ extension OpenAPI.Generator.Route {
             requiresBody: body?.required == true,
             marks: try Self.marks(address, body, &schemas),
             reply: reply,
+            versioned: try Self.versioned(operation, schemas.document),
             statuses: statuses,
             headers: Self.kept(replied, omitting: profile.omitted),
             untyped: Self.declared(Self.asked(parameters), omitting: profile.omitted).compactMap { header in
@@ -322,6 +325,18 @@ extension OpenAPI.Generator.Route {
 
     private static func reply(_ statuses: [Status]) -> Reply {
         (statuses.first { ordinary.contains($0.code) } ?? statuses.first)?.reply ?? .none
+    }
+
+    private static func versioned(
+        _ operation: OpenAPI.Operation,
+        _ document: OpenAPI.Document
+    ) throws(OpenAPI.Error) -> String? {
+        for (_, response) in try successes(operation, document) {
+            guard let type = response.content?.map(\.name).first(where: { $0.contains("json") }) else { continue }
+            let essence = type.prefix { $0 != ";" }
+            return essence.contains("/vnd.") ? String(essence) : nil
+        }
+        return nil
     }
 
     private static func successes(

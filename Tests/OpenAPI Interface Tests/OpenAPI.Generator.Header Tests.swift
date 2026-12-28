@@ -75,6 +75,18 @@ extension `OpenAPI.Generator.Header Tests` {
         #expect(text.contains(#"upstashCallbackForward: prefixed["Upstash-Callback-Forward-"] ?? [:]"#))
     }
 
+    @Test(arguments: [
+        ("application/vnd.shop.v2+json; charset=utf-8", true), ("application/json", false), ("application/problem+json", false),
+    ])
+    func `a reply in a media type of the vendor's own is asked for by that type`(type: String, asked: Bool) throws {
+        let output = try `OpenAPI Interface Tests`.output(
+            paths: #"{"/orders": {"get": {"responses": {"200": {"description": "", "content": {"\#(type)": {}}}}}}}"#,
+            profile: .init(namespace: "Shop")
+        )
+        let header = #"(.accept, .init(unchecked: "application/vnd.shop.v2+json"))"#
+        #expect(Self.text(output).contains(header) == asked)
+    }
+
     @Test
     func `a profile leaves a header out by its name`() throws {
         let parameters = [Self.header("Notion-Version", required: true), Self.header("CF-RAY")]

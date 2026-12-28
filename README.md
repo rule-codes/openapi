@@ -86,6 +86,10 @@ In the package:
 
 A profile's `"also"` names further descriptions, joined to the first by path and component, and those in Swagger 2.0 by path, definition, parameter and response. Two components of one name agree where they differ only in wording (`description`, `example`, `title`, `x-enum` and the like). Where they differ otherwise, `"renames"` gives the schema of one file another name: `{"renames": {"Tests/Fixtures/oauth.yaml": {"Error": "OAuthError"}}}`. A name that begins with `/` is a path of that file and gives it another: where two files state two operations at one method and address, `{"/import": "/import#merge"}` tells the second apart, and it is still sent to `/import`. Words that only limit a value (`pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `maxItems`) are no difference either; those of the first are kept. A parameter, header, request body or response of one name that two files state in two ways needs no entry: each file keeps its own.
 
+A method at a path stands once in the whole: two files may each give other methods of one path, and a method both give must agree. Where one of two is wanted, `"fileCorrections"` takes the other out of its file, a merge patch of that file alone, applied before it is joined: `{"fileCorrections": {"Tests/Fixtures/v10.json": {"paths": {"/orders": {"post": null}}}}}`. It is stated for a file of `also`; the description named first takes `"corrections"`.
+
+A description may refer to a component of another file, by a path beside it (`"$ref": "../common/problem.yaml#/components/schemas/Problem"`). The component is then a component of that description under its own name, or, where the description gives that name another value, under the name with the file's name behind it (`Problem_problem`); `renames` holds for either.
+
 A further description keeps its own servers: where they differ from the first's, they stand on each of its paths that has none of its own and that no earlier description has.
 
 ### A GraphQL schema

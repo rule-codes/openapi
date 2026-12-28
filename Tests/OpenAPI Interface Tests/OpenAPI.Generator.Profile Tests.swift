@@ -105,7 +105,7 @@ extension `OpenAPI.Generator.Profile Tests` {
         #expect(throws: OpenAPI.Error.self) {
             try profile.description(
                 try Self.value(#"{"paths": {"/a": {"get": {}}}}"#),
-                with: [try Self.value(#"{"paths": {"/a": {"post": {}}}}"#)]
+                with: [try Self.value(#"{"paths": {"/a": {"get": {"tags": ["b"]}}}}"#)]
             )
         }
     }
@@ -130,6 +130,54 @@ extension `OpenAPI.Generator.Profile Tests` {
             with: [try Self.value(##"{"paths": {}, "components": {"schemas": {"all": {"items": {"allOf": [{"$ref": "#/a"}, {}]}}}}}"##)]
         )
         #expect(described == (try Self.value(##"{"paths": {}, "components": {"schemas": {"all": {"items": {"$ref": "#/a"}}}}}"##)))
+    }
+
+    @Test
+    func `two descriptions may give one path each its own method`() throws {
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop")
+        let described = try profile.description(
+            try Self.value(#"{"paths": {"/a": {"get": {}}}}"#),
+            with: [try Self.value(#"{"paths": {"/a": {"post": {}}}}"#)]
+        )
+        #expect(described == (try Self.value(#"{"paths": {"/a": {"get": {}, "post": {}}}}"#)))
+    }
+
+    @Test
+    func `a correction of one file takes a method out of that file alone`() throws {
+        let profile = try Self.profile(
+            #"{"namespace": "Shop", "also": ["more.json"], "fileCorrections": {"more.json": {"paths": {"/a": {"get": null}}}}}"#
+        )
+        let described = try profile.description(
+            try Self.value(#"{"paths": {"/a": {"get": {"tags": ["a"]}}}}"#),
+            with: [try Self.value(#"{"paths": {"/a": {"get": {"tags": ["b"]}, "post": {}}}}"#)]
+        )
+        #expect(described == (try Self.value(#"{"paths": {"/a": {"get": {"tags": ["a"]}, "post": {}}}}"#)))
+    }
+
+    @Test
+    func `a correction of a file that is not joined is refused`() throws {
+        let profile = try Self.profile(#"{"namespace": "Shop", "fileCorrections": {"more.json": {"paths": null}}}"#)
+        #expect(throws: OpenAPI.Error.self) { try profile.description(try Self.value(#"{"paths": {}}"#)) }
+    }
+
+    @Test
+    func `a component of another file is taken in, and one the description gives otherwise gets the file's name`() throws {
+        let value = try Self.value(
+            ##"{"a": {"$ref": "../common/problem.json#/components/schemas/Problem"}, "components": {"schemas": {"name": {"type": "integer"}}}}"##
+        )
+        #expect(OpenAPI.Generator.Bundle.references(of: value, at: "Tests/shop/shop.json") == ["Tests/common/problem.json"])
+        let bundle = OpenAPI.Generator.Bundle(
+            path: "Tests/shop/shop.json",
+            files: [
+                "Tests/common/problem.json": try Self.value(
+                    ##"{"components": {"schemas": {"Problem": {"properties": {"of": {"$ref": "#/components/schemas/name"}, "within": {"$ref": "#/components/schemas/Problem"}}}, "name": {"type": "string"}, "unused": {}}}}"##
+                )
+            ]
+        )
+        let expected = try Self.value(
+            ##"{"a": {"$ref": "#/components/schemas/Problem"}, "components": {"schemas": {"name": {"type": "integer"}, "name_problem": {"type": "string"}, "Problem": {"properties": {"of": {"$ref": "#/components/schemas/name_problem"}, "within": {"$ref": "#/components/schemas/Problem"}}}}}}"##
+        )
+        #expect(try bundle.joined(value) == expected)
     }
 
     @Test

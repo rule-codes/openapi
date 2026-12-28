@@ -32,6 +32,8 @@ extension OpenAPI.Generator {
 
         public var renames: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
+        public var fileCorrections: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
+
         public var omitted: [String] = []
 
         public var reserved: [String] = []
@@ -92,6 +94,12 @@ extension OpenAPI.Generator.Profile {
             case "renames":
                 for (file, names) in try OpenAPI.Map(members: member, at: place) {
                     profile.renames[file] = try OpenAPI.Map(texts: names, at: place.appending(file))
+                }
+
+            case "fileCorrections":
+                for (file, correction) in try OpenAPI.Map(members: member, at: place) {
+                    guard correction.object != nil else { throw .unexpected(correction, at: place.appending(file)) }
+                    profile.fileCorrections[file] = correction
                 }
 
             case "omitted": profile.omitted = try member.texts(at: place)

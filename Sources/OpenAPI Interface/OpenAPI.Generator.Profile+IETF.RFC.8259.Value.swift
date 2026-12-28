@@ -5,9 +5,17 @@ extension OpenAPI.Generator.Profile {
         with others: [IETF.RFC.`8259`.Value] = []
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         var described = others.isEmpty ? first : Self.removing(corrections, from: first)
+        for (file, _) in fileCorrections where !also.contains(file) {
+            throw .missing(file, at: JSON_Schema.Location().appending("fileCorrections"))
+        }
         for (index, other) in others.enumerated() {
-            let names = also.indices.contains(index) ? renames[also[index]] : nil
-            let cleaned = Self.removing(corrections, from: names.map { Self.renamed(other, by: $0) } ?? other)
+            var own = other
+            let file = also.indices.contains(index) ? also[index] : nil
+            if let file, let correction = fileCorrections[file] {
+                own = try Self.corrected(own, by: correction, at: JSON_Schema.Location().appending("fileCorrections").appending(file))
+            }
+            let names = file.flatMap { renames[$0] }
+            let cleaned = Self.removing(corrections, from: names.map { Self.renamed(own, by: $0) } ?? own)
             let added = Self.distinct(cleaned, beside: described, at: index)
             described = try Self.joined(described, Self.served(added, beside: described), at: JSON_Schema.Location(), depth: 0)
         }
@@ -215,7 +223,10 @@ extension OpenAPI.Generator.Profile {
         }
         for member in added {
             let place = location.appending(member.key)
-            let descends = depth == 0 ? joinable.contains(member.key) : depth == 1 && location.description.hasSuffix("components")
+            let descends =
+                depth == 0
+                ? joinable.contains(member.key)
+                : depth == 1 && (location.description.hasSuffix("components") || location.description.hasSuffix("paths"))
             guard depth > 0 || descends else { continue }
             guard let held = object[member.key] else {
                 object[member.key] = member.value

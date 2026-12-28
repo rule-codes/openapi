@@ -54,7 +54,7 @@
             if let described { for line in described.left { print(line) } }
             var others: [IETF.RFC.`8259`.Value] = []
             for path in profile.also {
-                others.append(try Self.read(path) { value throws(OpenAPI.Error) in value })
+                others.append(try Self.bundled(path))
             }
             let make = { (value: IETF.RFC.`8259`.Value) throws(OpenAPI.Error) in
                 try OpenAPI.Document(try profile.description(value, with: others))
@@ -67,11 +67,11 @@
                 }
             }
             guard let queries = profile.queries else {
-                return OpenAPI.Generator(try Self.read(description, as: make), profile: profile)
+                return OpenAPI.Generator(try Self.read(bundled: description, as: make), profile: profile)
             }
             let schema = try Self.schema(queries.schema)
             guard try !Self.exists(description) else {
-                return OpenAPI.Generator(try Self.read(description, as: make), profile: profile, schema: schema)
+                return OpenAPI.Generator(try Self.read(bundled: description, as: make), profile: profile, schema: schema)
             }
             let document: OpenAPI.Document
             do throws(OpenAPI.Error) {
@@ -179,6 +179,35 @@
         ) throws(OpenAPI.Generator.Command.Error) -> Value {
             let (bytes, isYAML) = try contents(of: path)
             let value = try Self.value(bytes, isYAML: isYAML, of: path)
+            do throws(OpenAPI.Error) {
+                return try make(value)
+            } catch {
+                throw .read(path, error)
+            }
+        }
+
+        private static func bundled(_ path: String) throws(OpenAPI.Generator.Command.Error) -> IETF.RFC.`8259`.Value {
+            let value = try Self.read(path) { value throws(OpenAPI.Error) in value }
+            var bundle = OpenAPI.Generator.Bundle(path: path)
+            var wanted = OpenAPI.Generator.Bundle.references(of: value, at: path)
+            while let next = wanted.popLast() {
+                guard bundle.files[next] == nil, next != path else { continue }
+                let file = try Self.read(next) { value throws(OpenAPI.Error) in value }
+                bundle.files[next] = file
+                wanted += OpenAPI.Generator.Bundle.references(of: file, at: next)
+            }
+            do throws(OpenAPI.Error) {
+                return try bundle.joined(value)
+            } catch {
+                throw .read(path, error)
+            }
+        }
+
+        private static func read<Value>(
+            bundled path: String,
+            as make: (IETF.RFC.`8259`.Value) throws(OpenAPI.Error) -> Value
+        ) throws(OpenAPI.Generator.Command.Error) -> Value {
+            let value = try Self.bundled(path)
             do throws(OpenAPI.Error) {
                 return try make(value)
             } catch {

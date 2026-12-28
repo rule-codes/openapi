@@ -704,6 +704,8 @@ extension OpenAPI.Generator.Contracts {
             lines.append(stream.accept)
         } else if case .raw(let raw) = call.route.reply, let accept = raw.accept {
             lines.append(accept)
+        } else if let versioned = call.route.versioned {
+            lines.append("HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: \(Name.literal(versioned))))")
         }
         var reply = ""
         if let stream = call.stream {
