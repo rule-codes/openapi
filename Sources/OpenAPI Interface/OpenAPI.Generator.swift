@@ -161,7 +161,7 @@ extension OpenAPI.Generator {
         for (text, item) in document.paths?.items ?? [:] {
             let address = Address(text)
             let path = address.template.path
-            if let path, !(try Tree.place(of: item, at: path).segments.starts(with: profile.root.segments)) { continue }
+            if let path, profile.dropped(from: try Tree.place(of: item, at: path).segments) == nil { continue }
             for method in OpenAPI.Method.allCases {
                 guard let operation = item.operations[method] else { continue }
                 let parameters = try Route.parameters(operation, item, document)

@@ -24,7 +24,7 @@
                 abstract: "Write a vendor's package from the vendor's own OpenAPI description, and check it against that.",
                 discussion: """
                     Run it at the root of the package. The package keeps the description as the vendor published it, and a \
-                    profile: a JSON object with the namespace of the package and, where wanted, the root of the paths it takes, \
+                    profile: a JSON object with the namespace of the package and, where wanted, the root of the paths it takes (with outside, the beginnings of further paths it takes under all their words), \
                     the spelling of its paths (the separator that splits a path word, as in chat.postMessage, and the ending \
                     that is dropped, as in .json), other names for operations (by method and path), steps (by the path up to \
                     their parameter) and types (by the vendor's name of the schema), and values: by schema and property, the \

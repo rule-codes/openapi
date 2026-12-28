@@ -164,6 +164,23 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a path outside the root is taken under all its words where the profile names it`() throws {
+        let one = Self.operation(reply: #"{"type": "string"}"#)
+        let output = try Self.output(
+            paths: #"{"/v2/orders/{id}": {"get": \#(one)}, "/v1/orders/{id}": {"get": \#(one)}, "/v3/orders": {"get": \#(one)}}"#,
+            profile: .init(
+                namespace: "Shop",
+                root: try #require(OpenAPI.Path("/v2")),
+                outside: [try #require(OpenAPI.Path("/v1"))],
+                steps: ["/v2/orders/{id}": "order", "/v1/orders/{id}": "former"]
+            )
+        )
+        #expect(output.record.operations.names == ["GET /v2/orders/{id}", "GET /v1/orders/{id}"])
+        #expect(output.record.calls["GET /v2/orders/{id}"] == "order(_:).get")
+        #expect(output.record.calls["GET /v1/orders/{id}"] == "v1.former(_:).get")
+    }
+
+    @Test
     func `a contract holds its operations with their routes, below the root of the profile`() throws {
         let output = try Self.output(
             paths: #"{"/v1/orders/{id}": {"get": \#(Self.operation(reply: #"{"type": "string"}"#))}, "/v2/orders": {"get": {}}}"#,

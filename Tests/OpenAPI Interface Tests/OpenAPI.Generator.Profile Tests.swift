@@ -200,7 +200,7 @@ extension `OpenAPI.Generator.Profile Tests` {
     func `a profile is read from its file`() throws {
         let profile = try Self.profile(
             """
-            {"namespace": "Shop", "root": "/v1", "spelling": {"separator": ".", "ending": ".json"},
+            {"namespace": "Shop", "root": "/v1", "outside": ["/oauth"], "spelling": {"separator": ".", "ending": ".json"},
              "operations": {"GET /v1/orders": "all"}, "steps": {"/v1/orders/{id}": "order"},
              "types": {"order": "Purchase"}, "values": {"order": {"state": ["open", "paid"]}}, "omitted": ["CF-RAY"]}
             """
@@ -208,6 +208,7 @@ extension `OpenAPI.Generator.Profile Tests` {
         let expected = OpenAPI.Generator.Profile(
             namespace: "Shop",
             root: try #require(OpenAPI.Path("/v1")),
+            outside: [try #require(OpenAPI.Path("/oauth"))],
             spelling: .init(separator: ".", ending: ".json"),
             operations: ["GET /v1/orders": "all"],
             steps: ["/v1/orders/{id}": "order"],

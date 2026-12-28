@@ -222,7 +222,9 @@ extension OpenAPI.Generator.Route {
     }
 
     static func entry(_ words: some Swift::Sequence<Word>, _ profile: OpenAPI.Generator.Profile) -> String {
-        (profile.root.segments.map(\.description) + words.map(\.description)).map { "/" + $0 }.joined()
+        let written = words.map(\.description)
+        let isOutside = profile.outside.contains { written.starts(with: $0.segments.map(\.description)) }
+        return ((isOutside ? [] : profile.root.segments.map(\.description)) + written).map { "/" + $0 }.joined()
     }
 
     private static func place(_ words: [Word], _ profile: OpenAPI.Generator.Profile) -> [String] {

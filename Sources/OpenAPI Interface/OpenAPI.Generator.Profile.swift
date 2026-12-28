@@ -12,6 +12,7 @@ extension OpenAPI.Generator {
         public var outer: String?
 
         public var root: OpenAPI.Path = OpenAPI.Path([])
+        public var outside: [OpenAPI.Path] = []
 
         public var spelling: Spelling = Spelling()
 
@@ -70,6 +71,13 @@ extension OpenAPI.Generator.Profile {
             case "module": profile.module = try member.text(at: place)
             case "outer": profile.outer = try member.text(at: place)
             case "root": profile.root = try Self.path(member, at: place)
+
+            case "outside":
+                for (index, text) in try member.texts(at: place).enumerated() {
+                    guard let path = OpenAPI.Path(text) else { throw .unexpected(.string(text), at: place.appending(String(index))) }
+                    profile.outside.append(path)
+                }
+
             case "spelling": profile.spelling = try Spelling(member, at: place)
             case "operations": profile.operations = try OpenAPI.Map(texts: member, at: place)
             case "steps": profile.steps = try OpenAPI.Map(texts: member, at: place)
