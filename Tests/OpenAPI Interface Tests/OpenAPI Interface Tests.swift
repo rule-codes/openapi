@@ -1594,3 +1594,21 @@ extension `OpenAPI Interface Tests` {
         #expect(!text.contains("case any("))
     }
 }
+
+extension `OpenAPI Interface Tests` {
+
+    @Test
+    func `a part whose name is a pattern holds the parts of that name, the narrowest pattern first`() throws {
+        let binary = #"{"type": "string", "format": "binary"}"#
+        let schema = #"{"type": "object", "properties": {"post.{id}": \#(binary), "post.{id}.inputs": \#(binary)}}"#
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/runs": {"post": \#(operation)}}"#)
+        let text = try #require(output.contracts["API.Runs"])
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("public var postId: [String: HTTP.Body.Multipart.File]"))
+        #expect(text.contains("if partName.hasPrefix(\"post.\") && partName.hasSuffix(\".inputs\") {"))
+        #expect(text.contains("} else if partName.hasPrefix(\"post.\") {"))
+        #expect(text.contains("for (partName, sent) in postIdInputs { parts[partName] = [sent] }"))
+        #expect(!text.contains("parts[\"post.{id}\"]"))
+    }
+}

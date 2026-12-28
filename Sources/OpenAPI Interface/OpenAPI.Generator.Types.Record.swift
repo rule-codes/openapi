@@ -198,15 +198,20 @@ extension OpenAPI.Generator.Types {
         let filedNames = Set(files.map(\.name))
         rest.required.removeAll(where: filedNames.contains)
         let values = try record("Values", rest, in: full, encoding, json: json.filter(\.value).mapValues { _ in "\(space).Encoded" })
-        var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files"])
+        var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files", "partName", "sent"])
         let parts = files.map { file in
             let name = Name.Free(reserved: labels)(spelled(file.name))
             labels.insert(name)
-            return (key: file.name, label: Name.escaped(name), optional: !file.isList && !shape.required.contains(file.name), isList: file.isList)
+            let pattern = OpenAPI.Generator.PartPattern(file.name)
+            let optional = (pattern != nil || !file.isList) && !shape.required.contains(file.name)
+            return (key: file.name, label: Name.escaped(name), optional: optional, isList: file.isList && pattern == nil, pattern: pattern)
         }
         let file = "HTTP.Body.Multipart.File"
         let declarations = parts.map { part in
-            Parameter(
+            if part.pattern != nil {
+                return Parameter(label: part.label, type: "[String: \(file)]", initial: part.optional ? " = [:]" : "")
+            }
+            return Parameter(
                 label: part.label,
                 type: part.isList ? "[\(file)]" : "\(file)\(part.optional ? "?" : "")",
                 initial: part.isList ? " = []" : part.optional ? " = nil" : ""
@@ -220,15 +225,34 @@ extension OpenAPI.Generator.Types {
         text += try initializer(parameters, of: rest)
         text += "        }\n    }\n"
         var members = "    public init?(values: Values, files: [String: [\(file)]]) {\n"
-        for part in parts where !part.optional && !part.isList {
+        for part in parts where !part.optional && !part.isList && part.pattern == nil {
             members += "        guard let \(Name.local(part.label)) = files[\(Name.literal(part.key))]?.first else { return nil }\n"
         }
-        var filed: [String: (key: String, optional: Bool, isList: Bool)] = [:]
-        for part in parts { filed[part.label] = (part.key, part.optional, part.isList) }
+        let families = parts.compactMap { part in part.pattern.map { (label: part.label, optional: part.optional, pattern: $0) } }
+        if !families.isEmpty {
+            for family in families { members += "        var \(Name.local(family.label)): [String: \(file)] = [:]\n" }
+            members += "        for (partName, sent) in files {\n"
+            let named = parts.filter { $0.pattern == nil }.map { "partName != \(Name.literal($0.key))" }
+            members += "            guard \((["let sent = sent.first"] + named).joined(separator: ", ")) else { continue }\n"
+            let narrowest = families.enumerated().sorted { first, second in
+                (first.element.pattern.weight, second.offset) > (second.element.pattern.weight, first.offset)
+            }
+            for (index, family) in narrowest.map(\.element).enumerated() {
+                members += "            \(index == 0 ? "" : "} else ")if \(family.pattern.condition(on: "partName")) {\n"
+                members += "                \(Name.local(family.label))[partName] = sent\n"
+            }
+            members += "            }\n        }\n"
+            for family in families where !family.optional {
+                members += "        guard !\(Name.local(family.label)).isEmpty else { return nil }\n"
+            }
+        }
+        var filed: [String: (key: String, optional: Bool, isList: Bool, isFamily: Bool)] = [:]
+        for part in parts { filed[part.label] = (part.key, part.optional, part.isList, part.pattern != nil) }
         let arguments = parameters.map { parameter in
             guard let part = filed[parameter.label] else {
                 return parameter.argument(of: "values")
             }
+            if part.isFamily { return "\(Name.argument(parameter.label)): \(Name.local(parameter.label))" }
             if part.isList { return "\(Name.argument(parameter.label)): files[\(Name.literal(part.key))] ?? []" }
             return "\(Name.argument(parameter.label)): \(part.optional ? "files[\(Name.literal(part.key))]?.first" : Name.local(parameter.label))"
         }
@@ -239,7 +263,9 @@ extension OpenAPI.Generator.Types {
         members += parts.isEmpty ? "        [:]\n" : "        var parts: [String: [\(file)]] = [:]\n"
         for part in parts {
             let key = Name.literal(part.key)
-            if part.isList {
+            if part.pattern != nil {
+                members += "        for (partName, sent) in \(Name.member(part.label)) { parts[partName] = [sent] }\n"
+            } else if part.isList {
                 members += "        if !\(Name.member(part.label)).isEmpty { parts[\(key)] = \(Name.member(part.label)) }\n"
             } else if part.optional {
                 members += "        parts[\(key)] = \(Name.member(part.label)).map { [$0] }\n"
