@@ -4,7 +4,7 @@ extension OpenAPI.Generator.Output {
         modules.compactMap { module in
             let calls = module.files.flatMap { file in
                 let lines = file.element.replacing("HTTP::HTTP.", with: "HTTP.").replacing("Form::Form.", with: "Form.").split(separator: "\n")
-                return (routes(in: lines) + replies(in: lines)).map { Call(name: $0.name, count: $0.count) } + shapes(in: lines)
+                return (routes(in: lines) + replies(in: lines)).map { Call(name: $0.name, count: $0.count) } + shapes(in: lines) + boxes(in: lines)
             }
             guard !calls.isEmpty else { return nil }
             return Module(name: module.name, files: ["Routes Tests": text(calls, of: module.name)])
@@ -119,18 +119,34 @@ extension OpenAPI.Generator.Output {
         return calls
     }
 
+    private static func boxes(in lines: [Substring]) -> [Call] {
+        var calls: [Call] = []
+        var space: Substring = ""
+        var type: Substring = ""
+        for line in lines {
+            if line.hasPrefix("extension ") {
+                space = line.dropFirst("extension ".count).prefix { $0 != " " }
+            } else if line.hasPrefix("    public struct ") {
+                type = line.dropFirst("    public struct ".count).prefix { $0 != "<" && $0 != ":" }
+            } else if line == "        public init(_ value: Value) { storage = [value] }" {
+                calls.append(.init(name: "\(space).\(type).init(_:)", count: 1, body: "Benchmark.consume(\(space).\(type)<Swift.Int64>(1))"))
+            }
+        }
+        return calls
+    }
+
     private static func joined(_ owner: Substring) -> [Call] {
         [
             .init(
                 name: "\(owner).Fields.parse(_:)",
-                count: 2,
-                body: "Benchmark.consume(try? \(owner)<Swift.Int64>.fields.parse(&node))",
+                count: 3,
+                body: "do { Benchmark.consume(try \(owner)<Swift.Int64>.fields.parse(&node)) } catch {}",
                 setup: ["var node = Form.Node.value(\"1,2\")"]
             ),
             .init(
                 name: "\(owner).Fields.serialize(_:into:)",
                 count: 0,
-                body: "Benchmark.consume(try? \(owner)<Swift.Int64>.fields.serialize(joined, into: &node))",
+                body: "do { Benchmark.consume(try \(owner)<Swift.Int64>.fields.serialize(joined, into: &node)) } catch {}",
                 setup: ["var node = Form.Node.empty", "let joined: \(owner)<Swift.Int64> = [1, 2]"]
             ),
         ]

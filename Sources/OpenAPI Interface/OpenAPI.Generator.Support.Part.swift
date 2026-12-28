@@ -380,8 +380,10 @@ extension OpenAPI.Generator.Support.Part {
 
             public func parse(_ input: inout Form.Node) throws(Form.Error) -> \(space).Joined<Element> {
                 guard case .value(let text) = input else { throw .shape(path: [], expected: "a list joined by commas") }
+                let parts = text.split(separator: ",")
                 var elements: [Element] = []
-                for part in text.split(separator: ",") {
+                elements.reserveCapacity(parts.count)
+                for part in parts {
                     var node = Form.Node.value(String(part))
                     elements.append(try Element.fields.parse(&node))
                 }

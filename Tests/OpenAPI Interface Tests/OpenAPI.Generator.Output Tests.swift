@@ -259,6 +259,14 @@ import Testing
             extension Shop.Encoded.Fields {
                 public var shape: Form.Shape { String.fields.shape }
             }
+
+            extension Shop {
+                public struct Indirect<Value: Hashable & Sendable & JSON.Coded>: Hashable, Sendable, JSON.Coded {
+                    private var storage: [Value]
+
+                    public init(_ value: Value) { storage = [value] }
+                }
+            }
             """
         let modules = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Joined": text])])
         let counted = try #require(modules.first?.files["Routes Tests"])
@@ -267,7 +275,8 @@ import Testing
         #expect(counted.contains("var trail = Form.Shape.Trail()"))
         #expect(counted.contains("Self.record(\"Shop.Joined.Fields.shape(in:)\", expected: 2)"))
         #expect(counted.contains("Self.record(\"Shop.Encoded.Fields.shape\", expected: 1)"))
-        #expect(counted.contains("Self.record(\"Shop.Joined.Fields.parse(_:)\", expected: 2)"))
+        #expect(counted.contains("Self.record(\"Shop.Joined.Fields.parse(_:)\", expected: 3)"))
+        #expect(counted.contains("Self.record(\"Shop.Indirect.init(_:)\", expected: 1) { Benchmark.consume(Shop.Indirect<Swift.Int64>(1)) }"))
         #expect(counted.contains("let joined: Shop.Joined<Swift.Int64> = [1, 2]"))
         #expect(counted.contains("Self.record(\"Shop.Joined.Fields.serialize(_:into:)\", expected: 0)"))
     }
