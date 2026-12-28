@@ -13,6 +13,7 @@ extension OpenAPI.Generator.Gap: CustomStringConvertible {
     public var description: String {
         switch kind {
         case .path: "path without words: \(operation)"
+        case .outside: "path outside the profile's root and not named in its outside: \(operation)"
         case .body(let media): "body without a model: \(operation) (\(media))"
         case .reply(let media): "reply without a model: \(operation) (\(media))"
         case .header(let name, let media): "header without a type: \(operation) \(name) (\(media))"

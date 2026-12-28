@@ -57,6 +57,20 @@ extension `OpenAPI.Generator.Coverage Tests` {
     }
 
     @Test
+    func `an operation that the root leaves out is a gap, so the package does not cover the description`() throws {
+        let get = Shop.operation()
+        let output = try Shop.output(
+            paths: #"{"/v1/orders": {"get": \#(get)}, "/service_information": {"get": \#(get)}}"#,
+            profile: .init(namespace: "Shop", root: try #require(OpenAPI.Path("/v1")))
+        )
+        #expect(output.gaps == [.init(operation: "GET /service_information", kind: .outside)])
+        let coverage = OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element))
+        #expect(coverage.missing.isEmpty)
+        #expect(coverage.gaps == output.gaps)
+        #expect(!coverage.isComplete)
+    }
+
+    @Test
     func `a list minimum broken over lines is no part of the address`() throws {
         let coverage = OpenAPI.Generator.Coverage(
             try Self.output(),

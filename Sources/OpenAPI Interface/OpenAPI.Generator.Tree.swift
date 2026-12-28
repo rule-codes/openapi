@@ -39,13 +39,18 @@ extension OpenAPI.Generator.Tree {
             let address = OpenAPI.Generator.Address(text)
             guard let path = address.template.path else { continue }
             let segments = try Self.place(of: item, at: path).segments
-            guard let dropped = profile.dropped(from: segments) else { continue }
-            if let words = profile.spelling.words(segments.dropFirst(dropped)) {
-                places.append((path, address, words, item))
-            } else {
-                for method in Self.methods where item.operations[method] != nil {
-                    gaps.append(OpenAPI.Generator.Gap(operation: Route.key(method, text), kind: .path))
+            let kind: OpenAPI.Generator.Gap.Kind
+            if let dropped = profile.dropped(from: segments) {
+                if let words = profile.spelling.words(segments.dropFirst(dropped)) {
+                    places.append((path, address, words, item))
+                    continue
                 }
+                kind = .path
+            } else {
+                kind = .outside
+            }
+            for method in Self.methods where item.operations[method] != nil {
+                gaps.append(OpenAPI.Generator.Gap(operation: Route.key(method, text), kind: kind))
             }
         }
         var routes: [Route] = []

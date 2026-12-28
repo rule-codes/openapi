@@ -4,6 +4,8 @@ extension OpenAPI.Generator.Gap {
 
         case path
 
+        case outside
+
         case body(String)
 
         case reply(String)
