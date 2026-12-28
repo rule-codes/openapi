@@ -11,6 +11,8 @@ extension OpenAPI.Generator.Profile.Stream {
         case lines
 
         case messages
+
+        case bytes
     }
 }
 
@@ -41,6 +43,7 @@ extension OpenAPI.Generator.Profile.Stream.Kind {
         case .events, .named, .text: "text/event-stream"
         case .lines: "application/x-ndjson"
         case .messages: Self.eventStream
+        case .bytes: "application/octet-stream"
         }
     }
 }

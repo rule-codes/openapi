@@ -6,7 +6,7 @@ extension OpenAPI.Generator.Route {
 
         let media: String
 
-        let schema: JSON_Schema
+        let schema: JSON_Schema?
 
         let end: OpenAPI.Generator.Profile.Stream.End?
 
@@ -31,6 +31,10 @@ extension OpenAPI.Generator.Route.Stream {
     var accept: String { "HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: \(Name.literal(media))))" }
 
     var text: String {
+        if kind == .bytes {
+            let names = media.split(separator: "/", maxSplits: 1).map(String.init)
+            return ".init(.bytes(type: \(Name.literal(names.first ?? media)), subtype: \(Name.literal(names.last ?? media))))"
+        }
         let stated = layouts.isEmpty ? "" : "([\(layouts.map(\.text).joined(separator: ", "))])"
         let framing = kind == .messages && layouts.isEmpty ? "messages()" : "\(kind.rawValue)\(stated)"
         return ".init(.\(framing)\(end.map { ", end: \($0.text)" } ?? ""))"
@@ -38,6 +42,37 @@ extension OpenAPI.Generator.Route.Stream {
 }
 
 extension OpenAPI.Generator.Route.Stream {
+
+    private static func bytes(
+        _ stated: OpenAPI.Generator.Profile.Stream,
+        in contents: [OpenAPI.Map<OpenAPI.Media>],
+        _ parameters: [OpenAPI.Parameter],
+        _ body: OpenAPI.Map<OpenAPI.Media>,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> Finding {
+        guard stated.part == nil, stated.end == nil else { return .refused(.unknown) }
+        let types = contents.lazy.flatMap { $0 }.map { OpenAPI.Generator.Raw.essence($0.0) }
+        guard let media = types.first(where: isRaw) else { return .refused(.unstated) }
+        let mark = try Mark(stated.mark, parameters, body, &schemas)
+        if mark == nil, stated.mark != nil { return .refused(.unknown) }
+        return .stream(
+            Self(
+                kind: .bytes,
+                media: media,
+                schema: nil,
+                end: nil,
+                mark: mark,
+                isAlone: types.allSatisfy(isRaw),
+                isMarkup: false,
+                layouts: []
+            )
+        )
+    }
+
+    private static func isRaw(_ essence: String) -> Bool {
+        essence != "text/event-stream" && OpenAPI.Generator.Raw(reply: essence, format: "binary") != nil && !essence.contains("json")
+            && essence.contains("/")
+    }
 
     static func find(
         _ stated: OpenAPI.Generator.Profile.Stream?,
@@ -48,6 +83,7 @@ extension OpenAPI.Generator.Route.Stream {
     ) throws(OpenAPI.Error) -> Finding {
         typealias Kind = OpenAPI.Generator.Profile.Stream.Kind
         guard stated?.isOmitted != true else { return .none }
+        if let stated, stated.kind == .bytes { return try bytes(stated, in: contents, parameters, body, &schemas) }
         let offered = contents.lazy.flatMap { $0 }.compactMap { type, media in Kind(media: type).map { (type, media, $0) } }
             .first { stated?.kind == nil || $0.2.media == stated?.kind?.media }
         guard stated != nil || offered != nil else { return .none }

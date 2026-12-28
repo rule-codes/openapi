@@ -482,8 +482,11 @@ extension OpenAPI.Generator.Contracts {
             headers = .nothing
         }
         let encoding = stream.isMarkup ? OpenAPI.Generator.Encoding.xml : .json
-        let part = try types.type(stream.schema, named: streamSymbol, in: "\(full).\(written.reply)", encoding, &written.replies, &used)
-        if !stream.isMarkup, !part.hasPrefix("\(profile.namespace).") { written.codes = true }
+        var part = "[Byte]"
+        if let schema = stream.schema {
+            part = try types.type(schema, named: streamSymbol, in: "\(full).\(written.reply)", encoding, &written.replies, &used)
+            if !stream.isMarkup, !part.hasPrefix("\(profile.namespace).") { written.codes = true }
+        }
         add(name, streamSymbol, part, .stream(part, or: failure, after: headers))
     }
 
@@ -707,6 +710,9 @@ extension OpenAPI.Generator.Contracts {
             reply = "\n    public static var stream: HTTP.Reply.Stream { \(stream.text) }\n"
             if stream.isMarkup {
                 reply += "\n    public static var parts: HTTP.Reply.Stream.Parts<Part> { .markup(Part.markup) }\n"
+            }
+            if stream.kind == .bytes {
+                reply += "\n    public static var parts: HTTP.Reply.Stream.Parts<Part> { .bytes }\n"
             }
             if let headers = call.answer.coder {
                 reply += "\n    public static var headers: \(headers.type) { \(headers.value) }\n"

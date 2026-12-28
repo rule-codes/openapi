@@ -300,3 +300,25 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(stream.mark == .init("format", value: "sse"))
     }
 }
+
+extension `OpenAPI.Generator.Stream Tests` {
+
+    @Test(arguments: [("audio/mpeg", #".init(.bytes(type: "audio", subtype: "mpeg"))"#), ("audio/*", #".init(.bytes(type: "audio", subtype: "*"))"#)])
+    func `a reply of bytes that a profile calls a stream gives the bytes as they arrive`(type: String, stream: String) throws {
+        let audio = Self.media(type, #"{"type": "string", "format": "binary"}"#)
+        let output = try Self.output(#"{"/speech": \#(Self.post(audio, stream: nil))}"#, ["POST /speech": .init(kind: .bytes)])
+        let text = Self.text(output)
+
+        #expect(output.record.operations["POST /speech (stream)"] == nil)
+        #expect(text.contains("HTTP.Stream<[Byte], Shop.Failure>"))
+        #expect(text.contains("public static var stream: HTTP.Reply.Stream { \(stream) }"))
+        #expect(text.contains("public static var parts: HTTP.Reply.Stream.Parts<Part> { .bytes }"))
+        #expect(text.contains("public typealias Part = [Byte]"))
+        #expect(output.gaps.isEmpty)
+    }
+
+    @Test
+    func `bytes are no stream of a reply that is JSON`() {
+        #expect(Self.refusals(["POST /chat": .init(kind: .bytes)]).count == 1)
+    }
+}

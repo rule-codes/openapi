@@ -234,7 +234,7 @@ What the description tells only in prose the profile states in `"streams"`, by o
 }}
 ```
 
-- `kind`: `events` (server-sent events), `named` (events whose name and data are the members `event` and `data` of the part; taken by itself where the part's schema requires both), `text` (the same, with the data as the text it is and not as JSON) or `lines`.
+- `kind`: `events` (server-sent events), `named` (events whose name and data are the members `event` and `data` of the part; taken by itself where the part's schema requires both), `text` (the same, with the data as the text it is and not as JSON), `lines`, or `bytes` (a reply that is no text at all, such as speech: the call gives `HTTP.Stream<[Byte], Failure>`, each part a chunk as it arrives, with no `part` and no `end`; no vendor states this in a description, so a profile does).
 - `part`: the schema of one part.
 - `end`: the word that ends the stream, or the property and the value (or values) by which the last part is known. A stream that stops before it is cut and throws. Without `end`, the stream ends where the vendor closes it.
 - `switch`: the property that switches the stream on, where it is not `stream`; with a value of its own, the whole call sends nothing.
