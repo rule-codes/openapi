@@ -370,7 +370,8 @@ extension OpenAPI.Generator.Contracts {
             gaps.append(.init(operation: route.key, kind: .body(media)))
 
         case .record(let shape, let encoding, let media):
-            let record = try types.record(symbol, shape, in: "\(full).\(written.request)", encoding)
+            let json = try OpenAPI.Generator.Body.texts(of: shape, route.body[media], encoding, in: types.space, &types.schemas)
+            let record = try types.record(symbol, shape, in: "\(full).\(written.request)", encoding, json: json)
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(symbol)"
             inputs.append(.init(label: "request", type: type, fields: record.parameters))

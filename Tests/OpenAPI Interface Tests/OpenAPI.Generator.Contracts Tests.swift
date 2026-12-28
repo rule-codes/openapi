@@ -128,6 +128,19 @@ extension `OpenAPI.Generator.Contracts Tests` {
     }
 
     @Test
+    func `a field of a form that the description states as JSON is one text of it`() throws {
+        let schema = #"{"type": "object", "properties": {"meta": {"type": "object"}, "note": {"type": "string"}}}"#
+        let encoding = #"{"meta": {"contentType": "application/json"}, "note": {"contentType": "application/json"}}"#
+        let body = #""requestBody": {"content": {"application/x-www-form-urlencoded": {"schema": \#(schema), "encoding": \#(encoding)}}}, "#
+        let paths = "{\"/items\": {\"post\": \(`OpenAPI Interface Tests`.operation(reply: nil, body))}}"
+        let text = Self.text(try `OpenAPI Interface Tests`.output(paths: paths))
+
+        #expect(text.contains("public var meta: Shop.Encoded<JSON>?"))
+        #expect(text.contains("public var note: String?\n"))
+        #expect(text.contains("extension Shop.Encoded: Form.Coded"))
+    }
+
+    @Test
     func `an object whose encoding the description states keeps its form fields`() throws {
         let text = try Self.upload(#", "encoding": {"meta": {"style": "deepObject", "explode": true}}"#)
 

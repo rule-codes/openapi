@@ -292,6 +292,8 @@ Leave the list out (`nil`) to send no filter. Only a list that is itself a param
 
 A property of a multipart body that is an object is one part of type `application/json`, held as `<Namespace>.Encoded<Value>`: `meta: .init(.init(note: "hi"))`. A text whose stated encoding is JSON is already JSON: it stays a `String`, sent as it is in a part of that type. Where the description states an encoding for the property, that goes first: a `style` or `explode` gives the bracketed form fields (`meta[note]`), as a vendor that documents them needs; correct the description so where it states nothing and the vendor documents the brackets.
 
+A form-encoded body takes such a part too: a property that is no text and states `"contentType": "application/json"` in the body's `encoding` is sent as one field holding its JSON, and is held as `<Namespace>.Encoded<Value>`.
+
 ### Sensitive values
 
 A schema with `"x-sensitive": true` holds a value that may stand in no log, such as a password. The type is written as any other, and the value is read and sent as it is. A type that holds one has a `customMirror` that gives `hidden` in its place, so `print`, `dump`, a string interpolation of the reply and a failed test do not show it. A list, a map or a choice of such values is hidden whole. The value itself, once taken out of its type, prints as any text, and so does a reply that is nothing but the value.

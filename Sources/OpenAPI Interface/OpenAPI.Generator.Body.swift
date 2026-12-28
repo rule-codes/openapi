@@ -172,6 +172,23 @@ extension OpenAPI.Generator.Body {
         return .upload(shape, files: files, OpenAPI.Generator.Encoding(styles), json: json)
     }
 
+    static func texts(
+        of shape: OpenAPI.Generator.Shape,
+        _ media: OpenAPI.Media?,
+        _ encoding: OpenAPI.Generator.Encoding,
+        in space: String,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> [String: String] {
+        guard encoding.isForm else { return [:] }
+        var texts: [String: String] = [:]
+        for (name, property) in shape.properties {
+            let stated = media?.encoding?[name]
+            guard stated?.style == nil, stated?.explode == nil, stated?.type?.contains("json") == true else { continue }
+            if try schemas.kind(property) != .string { texts[name] = "\(space).Encoded" }
+        }
+        return texts
+    }
+
     var shape: OpenAPI.Generator.Shape? {
         switch self {
         case .record(let shape, _, _), .upload(let shape, _, _, _), .query(let shape): shape
