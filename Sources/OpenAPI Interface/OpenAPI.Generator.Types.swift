@@ -377,6 +377,7 @@ extension OpenAPI.Generator.Types {
         let tags = encoding.isForm ? nil : try self.schemas.tags(schemas)
         let clashes = Name.Clash.cases(encoding).union(["other"])
         let tagged = named((tags ?? [:]).map { Case(key: $0.name, name: Name($0.name).property) }, of: full, avoiding: clashes)
+        used.formUnion(tagged.filter { $0.hasPrefix("_") })
         for ((tag, schema), name) in zip(tags ?? [:], tagged) {
             for member in schemas { held.insert(Held(owner: try self.schemas.resolved(member), key: tag)) }
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
@@ -386,6 +387,7 @@ extension OpenAPI.Generator.Types {
         let labels = try labels(of: untagged, told: discriminator)
         let entries = zip(try keys(of: untagged), labels).map { Case(key: $0, name: $1) }
         let given = named(entries, of: full, avoiding: clashes)
+        used.formUnion(given.filter { $0.hasPrefix("_") })
         for (schema, name) in zip(untagged, given) {
             let type = try type(schema, named: name, in: full, encoding, &body, &used)
             let (test, weight) = try test(schema, told: discriminator)

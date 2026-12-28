@@ -50,6 +50,19 @@ extension `OpenAPI.Generator.Union Tests` {
     }
 
     @Test
+    func `a member that begins with a digit does not give its type the name of its case`() throws {
+        let schema = """
+            {"type": "object", "properties": {"machine": {"oneOf": [
+              {"type": "object", "required": ["label"], "properties": {"label": {"type": "string", "enum": ["14cpu"]}}},
+              {"type": "object", "required": ["label"], "properties": {"label": {"type": "string", "enum": ["turbo"]}}}]}}}
+            """
+        let text = Shop.all(try Self.output(#"{"application/json": {"schema": \#(schema)}}"#)).joined()
+
+        #expect(text.contains("case _14Cpu(Shop.API.Media.Request.Create.Machine._14Cpu2)"))
+        #expect(text.contains("public struct _14Cpu2:"))
+    }
+
+    @Test
     func `two lists in a union are named by what their items are`() throws {
         let schema = """
             {"type": "object", "properties": {"embeddings": {"anyOf": [
