@@ -1047,6 +1047,21 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `the formats a protobuf generator states for bytes and field masks are typed`() throws {
+        let schemas = #"""
+            {"Page": {"type": "object", "properties": {
+                "token": {"type": "string", "format": "bytes"},
+                "mask": {"type": "string", "format": "field-mask"}}}}
+            """#
+        let page = ##"{"$ref": "#/components/schemas/Page"}"##
+        let paths = #"{"/pages": {"post": {"requestBody": {"content": {"application/json": {"schema": \#(page)}}}, "responses": {}}}}"#
+        let output = try Self.output(paths: paths, schemas: schemas)
+        let text = (output.types.map(\.element) + output.contracts.map(\.element)).joined()
+        #expect(text.contains("public var token: IETF.RFC.`4648`.Base64.Bytes?\n"))
+        #expect(text.contains("public var mask: Coder::Coder.Text<Google.ProtocolBuffers.FieldMask>?\n"))
+    }
+
+    @Test
     func `the profile states the format a description tells only in prose`() throws {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop", formats: ["File": ["note": "byte", "parts": "base64url"]])
         let output = try Self.output(paths: Self.files, schemas: Self.binaries, profile: profile)

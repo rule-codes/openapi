@@ -442,7 +442,7 @@ A form whose media type has `"x-style": "dotted"` is written as the AWS Query pr
 
 ### Formats
 
-A string whose `format` the description states is a typed value. `byte` and `base64url` (also as `contentEncoding`) are the bytes themselves. Every other format is `Coder.Text<Value>`, which keeps the text as it was sent (`text`) and gives the value where the text holds one (`value`):
+A string whose `format` the description states is a typed value. `byte`, `bytes` (as protoc-gen-openapi writes) and `base64url` (also as `contentEncoding`) are the bytes themselves. Every other format is `Coder.Text<Value>`, which keeps the text as it was sent (`text`) and gives the value where the text holds one (`value`):
 
 | Format | Value |
 |---|---|
@@ -461,7 +461,7 @@ A string whose `format` the description states is a typed value. `byte` and `bas
 | `uint64` in text | `UInt64` |
 | `currency` | ``ISO.`4217`.Code`` |
 | `google-duration` | `Google.ProtocolBuffers.Duration` |
-| `google-fieldmask` | `Google.ProtocolBuffers.FieldMask` |
+| `google-fieldmask`, also spelled `field-mask` | `Google.ProtocolBuffers.FieldMask` |
 
 For the last two the vendor's package takes google-protocol-buffers with the traits `JSON` and `Form`.
 

@@ -47,7 +47,8 @@ extension OpenAPI.Generator.Format {
 
     static func canonical(_ name: String) -> String {
         switch name {
-        case "base64": "byte"
+        case "base64", "bytes": "byte"
+        case "field-mask": "google-fieldmask"
         case "dateTime": "date-time"
         default: name
         }
