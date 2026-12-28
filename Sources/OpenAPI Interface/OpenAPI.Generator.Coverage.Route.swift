@@ -69,8 +69,8 @@ extension OpenAPI.Generator.Coverage.Route {
         for character in text {
             switch character {
             case "\"": isQuoted.toggle()
-            case "(" where !isQuoted: depth += 1
-            case ")" where !isQuoted: depth -= 1
+            case "(" where !isQuoted, "{" where !isQuoted: depth += 1
+            case ")" where !isQuoted, "}" where !isQuoted: depth -= 1
             default: break
             }
         }

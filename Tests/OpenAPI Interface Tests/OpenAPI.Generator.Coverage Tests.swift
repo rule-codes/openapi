@@ -57,6 +57,16 @@ extension `OpenAPI.Generator.Coverage Tests` {
     }
 
     @Test
+    func `a list minimum broken over lines is no part of the address`() throws {
+        let coverage = OpenAPI.Generator.Coverage(
+            try Self.output(),
+            sources: [Self.route(".get", "\"orders\"", "HTTP.Query.form(Shop.Page.self).minimum(1, \"ids\") {", "    $0.ids?.elements.count", "}")]
+        )
+        #expect(!coverage.missing.contains("GET /orders"))
+        #expect(coverage.unread.isEmpty)
+    }
+
+    @Test
     func `the name a call is signed with is no part of its address`() throws {
         let signed = "HTTP.Header.Exact<HTTP.Router.Request>(.init(unchecked: \"x-amz-signing-name\"), .init(unchecked: \"other\"))"
         let coverage = OpenAPI.Generator.Coverage(try Self.output(), sources: [Self.route(".get", "\"orders\"", signed)])
