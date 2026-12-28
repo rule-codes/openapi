@@ -45,3 +45,16 @@ extension `OpenAPI.Generator.Word Tests` {
         #expect(output.record.operations["POST /api/embed"] == "service.embeddings.create()")
     }
 }
+
+extension `OpenAPI.Generator.Word Tests` {
+
+    @Test
+    func `a word beside a held parameter of the same name leaves the parameter another name in storage`() throws {
+        let output = try Shop.output(paths: #"{"/realms/{realm}/roles/realm": {"get": \#(Shop.operation())}}"#)
+        let text = Shop.all(output).joined()
+
+        #expect(text.contains("package let realmHeld: String"))
+        #expect(!text.contains("package let realm: String"))
+        #expect(text.contains("public var realm: Shop.Path.Realm.Roles.Realm { .init(contract: contract, realmHeld: realmHeld) }"))
+    }
+}

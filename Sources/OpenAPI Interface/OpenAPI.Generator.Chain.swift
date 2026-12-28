@@ -16,6 +16,8 @@ extension OpenAPI.Generator {
 
         private var entries: Set<String> = []
 
+        private var shadowed: Set<String> = []
+
         init(_ profile: Profile) {
             self.profile = profile
         }
@@ -44,6 +46,7 @@ extension OpenAPI.Generator.Chain {
         var root = Node()
         for call in calls { root.insert(call, call.steps[...], profile) }
         checkWords(of: calls)
+        shadowed = Self.shadowed(below: root, holding: [])
         let namespace = profile.namespace
         let full = "\(namespace).Path"
         let (members, links) = members(root, full, [], root.steps, [])
@@ -100,7 +103,7 @@ extension OpenAPI.Generator.Chain {
         let full = "\(outer).\(link.name)"
         let stem = Stem(description: "\(parent).\(link.name)")
         let (members, links) = members(link.node, full, link.held, link.own, link.trail)
-        let stored = ["contract: \(profile.namespace).API"] + link.held.map { "\($0.label): \($0.type)" }
+        let stored = ["contract: \(profile.namespace).API"] + link.held.map { "\(self.stored($0.label)): \($0.type)" }
         files[stem.description] = """
             extension \(outer) {
                 public struct \(link.name): Sendable {
@@ -134,7 +137,7 @@ extension OpenAPI.Generator.Chain {
         for word in node.words {
             guard let child = node.children[word] else { continue }
             let name = Name(word)
-            let entry = "public var \(Name.escaped(name.property)): \(full).\(Self.type(word, of: namespace)) { \(Self.value(held)) }"
+            let entry = "public var \(Name.escaped(name.property)): \(full).\(Self.type(word, of: namespace)) { \(value(held)) }"
             let isOwn = { (step: Node.Step) in step.given == nil && step.name.map(shared.contains) ?? true }
             let own = child.steps.filter(isOwn)
             links.append(Link(name: Self.type(word, of: namespace), entry: entry, node: child, held: held, own: own, trail: trail + [name.property]))
@@ -147,7 +150,7 @@ extension OpenAPI.Generator.Chain {
             used.insert(type)
             let list = parameters.map { "_ \(Name.local($0.label)): \($0.type)" }.joined(separator: ", ")
             let function = name.map(Name.escaped) ?? "callAsFunction"
-            let entry = "public func \(function)(\(list)) -> \(full).\(type) { \(Self.value(held, adding: parameters)) }"
+            let entry = "public func \(function)(\(list)) -> \(full).\(type) { \(value(held, adding: parameters)) }"
             let labels = "(" + parameters.map { _ in "_:" }.joined() + ")"
             let place = name.map { trail + [$0 + labels] } ?? trail.dropLast() + [(trail.last ?? "") + labels]
             links.append(Link(name: type, entry: entry, node: step.node, held: held + parameters, own: [], trail: place))
@@ -192,8 +195,26 @@ extension OpenAPI.Generator.Chain {
         return hides || Name.Clash.everywhere.contains(type) ? type + "Step" : type
     }
 
-    private static func value(_ held: [Call.Parameter], adding parameters: [Call.Parameter] = []) -> String {
-        let values = held.map { ($0.label, Name.member($0.label)) } + parameters.map { ($0.label, Name.local($0.label)) }
+    private static func shadowed(below node: Node, holding held: [Call.Parameter]) -> Set<String> {
+        var taken = Set(node.words.map { Name($0).property })
+        taken.formUnion(node.calls.filter { $0.parameters.count == held.count && $0.inputs.isEmpty }.map(\.step))
+        var shadowed = taken.intersection(held.map(\.label))
+        for child in node.words.compactMap({ node.children[$0] }) {
+            shadowed.formUnion(Self.shadowed(below: child, holding: held))
+        }
+        for step in node.steps {
+            shadowed.formUnion(Self.shadowed(below: step.node, holding: held + step.parameters(after: held)))
+        }
+        return shadowed
+    }
+
+    private func stored(_ label: String) -> String {
+        shadowed.contains(label) ? label + "Held" : label
+    }
+
+    private func value(_ held: [Call.Parameter], adding parameters: [Call.Parameter] = []) -> String {
+        let values =
+            held.map { (stored($0.label), Name.member(stored($0.label))) } + parameters.map { (stored($0.label), Name.local($0.label)) }
         return ".init(" + ([("contract", "contract")] + values).map { "\(Name.argument($0.0)): \($0.1)" }.joined(separator: ", ") + ")"
     }
 
@@ -201,7 +222,7 @@ extension OpenAPI.Generator.Chain {
         let rest = call.parameters.dropFirst(held.count)
         var parameters = rest.map { "\(Name.parameter($0.label)): \($0.type)" }
         var arguments =
-            held.map { "\(Name.argument($0.label)): self.\($0.label)" } + rest.map { "\(Name.argument($0.label)): \(Name.local($0.label))" }
+            held.map { "\(Name.argument($0.label)): self.\(stored($0.label))" } + rest.map { "\(Name.argument($0.label)): \(Name.local($0.label))" }
         if call.inputs.count == 1, let fields = call.inputs[0].fields {
             parameters += fields.map(\.declaration)
             let values = fields.map(\.argument).joined(separator: ", ")
