@@ -511,6 +511,21 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a file or null is a file, and a list of files or null a list of files`() throws {
+        let binary = #"{"type": "string", "format": "binary"}"#
+        let schema = #"""
+            {"type": "object", "properties": {"file": {"anyOf": [\#(binary), {"type": "null"}]},
+             "attachment": {"anyOf": [{"type": "array", "items": \#(binary)}, {"type": "null"}]}}}
+            """#
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#)
+        let text = try #require(output.contracts["API.Files"])
+        #expect(output.gaps.isEmpty)
+        #expect(text.contains("public var file: HTTP.Body.Multipart.File?"))
+        #expect(text.contains("public var attachment: [HTTP.Body.Multipart.File]"))
+    }
+
+    @Test
     func `a multipart body carries a list of files`() throws {
         let schema = #"{"type": "object", "properties": {"attachment": {"type": "array", "items": {"type": "string", "format": "binary"}}}}"#
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#

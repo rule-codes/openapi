@@ -122,7 +122,7 @@ extension OpenAPI.Generator.Body {
     ) throws(OpenAPI.Error) -> [(name: String, isList: Bool)] {
         var files: [(name: String, isList: Bool)] = []
         for (name, property) in shape.properties {
-            if let items = try schemas.shape(property).items, try schemas.isFile(items) {
+            if let items = try schemas.shape(schemas.present(property)).items, try schemas.isFile(items) {
                 files.append((name, true))
             } else if try schemas.isFile(property) {
                 files.append((name, false))
