@@ -62,7 +62,10 @@ import Testing
         #expect(steps.above("API.Orders") == [])
     }
 
-    @Test(arguments: [("public func made(by value: Shop.B) throws(Shop.Failure)", "import Shop_Types_1"), ("public func made(by value: Shop.A)", "public import Shop_Types_1")])
+    @Test(arguments: [
+        ("public func made(by value: Shop.B) throws(Shop.Failure)", "import Shop_Types_1"), ("public func made(by value: Shop.A)", "public import Shop_Types_1"),
+        ("public func failed() throws(Shop.Failure) {}\nprivate static func made(by value: Shop.B)", "import Shop_Types_1"),
+    ])
     func `a step passes on what its signatures name, and imports for itself what only its bodies name`(_ made: String, _ below: String) throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         let type = String(repeating: " ", count: 4_000)

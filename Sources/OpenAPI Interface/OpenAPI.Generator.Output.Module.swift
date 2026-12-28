@@ -216,10 +216,15 @@ extension OpenAPI.Generator.Output {
                 let parts = line.hasSuffix(" }") ? line.split(separator: " { ", maxSplits: 1, omittingEmptySubsequences: false) : [line]
                 let (signature, body) = (parts.prefix(1).joined(), parts.dropFirst().map { " { \($0)" }.joined())
                 let (head, tail) = (placement.placed(signature), placement.placed(body))
-                stated.formUnion(head.modules)
                 reached.formUnion(tail.modules)
-                named.formUnion(layers.used(above: signature))
                 given.formUnion(layers.used(above: body))
+                if signature.drop(while: \.isWhitespace).hasPrefix("private ") {
+                    reached.formUnion(head.modules)
+                    given.formUnion(layers.used(above: signature))
+                } else {
+                    stated.formUnion(head.modules)
+                    named.formUnion(layers.used(above: signature))
+                }
                 return head.text + tail.text
             }
             declaration.text = lines.joined(separator: "\n")
