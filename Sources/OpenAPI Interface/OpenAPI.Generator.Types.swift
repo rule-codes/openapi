@@ -432,7 +432,7 @@ extension OpenAPI.Generator.Types {
             return item + (item.hasSuffix("List") ? "s" : "List")
 
         case .null, nil:
-            guard isAmbiguous, let name = component(schema) else { return "any" }
+            guard let name = component(schema) else { return "any" }
             return Name(name).property
         }
     }

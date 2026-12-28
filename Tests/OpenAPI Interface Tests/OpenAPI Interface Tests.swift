@@ -1551,8 +1551,10 @@ extension `OpenAPI Interface Tests` {
         let output = try Self.output(paths: "{\"/orders\": {\"get\": \(Self.operation(reply: reply))}}", schemas: schemas)
         let text = output.modules().flatMap { $0.files.map(\.element) }.joined()
 
-        #expect(text.contains("if json.isString || json.isObject { return .any(try Shop.Part.coder.parse(json: json)) }"))
-        #expect(text.contains("if json.isNumber { return .any(try Shop.Loop.coder.parse(json: json)) }"))
+        #expect(text.contains("if json.isString || json.isObject { return .part(try Shop.Part.coder.parse(json: json)) }"))
+        #expect(text.contains("if json.isNumber { return .loop(try Shop.Loop.coder.parse(json: json)) }"))
         #expect(!text.contains("if true"))
+        #expect(text.contains("case part(Shop.Part)"))
+        #expect(!text.contains("case any("))
     }
 }
