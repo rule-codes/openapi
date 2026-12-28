@@ -39,4 +39,11 @@ extension `OpenAPI.Generator.Query.JSON Tests` {
 
         #expect(text.contains(#".minimum(2, "fields") { $0.fields.value.count }"#))
     }
+
+    @Test
+    func `the module that makes a JSON text is exported`() throws {
+        let modules = try Self.output().modules()
+
+        #expect(modules.last?.files["Exports"]?.contains("@_exported public import Form_JSON\n") == true)
+    }
 }
