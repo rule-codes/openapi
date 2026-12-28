@@ -110,6 +110,11 @@ extension OpenAPI.Generator.Layout {
         let items = Self.split(content, at: ", ")
         let hasComma = line[list.open] == "[" && items.count > 1
         var written = lines(Array(line[...list.open]), indent)
+        var indent = indent
+        if written.count == 1, let parts = member(of: written[0]) {
+            indent += 4
+            written = [parts.head, String(repeating: " ", count: indent) + parts.member]
+        }
         for (index, item) in items.enumerated() {
             written += lines(index != items.indices.last || hasComma ? item + [","] : item, indent + 4)
         }

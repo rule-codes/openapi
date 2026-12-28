@@ -120,4 +120,16 @@ extension `OpenAPI.Generator.Layout Tests` {
 
         #expect(OpenAPI.Generator.Layout(width: 56).text(text) == written)
     }
+
+    @Test
+    func `a long call on one line breaks its name as well as its arguments`() {
+        let written = """
+            try Aaaaaaaaaaaaaaa.Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.coder
+                .parse(
+                    json: json
+                )
+            """
+
+        #expect(OpenAPI.Generator.Layout(width: 56).text("try Aaaaaaaaaaaaaaa.Bbbbbbbbbbbbbbbbbbbbbbbbbbbbb.coder.parse(json: json)") == written)
+    }
 }
