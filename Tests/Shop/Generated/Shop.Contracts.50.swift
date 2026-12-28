@@ -13,18 +13,18 @@
     }
 
     extension Shop.Path.Imports {
-        public func create(_ query: ShopContracts.API.Imports.Request.CreateQuery, _ request: [ShopContracts.API.Imports.Request.CreateBody]) async throws(Shop.Failure) {
-            try await self.contract.imports.create(query, request)
-        }
-
         public func createNDJSON(_ query: ShopContracts.API.Imports.Request.CreateNDJSONQuery, _ request: [Byte]) async throws(Shop.Failure) {
             try await self.contract.imports.createNDJSON(query, request)
+        }
+
+        public func createCSV(_ query: ShopContracts.API.Imports.Request.CreateCSVQuery, _ request: [Byte]) async throws(Shop.Failure) { try await self.contract.imports.createCSV(query, request) }
+
+        public func create(_ query: ShopContracts.API.Imports.Request.CreateQuery, _ request: [ShopContracts.API.Imports.Request.CreateBody]) async throws(Shop.Failure) {
+            try await self.contract.imports.create(query, request)
         }
 
         public func createMultipart(_ query: ShopContracts.API.Imports.Request.CreateMultipartQuery, _ request: ShopContracts.API.Imports.Request.CreateMultipart) async throws(Shop.Failure) {
             try await self.contract.imports.createMultipart(query, request)
         }
-
-        public func createCSV(_ query: ShopContracts.API.Imports.Request.CreateCSVQuery, _ request: [Byte]) async throws(Shop.Failure) { try await self.contract.imports.createCSV(query, request) }
     }
 #endif
