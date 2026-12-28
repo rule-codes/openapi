@@ -270,6 +270,10 @@ import Testing
                     public init(_ value: Value) { storage = [value] }
                 }
             }
+
+            extension Shop.Indirect.Codec {
+                public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Shop.Indirect<Value> { .init(try Value.coder.parse(&input)) }
+            }
             """
         let modules = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Joined": text])])
         let counted = try #require(modules.first?.files["Routes Tests"])
@@ -280,6 +284,9 @@ import Testing
         #expect(counted.contains("Self.record(\"Shop.Encoded.Fields.shape\", expected: 1)"))
         #expect(counted.contains("Self.record(\"Shop.Joined.Fields.parse(_:)\", expected: 3)"))
         #expect(counted.contains("Self.record(\"Shop.Indirect.init(_:)\", expected: 1) { Benchmark.consume(Shop.Indirect<Swift.Int64>(1)) }"))
+        #expect(counted.contains("import Byte\n"))
+        #expect(counted.contains("import JSON\n"))
+        #expect(counted.contains("Self.record(\"Shop.Indirect.Codec.parse(_:)\", expected: 1)"))
         #expect(counted.contains("let joined: Shop.Joined<Swift.Int64> = [1, 2]"))
         #expect(counted.contains("Self.record(\"Shop.Joined.Fields.serialize(_:into:)\", expected: 0)"))
     }

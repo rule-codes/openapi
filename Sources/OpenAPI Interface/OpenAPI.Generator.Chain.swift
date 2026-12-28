@@ -165,7 +165,6 @@ extension OpenAPI.Generator.Chain {
             }
             self.names[call.key] = (trail + [name]).joined(separator: ".")
             lines.append(method(call, name, held))
-            if let builder = builder(call, name) { lines.append(builder) }
         }
         let steps = node.steps.compactMap(\.name) + node.words.map { Name($0).property }
         var replies = names.union(steps)
@@ -173,7 +172,6 @@ extension OpenAPI.Generator.Chain {
             let reply = Name.Free(reserved: replies)(name == "callAsFunction" ? "reply" : name + "Reply")
             replies.insert(reply)
             lines.append(method(call, reply, held, isWhole: true))
-            if let builder = builder(call, reply) { lines.append(builder) }
         }
         return (lines, links)
     }
@@ -199,14 +197,6 @@ extension OpenAPI.Generator.Chain {
         return ".init(" + ([("contract", "contract")] + values).map { "\(Name.argument($0.0)): \($0.1)" }.joined(separator: ", ") + ")"
     }
 
-    private func builder(_ call: Call, _ name: String) -> String? {
-        guard call.inputs.count == 1, call.inputs[0].isBuiltApart, let fields = call.inputs[0].fields else { return nil }
-        let list = fields.map(\.declaration).joined(separator: ", ")
-        let values = fields.map(\.argument).joined(separator: ", ")
-        let type = call.inputs[0].type
-        return "@inline(never)\n    private static func \(name)Request(\(list)) -> \(type) { \(type)(\(values)) }"
-    }
-
     private func method(_ call: Call, _ name: String, _ held: [Call.Parameter], isWhole: Bool = false) -> String {
         let rest = call.parameters.dropFirst(held.count)
         var parameters = rest.map { "\(Name.parameter($0.label)): \($0.type)" }
@@ -215,8 +205,7 @@ extension OpenAPI.Generator.Chain {
         if call.inputs.count == 1, let fields = call.inputs[0].fields {
             parameters += fields.map(\.declaration)
             let values = fields.map(\.argument).joined(separator: ", ")
-            let initializer = call.inputs[0].isBuiltApart ? "Self.\(name)Request" : call.inputs[0].type
-            arguments.append("\(initializer)(\(values))")
+            arguments.append("\(call.inputs[0].type)(\(values))")
         } else {
             parameters += call.inputs.map { "_ \($0.label): \($0.type)\($0.type.hasSuffix("?") ? " = nil" : "")" }
             arguments += call.inputs.map(\.label)

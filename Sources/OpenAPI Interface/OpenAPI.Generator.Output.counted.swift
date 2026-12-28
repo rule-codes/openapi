@@ -110,7 +110,8 @@ extension OpenAPI.Generator.Output {
                         name: "\(owner).Fields.shape(in:)",
                         count: 2,
                         body: "Benchmark.consume(\(owner)<Swift.Int64>.fields.shape(in: &trail))",
-                        setup: ["var trail = Form.Shape.Trail()"]
+                        setup: ["var trail = Form.Shape.Trail()"],
+                        imports: ["Form"]
                     )
                 )
                 if line.contains(".joined(by: ") { calls += joined(owner) }
@@ -130,9 +131,26 @@ extension OpenAPI.Generator.Output {
                 type = line.dropFirst("    public struct ".count).prefix { $0 != "<" && $0 != ":" }
             } else if line == "        public init(_ value: Value) { storage = [value] }" {
                 calls.append(.init(name: "\(space).\(type).init(_:)", count: 1, body: "Benchmark.consume(\(space).\(type)<Swift.Int64>(1))"))
+            } else if space.hasSuffix(".Codec"), line.hasPrefix("    public func parse(_ input: inout JSON.Span.Stream)"), line.contains("{ .init(try Value.") {
+                calls.append(parsed(space.dropLast(".Codec".count)))
             }
         }
         return calls
+    }
+
+    private static func parsed(_ owner: Substring) -> Call {
+        let statements = [
+            "let span = bytes.span",
+            "var events = JSON.Span.Stream(span)",
+            "do { Benchmark.consume(try \(owner)<Swift.Int64>.coder.parse(&events)) } catch {}",
+        ]
+        return .init(
+            name: "\(owner).Codec.parse(_:)",
+            count: 1,
+            body: ([""] + statements.map { "                " + $0 } + ["            "]).joined(separator: "\n"),
+            setup: ["let bytes = [Byte](utf8: \"1\")"],
+            imports: ["Byte", "JSON"]
+        )
     }
 
     private static func joined(_ owner: Substring) -> [Call] {
@@ -141,13 +159,15 @@ extension OpenAPI.Generator.Output {
                 name: "\(owner).Fields.parse(_:)",
                 count: 3,
                 body: "do { Benchmark.consume(try \(owner)<Swift.Int64>.fields.parse(&node)) } catch {}",
-                setup: ["var node = Form.Node.value(\"1,2\")"]
+                setup: ["var node = Form.Node.value(\"1,2\")"],
+                imports: ["Form"]
             ),
             .init(
                 name: "\(owner).Fields.serialize(_:into:)",
                 count: 0,
                 body: "do { Benchmark.consume(try \(owner)<Swift.Int64>.fields.serialize(joined, into: &node)) } catch {}",
-                setup: ["var node = Form.Node.empty", "let joined: \(owner)<Swift.Int64> = [1, 2]"]
+                setup: ["var node = Form.Node.empty", "let joined: \(owner)<Swift.Int64> = [1, 2]"],
+                imports: ["Form"]
             ),
         ]
     }
@@ -169,7 +189,7 @@ extension OpenAPI.Generator.Output {
     }
 
     private static func text(_ calls: [Call], of module: String) -> String {
-        let imports = (["Benchmark", "Testing", imported(module)] + (calls.contains { !$0.setup.isEmpty } ? ["Form"] : [])).sorted()
+        let imports = Set(calls.flatMap(\.imports)).union(["Benchmark", "Testing", imported(module)]).sorted()
         let lines = calls.map(\.text)
         var tests: [String] = []
         var rest = ArraySlice(lines)
@@ -198,12 +218,14 @@ extension OpenAPI.Generator.Output {
         let count: Int
         let body: String
         let setup: [String]
+        let imports: [String]
 
-        init(name: String, count: Int, body: String? = nil, setup: [String] = []) {
+        init(name: String, count: Int, body: String? = nil, setup: [String] = [], imports: [String] = []) {
             self.name = name
             self.count = count
             self.body = body ?? "Benchmark.consume(\(name))"
             self.setup = setup
+            self.imports = imports
         }
     }
 }
@@ -211,7 +233,8 @@ extension OpenAPI.Generator.Output {
 extension OpenAPI.Generator.Output.Call {
 
     fileprivate var text: String {
-        let record = "Self.record(\"\(name)\", expected: \(count)) { \(body) }"
+        let block = body.hasPrefix("\n") ? "{\(body)}" : "{ \(body) }"
+        let record = "Self.record(\"\(name)\", expected: \(count)) \(block)"
         guard !setup.isEmpty else { return "        \(record)\n" }
         return "        do {\n" + (setup + [record]).map { "            \($0)\n" }.joined() + "        }\n"
     }

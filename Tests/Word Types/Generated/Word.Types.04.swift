@@ -39,6 +39,7 @@
             public var other: Word.Record.Other?
             public var description: Word.Record.Description?
 
+            @inline(never)
             public init(
                 self _self: Word.Record.SelfValue,
                 init: Word.Record.Init? = nil,

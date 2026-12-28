@@ -255,18 +255,18 @@ extension `OpenAPI Interface Tests` {
         )
     }
 
-    @Test(arguments: [(properties: 32, isBuiltApart: false), (properties: 33, isBuiltApart: true)])
-    func `a request that stores more than 64 words is built outside the frame of the chain call that sends it`(
+    @Test(arguments: [(properties: 32, isLarge: false), (properties: 33, isLarge: true)])
+    func `a request that stores more than 64 words has an initializer that is not inlined into the chain call that sends it`(
         properties: Int,
-        isBuiltApart: Bool
+        isLarge: Bool
     ) throws {
         let fields = (1...properties).map { #""field\#($0)": {"type": "string"}"# }.joined(separator: ", ")
         let body = #"{"content": {"application/json": {"schema": {"type": "object", "properties": {\#(fields)}}}}}"#
         let output = try Self.output(paths: #"{"/orders": {"post": {"requestBody": \#(body), "responses": {"200": {"description": ""}}}}}"#)
         let orders = try #require(output.contracts["Path.Orders"])
-        #expect(orders.contains("@inline(never)\n    private static func createRequest(field1: String? = nil, ") == isBuiltApart)
-        #expect(orders.contains("self.contract.orders.create(Self.createRequest(field1: field1, ") == isBuiltApart)
-        #expect(orders.contains("self.contract.orders.create(Shop.API.Orders.Request.Create(field1: field1, ") != isBuiltApart)
+        #expect(orders.contains("self.contract.orders.create(Shop.API.Orders.Request.Create(field1: field1, "))
+        let contracts = try #require(output.contracts["API.Orders"])
+        #expect(contracts.contains("        @inline(never)\n        public init(field1: String? = nil, ") == isLarge)
     }
 }
 

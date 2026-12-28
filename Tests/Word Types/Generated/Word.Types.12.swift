@@ -52,6 +52,7 @@
             public var tag: Word.Tag?
             public var expands: Word.ExpandableValue<Word.String>?
 
+            @inline(never)
             public init(
                 self _self: Word.SelfValue? = nil,
                 type: Word.TypeValue? = nil,

@@ -346,7 +346,7 @@ extension OpenAPI.Generator.Contracts {
             )
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(name)"
-            inputs.append(.init(label: "query", type: type, fields: record.parameters, isBuiltApart: record.isBuiltApart))
+            inputs.append(.init(label: "query", type: type, fields: record.parameters))
             let minimums = try minimums(record.fields, of: route, &types)
             parts.append("HTTP.Query.form(\(type).self)\(minimums)")
         }
@@ -355,7 +355,7 @@ extension OpenAPI.Generator.Contracts {
             let record = try types.headers(name, draft.headers, in: "\(full).\(written.request)")
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(name)"
-            inputs.append(.init(label: "headers", type: type, fields: record.parameters, isBuiltApart: record.isBuiltApart))
+            inputs.append(.init(label: "headers", type: type, fields: record.parameters))
             parts.append("HTTP.Header.record(\(type).self)")
         }
         switch draft.body {
@@ -373,14 +373,14 @@ extension OpenAPI.Generator.Contracts {
             let record = try types.record(symbol, shape, in: "\(full).\(written.request)", encoding)
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(symbol)"
-            inputs.append(.init(label: "request", type: type, fields: record.parameters, isBuiltApart: record.isBuiltApart))
+            inputs.append(.init(label: "request", type: type, fields: record.parameters))
             parts.append(encoding.isForm ? "HTTP.Body.form(\(type).self)" : Self.json(type, as: media))
 
         case .upload(let shape, let files, let encoding, let json):
             let record = try types.upload(symbol, shape, files: files, in: "\(full).\(written.request)", encoding, json: json)
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(symbol)"
-            inputs.append(.init(label: "request", type: type, fields: record.parameters, isBuiltApart: record.isBuiltApart))
+            inputs.append(.init(label: "request", type: type, fields: record.parameters))
             parts.append("HTTP.Body.multipart(\(type).self)")
 
         case .query(let shape):
@@ -388,7 +388,7 @@ extension OpenAPI.Generator.Contracts {
             for mark in route.marks { for (_, media) in route.body { types.hold(mark.name, of: try types.schemas.shape(media.schema ?? .boolean(true))) } }
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(symbol)"
-            inputs.append(.init(label: "request", type: type, fields: record.parameters, isBuiltApart: record.isBuiltApart))
+            inputs.append(.init(label: "request", type: type, fields: record.parameters))
             let marks = route.marks.map { "\(Name.literal($0.name)): \(Name.literal($0.value))" }.joined(separator: ", ")
             parts.append("HTTP.Body.form(\(type).self, in: .dotted, marks: [\(marks.isEmpty ? ":" : marks)])")
 
@@ -406,7 +406,7 @@ extension OpenAPI.Generator.Contracts {
                 let record = try types.record(symbol, shape, in: holder, .xml)
                 written.requests.append(record.text)
                 type = "\(holder).\(symbol)"
-                inputs.append(.init(label: "request", type: type, fields: record.parameters, isBuiltApart: record.isBuiltApart))
+                inputs.append(.init(label: "request", type: type, fields: record.parameters))
             } else {
                 type = try types.type(schema, named: isRequired ? "\(symbol) body" : symbol, in: holder, .xml, &written.requests, &used)
                 inputs.append(.init(label: "request", type: isRequired ? type : type + "?", fields: nil))

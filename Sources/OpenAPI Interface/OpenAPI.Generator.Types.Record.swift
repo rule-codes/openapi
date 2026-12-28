@@ -4,7 +4,6 @@ extension OpenAPI.Generator.Types {
         let text: String
         let parameters: [Parameter]
         var fields: [Field] = []
-        var isBuiltApart = false
     }
 }
 
@@ -49,8 +48,7 @@ extension OpenAPI.Generator.Types {
                 isSensitive: field.isSensitive
             )
         }
-        text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
-        for parameter in parameters { text += "            \(parameter.assignment)\n" }
+        text += try initializer(parameters, of: shape)
         for field in fields {
             if let constant = field.constant { text += "            self.\(Name.escaped(field.name)) = .\(constant)\n" }
         }
@@ -59,8 +57,14 @@ extension OpenAPI.Generator.Types {
         text += "    }\n"
         hoist((encoding.isWritten ? [try coding(fields, of: shape, encoding)] : []) + body, into: full)
         conceal(parameters, in: full)
-        let isBuiltApart = try sizes.isBuiltApart(shape, in: owner, &loops, &schemas)
-        return Record(text: text, parameters: parameters, fields: fields, isBuiltApart: isBuiltApart)
+        return Record(text: text, parameters: parameters, fields: fields)
+    }
+
+    private mutating func initializer(_ parameters: [Parameter], of shape: Shape) throws(OpenAPI.Error) -> String {
+        var text = try sizes.isLarge(shape, in: owner, &loops, &schemas) ? "\n        @inline(never)\n" : "\n"
+        text += "        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
+        for parameter in parameters { text += "            \(parameter.assignment)\n" }
+        return text
     }
 
     private mutating func fields(
@@ -203,8 +207,7 @@ extension OpenAPI.Generator.Types {
         let parameters = all.filter { !isDefaulted($0) } + all.filter(isDefaulted)
         var text = "    public struct \(name): Hashable, Sendable, HTTP.Body.Multipart.Upload {\n"
         for parameter in parameters { text += "        public var \(parameter.property)\n" }
-        text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
-        for parameter in parameters { text += "            \(parameter.assignment)\n" }
+        text += try initializer(parameters, of: rest)
         text += "        }\n    }\n"
         var members = "    public init?(values: Values, files: [String: [\(file)]]) {\n"
         for part in parts where !part.optional && !part.isList {
@@ -239,7 +242,7 @@ extension OpenAPI.Generator.Types {
         if !typed.isEmpty { members += "\n    public static var contentTypes: [String: String] { [\(typed.joined(separator: ", "))] }\n" }
         hoist([members, values.text], into: full)
         conceal(parameters, in: full)
-        return Record(text: text, parameters: parameters, isBuiltApart: values.isBuiltApart)
+        return Record(text: text, parameters: parameters)
     }
 
     mutating func headers(
@@ -286,8 +289,7 @@ extension OpenAPI.Generator.Types {
         let list = { (texts: [String]) in "[" + texts.map(Name.literal).joined(separator: ", ") + "]" }
         var text = "    public struct \(name): Hashable, Sendable, HTTP.Header.Record {\n"
         for parameter in parameters { text += "        public var \(parameter.property)\n" }
-        text += "\n        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
-        for parameter in parameters { text += "            \(parameter.assignment)\n" }
+        text += try initializer(parameters, of: exact)
         text += "        }\n    }\n"
         var members = "    public static var names: [String] { \(list(exact.properties.names)) }\n"
         members += "    public static var lists: [String] { \(list(lists)) }\n"

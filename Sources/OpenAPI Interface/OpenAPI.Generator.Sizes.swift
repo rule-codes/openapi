@@ -21,7 +21,7 @@ extension OpenAPI.Generator.Sizes {
         try size(schema, in: owner, &loops, &schemas) > Self.limit
     }
 
-    mutating func isBuiltApart(
+    mutating func isLarge(
         _ shape: OpenAPI.Generator.Shape,
         in owner: String?,
         _ loops: inout OpenAPI.Generator.Loops,

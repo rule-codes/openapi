@@ -7,7 +7,5 @@ extension OpenAPI.Generator.Call {
         let type: String
 
         let fields: [OpenAPI.Generator.Types.Parameter]?
-
-        var isBuiltApart = false
     }
 }
