@@ -185,6 +185,7 @@ extension OpenAPI.Generator.Types {
         var rest = shape
         for file in files {
             hold(file.name, of: shape)
+            keys.insert(file.name)
             rest.properties[file.name] = nil
         }
         let filedNames = Set(files.map(\.name))
@@ -192,7 +193,7 @@ extension OpenAPI.Generator.Types {
         let values = try record("Values", rest, in: full, encoding, json: json.filter(\.value).mapValues { _ in "\(space).Encoded" })
         var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files"])
         let parts = files.map { file in
-            let name = Name.Free(reserved: labels)(Name(file.name).property)
+            let name = Name.Free(reserved: labels)(spelled(file.name))
             labels.insert(name)
             return (key: file.name, label: Name.escaped(name), optional: !file.isList && !shape.required.contains(file.name), isList: file.isList)
         }

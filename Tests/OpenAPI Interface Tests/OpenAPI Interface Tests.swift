@@ -538,6 +538,16 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `the files of a multipart body take the name the profile gives them`() throws {
+        let schema = #"{"type": "object", "properties": {"files": {"type": "array", "items": {"type": "string", "format": "binary"}}, "note": {"type": "string"}}}"#
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let output = try Self.output(paths: #"{"/files": {"post": \#(operation)}}"#, profile: .init(namespace: "Shop", properties: ["files": "pages"]))
+        let text = try #require(output.contracts["API.Files"])
+        #expect(text.contains("public init(pages: [HTTP.Body.Multipart.File] = [], note: String? = nil)"))
+        #expect(text.contains(#"parts["files"] = pages"#))
+    }
+
+    @Test
     func `a multipart body without a file returns its empty parts directly`() throws {
         let schema = #"{"type": "object", "properties": {"purpose": {"type": "string"}}}"#
         let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
