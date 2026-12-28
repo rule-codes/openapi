@@ -20,7 +20,7 @@ extension OpenAPI.Generator.Output.Placement {
 
     init(_ sizes: OpenAPI.Map<Int>, of namespace: String, within limit: Int) {
         space = namespace
-        root = namespace.filter { $0 != "." } + "Contracts"
+        root = OpenAPI.Generator.Name.bare(namespace).filter { $0 != "." } + "Contracts"
         guard let size = sizes["API"] else { return }
         var children: [String: [(name: String, element: Int)]] = [:]
         for area in sizes { if let parent = Self.parent(area.name) { children[parent, default: []].append(area) } }
@@ -60,10 +60,10 @@ extension OpenAPI.Generator.Output.Placement {
 
 extension OpenAPI.Generator.Output.Placement {
 
-    func holder(_ module: Int) -> String { module == 0 ? root : "\(root)\(module)" }
+    func holder(_ module: Int) -> String { OpenAPI.Generator.Name.quoted(module == 0 ? root : "\(root)\(module)") }
 
     func type(_ name: String, in module: Int) -> String {
-        module == 0 ? "\(root).\(name)" : holder(module) + name.dropFirst("API".count)
+        module == 0 ? "\(holder(0)).\(name)" : holder(module) + name.dropFirst("API".count)
     }
 
     func placed(_ text: some StringProtocol) -> (text: String, modules: Set<Int>) {

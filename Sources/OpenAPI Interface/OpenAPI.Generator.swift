@@ -125,7 +125,7 @@ extension OpenAPI.Generator {
         }
         let output = Output(
             namespace: profile.namespace,
-            module: profile.module ?? profile.namespace,
+            module: profile.module ?? Name.bare(profile.namespace),
             types: shared,
             contracts: own,
             apart: apart,

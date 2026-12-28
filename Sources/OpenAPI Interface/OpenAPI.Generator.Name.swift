@@ -83,6 +83,10 @@ extension OpenAPI.Generator.Name {
         name.first?.isNumber == false && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
     }
 
+    static func bare(_ name: String) -> String { name.filter { $0 != "`" } }
+
+    static func quoted(_ name: String) -> String { name.first?.isNumber == true ? "`\(name)`" : name }
+
     static func literal(_ text: String) -> String {
         "\"" + text.replacing("\\", with: "\\\\").replacing("\"", with: "\\\"") + "\""
     }

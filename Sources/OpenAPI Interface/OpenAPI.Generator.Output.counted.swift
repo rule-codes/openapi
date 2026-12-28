@@ -207,7 +207,8 @@ extension OpenAPI.Generator.Output {
     }
 
     static func imported(_ module: String) -> String {
-        String(module.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+        let name = String(module.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+        return name.first?.isNumber == true ? "_" + name.dropFirst() : name
     }
 }
 

@@ -22,6 +22,19 @@ import Testing
     }
 
     @Test
+    func `a namespace that begins with a digit names its modules bare and its holders in backticks`() throws {
+        let orders = #"{"/orders": {"get": \#(`OpenAPI Interface Tests`.operation(reply: #"{"type": "string"}"#))}}"#
+        let output = try `OpenAPI Interface Tests`.output(paths: orders, profile: .init(namespace: "`3D`.Shop"))
+        let modules = output.modules()
+
+        #expect(output.module == "3D.Shop")
+        #expect(modules.map(\.name) == ["3D Shop Types", "3D.Shop"])
+        #expect(modules.last?.files["Contracts"]?.contains("public enum `3DShopContracts` {}") == true)
+        #expect(modules.last?.files["Contracts"]?.contains("public typealias API = `3DShopContracts`.API") == true)
+        #expect(modules.last?.files["Contracts.1"]?.contains("public import _D_Shop_Types") == true)
+    }
+
+    @Test
     func `nothing has no group, and what has no size joins the next`() {
         #expect(Output.grouped([Int](), within: 1) { $0 } == [])
         #expect(Output.grouped([0, 0, 2, 0, 2], within: 1) { $0 } == [[0, 0, 2], [0, 2]])

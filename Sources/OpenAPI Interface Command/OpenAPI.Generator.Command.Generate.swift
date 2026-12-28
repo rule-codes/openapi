@@ -145,7 +145,7 @@
                     let folder = "\(sources)/\(module.name)/Generated"
                     try File.Directory(try File.Path(folder)).create.recursive()
                     for (name, text) in module.files {
-                        let path = "\(folder)/\(namespace).\(name).swift"
+                        let path = "\(folder)/\(namespace.filter { $0 != "`" }).\(name).swift"
                         let file = File(try File.Path(path))
                         stale.remove(file)
                         if try file.read.existing() != [Byte](utf8: text) { try file.write.atomic(text) }

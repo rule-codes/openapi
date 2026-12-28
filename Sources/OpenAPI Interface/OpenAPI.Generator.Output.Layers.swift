@@ -33,7 +33,7 @@ extension OpenAPI.Generator.Output.Layers {
             OpenAPI.Generator.Output.total(circle.compactMap { sizes[$0] })
         }
         for (number, group) in groups.enumerated() { for name in group.joined() { layers[name] = number } }
-        let name = namespace.split(separator: ".").joined(separator: " ") + " Types"
+        let name = OpenAPI.Generator.Name.bare(namespace).split(separator: ".").joined(separator: " ") + " Types"
         names = zip(1..., groups.dropLast()).map { "\(name) \($0.0)" } + [name]
     }
 
