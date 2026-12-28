@@ -30,6 +30,8 @@ extension OpenAPI.Generator {
 
         private var reached: Set<String> = []
 
+        private var inlined: Set<String> = []
+
         private var waiting: [(schema: String, type: String, encoding: Encoding)] = []
 
         private var encodings: [String: Encoding] = [:]
@@ -197,10 +199,12 @@ extension OpenAPI.Generator.Types {
         _ used: inout Set<String>
     ) throws(OpenAPI.Error) -> String {
         let shape = try schemas.shape(schema)
-        guard let target = OpenAPI.Generator.Schemas.reference(schema),
-            let name = OpenAPI.Components.name(of: target, in: \.schemas),
-            try isNamed(shape)
-        else {
+        guard let target = OpenAPI.Generator.Schemas.reference(schema) else {
+            return try type(shape, named: property, in: holder, encoding, &body, &used)
+        }
+        guard let name = OpenAPI.Components.name(of: target, in: \.schemas), try isNamed(shape) else {
+            guard inlined.insert("\(target)").inserted else { return Self.open(encoding) }
+            defer { inlined.remove("\(target)") }
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
         if encoding.isForm, shape.properties.isEmpty, try isText(try schemas.alternatives(shape).members) {

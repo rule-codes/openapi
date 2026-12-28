@@ -40,6 +40,19 @@ extension `OpenAPI.Generator.Property Tests` {
     }
 
     @Test(arguments: [
+        ##"{"type": "object", "additionalProperties": {"oneOf": [{"type": "number"}, {"$ref": "#/components/schemas/Tree"}]}}"##,
+        ##"{"type": "array", "items": {"oneOf": [{"type": "number"}, {"$ref": "#/components/schemas/Tree"}]}}"##,
+    ])
+    func `a map or a list that holds itself gives what it holds of itself as JSON`(schema: String) throws {
+        let body = ##"{"$ref": "#/components/schemas/Tree"}"##
+        let output = try Shop.output(paths: Self.post(body), schemas: #"{"Tree": \#(schema)}"#)
+        let text = Shop.all(output).joined()
+
+        #expect(text.contains("(JSON)"))
+        #expect(output.gaps.isEmpty)
+    }
+
+    @Test(arguments: [
         ("ARN", "arn"), ("ID", "id"), ("IPAM", "ipam"), ("TLSInfo", "tlsInfo"), ("IPv4Address", "ipv4Address"),
         ("ExecIDs", "execIds"), ("ContainerID", "containerId"), ("Name", "name"), ("container_id", "containerId"),
     ])
