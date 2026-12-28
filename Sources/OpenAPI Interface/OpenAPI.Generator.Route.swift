@@ -58,6 +58,8 @@ extension OpenAPI.Generator {
 
         let isDeprecated: Bool
 
+        let deprecation: String?
+
         let soap: Soap?
 
         var variant: String?
@@ -208,6 +210,7 @@ extension OpenAPI.Generator.Route {
             stream: stream,
             refusesSuccess: operation.extensions["x-refused-success"]?.bool == true,
             isDeprecated: operation.deprecated == true,
+            deprecation: operation.extensions["x-deprecated"]?.string,
             soap: operation.extensions["x-soap"].flatMap(Soap.init)
         )
     }

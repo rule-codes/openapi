@@ -11,6 +11,8 @@ extension OpenAPI.Generator {
 
         public var outer: String?
 
+        public var typesModule: String?
+
         public var root: OpenAPI.Path = OpenAPI.Path([])
         public var outside: [OpenAPI.Path] = []
 
@@ -80,6 +82,7 @@ extension OpenAPI.Generator.Profile {
             case "namespace": namespace = try member.text(at: place)
             case "module": profile.module = try member.text(at: place)
             case "outer": profile.outer = try member.text(at: place)
+            case "typesModule": profile.typesModule = try member.text(at: place)
             case "root": profile.root = try Self.path(member, at: place)
 
             case "outside":

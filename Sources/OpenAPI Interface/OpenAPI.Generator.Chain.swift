@@ -241,7 +241,8 @@ extension OpenAPI.Generator.Chain {
             case ""?: "_ = \(sent)"
             default: "\(sent).body"
             }
-        let mark = call.route.isDeprecated ? "@available(*, deprecated, message: \"The description marks this call as deprecated.\")\n    " : ""
+        let reason = call.route.deprecation ?? (call.route.isDeprecated ? "The description marks this call as deprecated." : nil)
+        let mark = reason.map { "@available(*, deprecated, message: \(Name.literal($0)))\n    " } ?? ""
         return "\(mark)public func \(Name.escaped(name))(\(list)) async throws(\(failure))\(body ?? call.answer.result) { \(statement) }"
     }
 }

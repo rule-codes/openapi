@@ -29,6 +29,15 @@ extension `OpenAPI.Generator.Layout Tests` {
             """
         ),
         (
+            "public func get(id: String, by: String) async throws(Shop.Customer.Feedback.Failure) -> Reply {",
+            """
+            public func get(
+                id: String,
+                by: String
+            ) async throws(Shop.Customer.Feedback.Failure) -> Reply {
+            """
+        ),
+        (
             #"if json.isObject && Shop.has(json, ["first, (one)", "second \"[two]\"", "third, and last"]) {"#,
             #"""
             if json.isObject

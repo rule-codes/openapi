@@ -52,6 +52,8 @@ extension OpenAPI.Generator {
 
         var outer: String?
 
+        var typesModule: String?
+
         var addressed: OpenAPI.Map<String>
 
         var marked: OpenAPI.Map<String>

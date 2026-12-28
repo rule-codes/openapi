@@ -63,6 +63,14 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a call with a text on its removal is marked with that text`() throws {
+        let old = Self.operation(reply: #"{"type": "string"}"#, #""x-deprecated": "Gone on \"1 May\". Use items.", "#)
+        let output = try Self.output(paths: #"{"/orders": {"get": \#(old)}}"#)
+
+        #expect(try #require(output.contracts["Path.Orders"]).contains("@available(*, deprecated, message: \"Gone on \\\"1 May\\\". Use items.\")\n    public func get("))
+    }
+
+    @Test
     func `members of a union that pass the same test are read in turn`() throws {
         let reply = ##"{"anyOf": [{"$ref": "#/components/schemas/Full"}, {"$ref": "#/components/schemas/Short"}]}"##
         let schemas = """
@@ -1451,6 +1459,13 @@ extension `OpenAPI Interface Tests` {
         let paths = "{\"/items\": {\"get\": \(Self.operation())}}"
         let profile = OpenAPI.Generator.Profile(namespace: "Shop", module: "Shop API")
         #expect(try Self.output(paths: paths, profile: profile).modules().map(\.name) == ["Shop Types", "Shop API"])
+    }
+
+    @Test
+    func `the profile names the module of the types where a word of the namespace is written apart`() throws {
+        let paths = "{\"/items\": {\"get\": \(Self.operation())}}"
+        let profile = OpenAPI.Generator.Profile(namespace: "Market.BookShop", module: "Market Book Shop", typesModule: "Market Book Shop Types")
+        #expect(try Self.output(paths: paths, profile: profile).modules().map(\.name) == ["Market Book Shop Types", "Market Book Shop"])
     }
 
     @Test

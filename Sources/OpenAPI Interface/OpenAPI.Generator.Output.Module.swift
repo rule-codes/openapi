@@ -16,7 +16,7 @@ extension OpenAPI.Generator.Output {
 
     func modules(files limit: Int, types: Int, contracts size: Int, calls: Int = 400_000) -> [Module] {
         let declarer = namespace.contains(".") ? nil : outer.map(Self.imported)
-        let layers = Layers(self.types, of: namespace, declaredBy: declarer, within: types)
+        let layers = Layers(self.types, of: namespace, declaredBy: declarer, named: typesModule, within: types)
         let scope = scope
         let lower = layers.names.map(Self.imported)
         let contracts = apart(over: size / 2)

@@ -80,6 +80,9 @@ extension OpenAPI.Generator.Layout {
             }
             list = parameters
         }
+        if line[..<list.open].suffix(6) == ["t", "h", "r", "o", "w", "s"], let parameters = groups.first, parameters.open + 1 < parameters.close {
+            list = parameters
+        }
         let content = Array(line[(list.open + 1)..<list.close])
         let choices = Self.split(content, at: " || ")
         if choices.count > 1 {

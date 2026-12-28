@@ -16,7 +16,7 @@ extension OpenAPI.Generator.Output {
 
 extension OpenAPI.Generator.Output.Layers {
 
-    init(_ types: OpenAPI.Map<String>, of namespace: String, declaredBy module: String? = nil, within limit: Int) {
+    init(_ types: OpenAPI.Map<String>, of namespace: String, declaredBy module: String? = nil, named last: String? = nil, within limit: Int) {
         space = namespace
         declarer = module
         support = OpenAPI.Generator.Scope.declared(in: types["Support"] ?? "")
@@ -33,7 +33,7 @@ extension OpenAPI.Generator.Output.Layers {
             OpenAPI.Generator.Output.total(circle.compactMap { sizes[$0] })
         }
         for (number, group) in groups.enumerated() { for name in group.joined() { layers[name] = number } }
-        let name = OpenAPI.Generator.Name.bare(namespace).split(separator: ".").joined(separator: " ") + " Types"
+        let name = last ?? OpenAPI.Generator.Name.bare(namespace).split(separator: ".").joined(separator: " ") + " Types"
         names = zip(1..., groups.dropLast()).map { "\(name) \($0.0)" } + [name]
     }
 
