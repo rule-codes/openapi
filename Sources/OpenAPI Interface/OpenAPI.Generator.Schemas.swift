@@ -93,12 +93,28 @@ extension OpenAPI.Generator.Schemas {
         shape.formats = formats
         if let parts = Self.parts(schema) {
             if shape.kinds == nil { shape.kinds = [.object] }
-            for part in parts { shape.add(try self.shape(part)) }
+            for part in parts {
+                var added = try self.shape(part)
+                try join(&added, to: shape)
+                shape.add(added)
+            }
         }
         try distribute(&shape)
         if let origins = sources[schema] { shape.origins = origins }
         if !shape.properties.isEmpty || shape.groups.count > 1 { try fold(&shape, within: []) }
         return shape
+    }
+
+    private mutating func join(_ added: inout OpenAPI.Generator.Shape, to shape: OpenAPI.Generator.Shape) throws(OpenAPI.Error) {
+        for (name, held) in shape.properties {
+            guard let property = added.properties[name], property != held else { continue }
+            let (before, after) = (try self.shape(held), try self.shape(property))
+            guard !after.properties.isEmpty, before.properties.contains(where: { after.properties[$0.name] == nil }) else { continue }
+            var keywords: [JSON_Schema.Keyword] = [.allOf([held, property])]
+            let (heldMayBeNull, propertyMayBeNull) = (try nullable(held), try nullable(property))
+            if heldMayBeNull || propertyMayBeNull { keywords.append(.type(.any([.object, .null]))) }
+            added.properties[name] = .object(JSON_Schema.Object(keywords))
+        }
     }
 
     private mutating func distribute(_ shape: inout OpenAPI.Generator.Shape) throws(OpenAPI.Error) {

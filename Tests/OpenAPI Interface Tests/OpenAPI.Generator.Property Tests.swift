@@ -39,6 +39,21 @@ extension `OpenAPI.Generator.Property Tests` {
         #expect(output.gaps.isEmpty)
     }
 
+    @Test
+    func `an object that two parts both describe has the properties of each`() throws {
+        let body = ##"{"allOf": [{"$ref": "#/components/schemas/Extra"}, {"$ref": "#/components/schemas/Base"}]}"##
+        let schemas = ##"""
+            {"Extra": {"type": "object", "properties": {"detail": {"type": "object", "properties": {"count": {"type": "integer"}}}}},
+             "Base": {"type": "object", "properties": {"detail": {"type": "object", "properties": {"label": {"type": "string"}}}}}}
+            """##
+        let output = try Shop.output(paths: Self.post(body), schemas: schemas)
+        let text = Shop.all(output).joined()
+
+        #expect(text.contains("public var count: Int64?"))
+        #expect(text.contains("public var label: String?"))
+        #expect(output.gaps.isEmpty)
+    }
+
     @Test(arguments: [
         ##"{"type": "object", "additionalProperties": {"oneOf": [{"type": "number"}, {"$ref": "#/components/schemas/Tree"}]}}"##,
         ##"{"type": "array", "items": {"oneOf": [{"type": "number"}, {"$ref": "#/components/schemas/Tree"}]}}"##,
