@@ -28,6 +28,7 @@ extension OpenAPI.Generator.Profile {
         if !decimals.isEmpty {
             described = try Self.stating("format", "decimal", described, decimals.map { $0.tokens[...] }, at: JSON_Schema.Location())
         }
+        described = Self.expanded(described, of: described)
         return Self.unwrapped(Self.inherited(described))
     }
 

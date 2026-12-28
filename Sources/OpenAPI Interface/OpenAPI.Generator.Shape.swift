@@ -127,7 +127,7 @@ extension OpenAPI.Generator.Shape {
     }
 
     mutating func add(_ part: Self) {
-        for (name, schema) in part.properties { properties[name] = schema }
+        for (name, schema) in part.properties { properties[name] = properties[name].map { Self.restated($0, by: schema) } ?? schema }
         required += part.required
         isSensitive = isSensitive || part.isSensitive
         minimumItems = minimumItems ?? part.minimumItems
@@ -138,5 +138,6 @@ extension OpenAPI.Generator.Shape {
         others += groups
         if let kinds = part.kinds, kinds != [.object] { self.kinds = kinds }
         if additional == nil { additional = part.additional }
+        if let part = part.items { items = items.map { Self.restated($0, by: part) } ?? part }
     }
 }

@@ -58,3 +58,13 @@ extension `OpenAPI.Generator.Word Tests` {
         #expect(text.contains("public var realm: Shop.Path.Realm.Roles.Realm { .init(contract: contract, realmHeld: realmHeld) }"))
     }
 }
+
+extension `OpenAPI.Generator.Word Tests` {
+
+    @Test
+    func `a path word that would name the router of the contract is given Value`() throws {
+        let output = try Shop.output(paths: #"{"/api/router": {"get": \#(Shop.operation())}}"#)
+
+        #expect(output.record.operations["GET /api/router"] == "api.routerValue.get()")
+    }
+}

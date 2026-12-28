@@ -101,6 +101,35 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `a reference that points inside a component is replaced by what it points at`() throws {
+        let profile = try Self.profile(#"{"namespace": "Shop"}"#)
+        let described = try profile.description(
+            try Self.value(
+                ##"""
+                {"components": {"schemas": {
+                  "a/b": {"allOf": [{"type": "object"}, {"type": "string"}]},
+                  "order": {"$ref": "#/components/schemas/a~1b/allOf/1", "description": "kept"},
+                  "item": {"$ref": "#/components/schemas/a~1b"},
+                  "loop": {"items": {"$ref": "#/components/schemas/loop/items"}}}}}
+                """##
+            )
+        )
+
+        #expect(
+            described
+                == (try Self.value(
+                    ##"""
+                    {"components": {"schemas": {
+                      "a/b": {"allOf": [{"type": "object"}, {"type": "string"}]},
+                      "order": {"type": "string", "description": "kept"},
+                      "item": {"$ref": "#/components/schemas/a~1b"},
+                      "loop": {"items": {"$ref": "#/components/schemas/loop/items"}}}}}
+                    """##
+                ))
+        )
+    }
+
+    @Test
     func `two descriptions that give one name two values are refused`() throws {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop")
         #expect(throws: OpenAPI.Error.self) {

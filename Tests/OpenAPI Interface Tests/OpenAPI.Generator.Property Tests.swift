@@ -54,6 +54,28 @@ extension `OpenAPI.Generator.Property Tests` {
         #expect(output.gaps.isEmpty)
     }
 
+    @Test
+    func `a later part that says more of a property without its type adds to it`() throws {
+        let body = ##"""
+            {"allOf": [
+             {"type": "object", "properties": {"path": {"type": "object", "properties": {
+               "kind": {"type": "string"},
+               "sets": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}}}}}}}},
+             {"type": "object", "properties": {"path": {"properties": {
+               "kind": {"description": "the kind"},
+               "sets": {"items": {"properties": {"rank": {"type": "integer"}}}}}}}},
+             {"type": "object", "properties": {"path": {"allOf": [{"type": "object", "properties": {"moved": {"type": "boolean"}}}]}}}]}
+            """##
+        let output = try Shop.output(paths: Self.post(body))
+        let text = Shop.all(output).joined()
+
+        #expect(text.contains("public var kind: String?"))
+        #expect(text.contains("public var id: String?"))
+        #expect(text.contains("public var rank: Int64?"))
+        #expect(text.contains("public var moved: Bool?"))
+        #expect(output.gaps.map { "\($0)" } == [])
+    }
+
     @Test(arguments: [
         ##"{"type": "object", "additionalProperties": {"oneOf": [{"type": "number"}, {"$ref": "#/components/schemas/Tree"}]}}"##,
         ##"{"type": "array", "items": {"oneOf": [{"type": "number"}, {"$ref": "#/components/schemas/Tree"}]}}"##,

@@ -29,7 +29,7 @@ extension OpenAPI.Generator.Name.Clash {
 
     private static let members: Set<String> = ["cases", "embed", "folds", "prisms", "product"]
 
-    private static let declared: Set<String> = ["self", "type", "protocol", "swift", "interface"]
+    private static let declared: Set<String> = ["self", "type", "protocol", "swift", "interface", "router"]
 
     private static let primary: Set<String> = ["application", "failure", "input", "output", "primary"]
 

@@ -163,6 +163,8 @@ So a body that the server takes as one value or as a list, while the description
 
 The type is then an enumeration with the cases `createScoreRequest`, `list` and `other`, and a call takes either. Where the description states the list in the operation itself and not as a component, the same members are corrected at `paths`, the path, the method, `requestBody`, `content`, the media type and `schema`.
 
+A `$ref` that points inside a component, such as `#/components/schemas/Order/allOf/0`, is replaced by a copy of what it points at.
+
 Where a correction gives other content to a schema that is a `$ref`, the content takes the place of the reference. Wording beside a reference (`description`, `title`, `x-sensitive`, `xml` and the like) leaves the reference in place, and `nullable` alone beside one is refused, since only the schema it refers to can say that.
 
 A schema that is nothing but an `allOf` of one `$ref`, beside wording, is that reference: so a description can say something about a field without its type being copied there, and a type that holds others of its own kind is written once.
@@ -346,7 +348,7 @@ Only these words get another name, with `Value` after it:
 | `call`, `coproduct`, `embedding`, `model`, `offered`, `product`, `structure` | a call, an area | `@Interface` declares `Call`, `Coproduct`, `Embedding`, `Model`, `Offered`, `Product` and `Structure`, and the property `product` |
 | `cases`, `folds`, `prisms` | a call, an area | `@Interface` gives `Coproduct` the members `cases`, `folds` and `prisms` |
 | `embed` | a call, an area | `@Interface` gives `Embedding` the property `embed` |
-| `self`, `type`, `protocol`, `swift`, `interface` | a call, an area | the type of the call or area would be `Self`, `Type`, `Protocol`, `Swift` or `Interface`; the last is the contract's own protocol |
+| `self`, `type`, `protocol`, `swift`, `interface`, `router` | a call, an area | the type of the call or area would be `Self`, `Type`, `Protocol`, `Swift`, `Interface` or `Router`; `Interface` is the contract's own protocol, and `Router` the router of `HTTP.Routable` |
 | `any` | a call | `@Interface` refuses the type `Any` for a call |
 | `application`, `failure`, `input`, `output`, `primary`, and for a call `request` | beside a call that has no name of its own, as `run(id)` | `@Interface` then declares `Application`, `Failure`, `Input`, `Output`, `Primary` and `Request` |
 
