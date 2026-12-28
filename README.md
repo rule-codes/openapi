@@ -211,7 +211,7 @@ Some vendors answer a call with status 200 and an error as the body, as Amazon S
 
 ### Streamed replies
 
-Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl` and their other spellings), or as the messages of Amazon's event streams (`application/vnd.amazon.eventstream`), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
+Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl`, `application/stream+json` and their other spellings), or as the messages of Amazon's event streams (`application/vnd.amazon.eventstream`), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
 
 ```swift
 let whole = try await openai.chat.completions.create(messages: messages, model: model)

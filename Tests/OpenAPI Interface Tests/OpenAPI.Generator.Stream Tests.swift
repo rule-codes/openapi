@@ -47,7 +47,7 @@ extension `OpenAPI.Generator.Stream Tests` {
 
 extension `OpenAPI.Generator.Stream Tests` {
 
-    @Test(arguments: [("text/event-stream", "events"), ("application/x-ndjson", "lines"), ("application/jsonl", "lines")])
+    @Test(arguments: [("text/event-stream", "events"), ("application/x-ndjson", "lines"), ("application/jsonl", "lines"), ("application/stream+json", "lines")])
     func `a reply the description also offers as a stream is a second call`(type: String, kind: String) throws {
         let output = try Self.output(#"{"/chat": \#(Self.post(Self.media(type, Self.part) + ", " + Self.whole))}"#)
         let text = Self.text(output)

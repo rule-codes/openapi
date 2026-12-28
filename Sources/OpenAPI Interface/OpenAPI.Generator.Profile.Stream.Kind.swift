@@ -20,7 +20,7 @@ extension OpenAPI.Generator.Profile.Stream.Kind {
 
     private static let lined: Set<String> = [
         "application/x-ndjson", "application/ndjson", "application/jsonl", "application/x-jsonl", "application/jsonlines",
-        "application/x-jsonlines",
+        "application/x-jsonlines", "application/stream+json",
     ]
 
     init?(media type: String) {
