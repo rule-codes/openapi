@@ -345,7 +345,7 @@ extension OpenAPI.Generator.Route {
         _ document: OpenAPI.Document
     ) throws(OpenAPI.Error) -> String? {
         for (_, response) in try successes(operation, document) {
-            guard let type = response.content?.map(\.name).first(where: { $0.contains("json") }) else { continue }
+            guard let type = response.content?.lazy.map(\.name).first(where: { $0.contains("json") }) else { continue }
             let essence = type.prefix { $0 != ";" }
             return essence.contains("/vnd.") ? String(essence) : nil
         }

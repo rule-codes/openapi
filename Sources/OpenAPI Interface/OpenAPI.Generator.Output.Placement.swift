@@ -41,7 +41,7 @@ extension OpenAPI.Generator.Output.Placement {
         _ limit: Int
     ) -> Unit {
         let below = (children[name] ?? []).map { cut($0.name, $0.element, children, limit) }
-        var unit = Unit(names: [name], size: size, level: below.map(\.level).max() ?? 0)
+        var unit = Unit(names: [name], size: size, level: below.lazy.map(\.level).max() ?? 0)
         let whole = OpenAPI.Generator.Output.total(([unit] + below).lazy.map(\.size))
         guard !below.isEmpty, whole > limit else {
             for child in below { unit.names += child.names }

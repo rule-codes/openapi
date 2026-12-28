@@ -103,7 +103,7 @@
             try Self.write(OpenAPI.Generator.Output.counted(modules), of: namespace, to: counts, over: counted)
             if let text = output.documentation { try Self.write(text, to: documentation) }
             try save(output.record)
-            print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.flatMap(\.files).count) files")
+            print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.lazy.flatMap(\.files).count) files")
             for gap in output.gaps { print(gap) }
             for operation in output.doubtful {
                 print("a name to look at: \(operation) is get, but its reply looks like a list: name it list in the profile, or keep it")

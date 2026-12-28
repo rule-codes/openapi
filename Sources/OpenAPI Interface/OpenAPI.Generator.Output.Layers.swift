@@ -87,7 +87,7 @@ extension OpenAPI.Generator.Output.Layers {
         var leveled: [(level: Int, first: String, circle: [String])] = []
         for (first, circle) in circles.reversed() {
             let below = Set(circle.compactMap { graph[$0] }.joined()).subtracting(circle)
-            let level = below.compactMap { levels[$0] }.max().map { $0 + 1 } ?? 0
+            let level = below.lazy.compactMap { levels[$0] }.max().map { $0 + 1 } ?? 0
             for name in circle { levels[name] = level }
             leveled.append((level, first, circle))
         }

@@ -167,7 +167,7 @@ extension OpenAPI.Generator.Support {
         var lengths: [String] = []
         var fixed = 0
         while !rest.isEmpty {
-            let next = values.compactMap { value in rest.ranges(of: value.placeholder).first.map { ($0, value.local) } }
+            let next = values.lazy.compactMap { value in rest.ranges(of: value.placeholder).first.map { ($0, value.local) } }
                 .min { $0.0.lowerBound < $1.0.lowerBound }
             let text = String(rest[..<(next?.0.lowerBound ?? rest.endIndex)])
             if !text.isEmpty {
