@@ -38,7 +38,8 @@ extension OpenAPI.Generator.Layout {
 
     private func lines(_ line: [Character], _ indent: Int) -> [String] {
         let whole = String(repeating: " ", count: indent) + String(line)
-        guard indent + line.count + (line.last == "}" ? 1 : 0) > width else { return [whole] }
+        let isList = line.first == "[" && line.last == "]"
+        guard indent + line.count + (line.last == "}" || isList ? 1 : 0) > width else { return [whole] }
         let groups = Self.groups(line)
         if let block = groups.last, line[block.open] == "{", line.indices.last == block.close, block.open + 1 < block.close {
             let body = Self.trimmed(line[(block.open + 1)..<block.close])

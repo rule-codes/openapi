@@ -9,6 +9,15 @@ extension `OpenAPI.Generator.Layout Tests` {
     @Test(arguments: [
         ("    func a(b: C) {}", "    func a(b: C) {}"),
         (
+            #"["aaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbb"]"#,
+            #"""
+            [
+                "aaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "bbbbbbbbbbbbbbbbbbbbbbbbbb",
+            ]
+            """#
+        ),
+        (
             "public func create(name: String, tags: [String: String]) async throws(F) -> R { try await contract.create(name: name, tags: tags) }",
             """
             public func create(
