@@ -242,6 +242,19 @@ import Testing
         #expect(counted[0].files["Routes Tests"]?.contains("expected: 6)") == true)
     }
 
+    @Test
+    func `a reply of bytes counts the long words of its media type`() {
+        let text = """
+            extension Shop.Orders: HTTP.Operation {
+                public static var reply: HTTP.Reply.Answer<HTTP.Reply.Octets, Shop.Failure.Refusal> {
+                    .init(HTTP.Reply.Octets(type: "application", subtype: "vnd.apache.arrow.stream"), or: Shop.Failure.refusal)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        #expect(counted.first?.files["Routes Tests"]?.contains("Shop.Orders.reply\", expected: 1)") == true)
+    }
+
     @Test(arguments: [
         (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "merge-patch+json")"#, 3),
         (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "vnd.shop+json")"#, 2),

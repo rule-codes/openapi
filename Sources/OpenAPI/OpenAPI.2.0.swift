@@ -367,7 +367,7 @@ extension OpenAPI.`2.0` {
         var schema = OpenAPI.`2.0`.Object()
         let keywords = [
             "type", "format", "items", "enum", "default", "maximum", "exclusiveMaximum", "minimum", "exclusiveMinimum",
-            "maxLength", "minLength", "pattern", "maxItems", "minItems", "uniqueItems", "multipleOf", "x-nullable",
+            "maxLength", "minLength", "pattern", "maxItems", "minItems", "uniqueItems", "multipleOf", "x-nullable", "x-sensitive",
         ]
         for name in keywords {
             if let value = parameter.take(name) { schema[name] = value }

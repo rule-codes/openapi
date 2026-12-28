@@ -428,6 +428,16 @@ extension `OpenAPI.2.0 Tests` {
     }
 
     @Test
+    func `a parameter that may stand in no log keeps that in its schema`() throws {
+        let key: IETF.RFC.`8259`.Value = ["name": "X-Key", "in": "header", "type": "string", "x-sensitive": true]
+        let document = try OpenAPI.Document([
+            "swagger": "2.0", "info": ["title": "Shop", "version": "1"], "paths": ["/": ["get": ["parameters": [key], "responses": [:]]]],
+        ])
+        let parameter = try #require(document.paths?.items["/"]?.operations[.get]?.parameters?.first)
+        #expect(try document.resolve(parameter, in: \.parameters).schema?.value["x-sensitive"] == true)
+    }
+
+    @Test
     func `the property that x-ms-text names is the element's text`() throws {
         let document = try OpenAPI.Document([
             "swagger": "2.0", "info": ["title": "Shop", "version": "1"], "paths": [:],

@@ -77,6 +77,7 @@ extension OpenAPI.Generator.Output {
         var replies: [(name: String, count: Int)] = []
         var owner = ""
         var isMarkup = false
+        var isReply = false
         var reply = ""
         for line in lines {
             if line.hasPrefix("extension ") {
@@ -84,11 +85,13 @@ extension OpenAPI.Generator.Output {
             } else if line.contains(" static var reply: ") {
                 isMarkup = line.contains(" static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<")
                 reply = ""
-            } else if isMarkup, line == "    }" {
-                isMarkup = false
-                let count = reply.contains("XML.Coder(XML.Member(") ? enveloped(reply) : reply.contains("within: ") ? 5 : 0
+                isReply = true
+            } else if isReply, line == "    }" {
+                isReply = false
+                let coded = reply.contains("XML.Coder(XML.Member(") ? enveloped(reply) : reply.contains("within: ") ? 5 : 0
+                let count = isMarkup ? coded : reply.contains("HTTP.Reply.Octets(type: ") ? words(reply) : 0
                 if count > 0 { replies.append((owner + ".reply", count)) }
-            } else if isMarkup {
+            } else if isReply {
                 reply += line
             }
         }
@@ -179,7 +182,11 @@ extension OpenAPI.Generator.Output {
 
     private static func media(_ part: some StringProtocol) -> Int {
         guard part.contains("HTTP.Body.") else { return 0 }
-        return part.split(separator: "type: \"").dropFirst().count { $0.prefix { $0 != "\"" }.utf8.count > 15 }
+        return words(part)
+    }
+
+    private static func words(_ part: some StringProtocol) -> Int {
+        part.split(separator: "type: \"").dropFirst().count { $0.prefix { $0 != "\"" }.utf8.count > 15 }
     }
 
     private static func enveloped(_ text: some StringProtocol) -> Int {
