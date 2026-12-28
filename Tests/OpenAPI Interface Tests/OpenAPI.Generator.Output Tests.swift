@@ -242,11 +242,11 @@ import Testing
         #expect(counted[0].files["Routes Tests"]?.contains("expected: 6)") == true)
     }
 
-    @Test
-    func `a reply of bytes counts the long words of its media type`() {
+    @Test(arguments: [" ", "\n        "])
+    func `a reply of bytes counts the long words of its media type, also where its type stands on lines of its own`(space: String) {
         let text = """
             extension Shop.Orders: HTTP.Operation {
-                public static var reply: HTTP.Reply.Answer<HTTP.Reply.Octets, Shop.Failure.Refusal> {
+                public static var reply:\(space)HTTP.Reply.Answer<HTTP.Reply.Octets, Shop.Failure.Refusal> {
                     .init(HTTP.Reply.Octets(type: "application", subtype: "vnd.apache.arrow.stream"), or: Shop.Failure.refusal)
                 }
             }

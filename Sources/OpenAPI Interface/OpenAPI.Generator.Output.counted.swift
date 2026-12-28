@@ -82,7 +82,7 @@ extension OpenAPI.Generator.Output {
         for line in lines {
             if line.hasPrefix("extension ") {
                 owner = String(line.dropFirst("extension ".count).prefix { $0 != ":" })
-            } else if line.contains(" static var reply: ") {
+            } else if line.contains(" static var reply:") {
                 isMarkup = line.contains(" static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<")
                 reply = ""
                 isReply = true
