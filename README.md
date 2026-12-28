@@ -52,6 +52,12 @@ reply.status           // the status the vendor answered with
 
 A header that the description gives through `content` in JSON, of a request or of a reply, is a value of the type its schema names. It is written as JSON in ASCII alone, with every other character as `\uXXXX`, and read from JSON. In the arguments of a tool or a command line it is the text of that JSON. A header whose `content` is not JSON is left out, and `coverage` lists it as `header without a type` or `reply header without a type`.
 
+A query parameter that the description gives through `content` in JSON, such as `filter={"state":"open"}`, is a `JSON.Text` of the type its schema names, and a list there is one parameter that holds a JSON list. The vendor's package takes `form` with the trait `JSON`:
+
+```swift
+let orders = try await shop.orders.list(filter: .init(.init(state: "open")), fields: .init(["id"]))
+```
+
 The contract's own function always gives the whole reply, an `HTTP.Reply.Message` of http-router. An operation that states no success but a redirect (302, 303 and so on, not 304) gives that reply, so `authorize.getReply()` holds its `Location`; where the client follows redirects by itself, the reply has the status of what it led to and no `Location`. Content described with the redirect is the body of what it leads to: it is optional, since only a client that follows gets it. A redirect beside a success is not read, unless its response states `"x-success": true`: it then is a status of the reply beside the others, as for the 308 with which a resumable upload answers a part that is not the last. A header the description requires is not optional, and a reply without it is unreadable. Where a status such as 204 has no body, the body is optional; where statuses have different bodies, it is an enumeration with a case per status. The media type of a reply is no header of it where the description states it; where a reply that declares `Content-Type` states a range such as `*/*`, or no content, as for a HEAD, only the reply knows it, and the header is given as any other. A profile leaves headers out by name with `"omitted"`, of requests and of replies, and `coverage` lists each declared header that is neither written nor left out.
 
 An operation the description marks as `deprecated` is a deprecated call in the chain of calls, so the compiler warns who uses it. The contract's own function carries no mark.

@@ -263,7 +263,7 @@ extension OpenAPI.Generator.Contracts {
     private static func query(_ route: Route) -> OpenAPI.Generator.Shape? {
         var shape = OpenAPI.Generator.Shape(kinds: [.object])
         for parameter in route.parameters where parameter.place == .query {
-            shape.properties[parameter.name] = parameter.schema ?? .object(JSON_Schema.Object([.type(.one(.string))]))
+            shape.properties[parameter.name] = parameter.schema ?? parameter.json ?? .object(JSON_Schema.Object([.type(.one(.string))]))
             if parameter.required == true { shape.required.append(parameter.name) }
         }
         return shape.properties.isEmpty ? nil : shape
@@ -274,13 +274,16 @@ extension OpenAPI.Generator.Contracts {
         let acts = Self.removes(route)
         for field in fields {
             let joined = field.type.hasPrefix("\(profile.namespace).Joined<")
-            guard joined || field.type.hasPrefix("[") && !field.type.hasPrefix("[String: ") else { continue }
-            let schema = route.parameters.first { $0.place == .query && $0.name == field.key }?.schema
+            let wrapped = field.type.hasPrefix("JSON.Text<")
+            let type = wrapped ? field.type.dropFirst("JSON.Text<".count) : field.type[...]
+            guard joined || type.hasPrefix("[") && !type.hasPrefix("[String: ") else { continue }
+            let parameter = route.parameters.first { $0.place == .query && $0.name == field.key }
+            let schema = parameter?.schema ?? parameter?.json
             var stated: Int?
             if let schema { stated = try types.schemas.minimumItems(schema) }
             let least = max(stated ?? 0, acts ? 1 : 0)
             guard least > 0 else { continue }
-            let list = "$0.\(Name.escaped(field.name))\(field.optional ? "?" : "")\(joined ? ".elements" : "").count"
+            let list = "$0.\(Name.escaped(field.name))\(field.optional ? "?" : "")\(joined ? ".elements" : wrapped ? ".value" : "").count"
             written += ".minimum(\(least), \(Name.literal(field.key))) { \(list) }"
         }
         return written
@@ -342,7 +345,8 @@ extension OpenAPI.Generator.Contracts {
                 query,
                 in: "\(full).\(written.request)",
                 OpenAPI.Generator.Encoding(asked.map(\.style)),
-                joined: joined
+                joined: joined,
+                json: Dictionary(uniqueKeysWithValues: asked.filter { $0.json != nil }.map { ($0.name, "JSON.Text") })
             )
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(name)"
@@ -496,7 +500,7 @@ extension OpenAPI.Generator.Contracts {
         let route = draft.route
         var written: [(place: String, schema: JSON_Schema?)] = []
         for parameter in route.parameters where parameter.place == .query {
-            written.append(("query.\(parameter.name)", parameter.schema))
+            written.append(("query.\(parameter.name)", parameter.schema ?? parameter.json))
         }
         switch draft.body {
         case .record(_, _, let media), .value(_, let media): written.append(("request", route.body[media]?.schema))
