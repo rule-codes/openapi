@@ -110,6 +110,16 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `a reference alone in an allOf is the same as the reference itself when descriptions are joined`() throws {
+        let profile = try Self.profile(#"{"namespace": "Shop", "also": ["more.json"]}"#)
+        let described = try profile.description(
+            try Self.value(##"{"paths": {}, "components": {"schemas": {"all": {"items": {"$ref": "#/a"}}}}}"##),
+            with: [try Self.value(##"{"paths": {}, "components": {"schemas": {"all": {"items": {"allOf": [{"$ref": "#/a"}, {}]}}}}}"##)]
+        )
+        #expect(described == (try Self.value(##"{"paths": {}, "components": {"schemas": {"all": {"items": {"$ref": "#/a"}}}}}"##)))
+    }
+
+    @Test
     func `what a correction takes out is taken out of each description before they are joined`() throws {
         let profile = try Self.profile(
             #"{"namespace": "Shop", "also": ["more.json"], "corrections": {"paths": {"/any": null}}}"#

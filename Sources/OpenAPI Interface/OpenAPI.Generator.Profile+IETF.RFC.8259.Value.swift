@@ -221,7 +221,8 @@ extension OpenAPI.Generator.Profile {
             if descends {
                 object[member.key] = try joined(held, member.value, at: place, depth: depth + 1)
             } else {
-                guard Self.agree(held, member.value, areNames: false) else { throw .unexpected(member.value, at: place) }
+                guard Self.agree(Self.unwrapped(held), Self.unwrapped(member.value), areNames: false)
+                else { throw .unexpected(member.value, at: place) }
             }
         }
         return .object(object)
