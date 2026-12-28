@@ -64,6 +64,13 @@ extension `OpenAPI.Generator.Layout Tests` {
             """
         ),
         (
+            #"case currentPeriodAutomaticSettings = "current_period.automatic_settings""#,
+            #"""
+            case currentPeriodAutomaticSettings =
+                "current_period.automatic_settings"
+            """#
+        ),
+        (
             "writing: { (value: Shop.Reply, status: Status) throws(Failure) in",
             """
             writing: {

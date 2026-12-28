@@ -65,6 +65,10 @@ extension OpenAPI.Generator.Layout {
             let head = isWhole ? [String(whole.dropLast(2))] : lines(sides[0] + [":"], indent) + lines(type, indent + 4)
             return isOpen ? head + lines(["{"], indent) : head
         }
+        let value = Self.split(line, at: " = ")
+        if value.count == 2, line.starts(with: "case ") {
+            return lines(value[0] + [" ", "="], indent) + lines(value[1], indent + 4)
+        }
         guard var list = widest else { return [whole] }
         let arrow = Self.split(line, at: " -> ")
         if arrow.count == 2, list.open > arrow[0].count {
