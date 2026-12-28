@@ -371,7 +371,9 @@ extension OpenAPI.Generator.Contracts {
 
         case .record(let shape, let encoding, let media):
             let json = try OpenAPI.Generator.Body.texts(of: shape, route.body[media], encoding, in: types.space, &types.schemas)
-            let record = try types.record(symbol, shape, in: "\(full).\(written.request)", encoding, json: json)
+            let stated = encoding.isForm ? route.body[media]?.encoding ?? [:] : [:]
+            let joined = Set(stated.lazy.filter { $0.1.explode == false && ($0.1.style ?? .form) == .form }.map(\.0))
+            let record = try types.record(symbol, shape, in: "\(full).\(written.request)", encoding, joined: joined, json: json)
             written.requests.append(record.text)
             let type = "\(full).\(written.request).\(symbol)"
             inputs.append(.init(label: "request", type: type, fields: record.parameters))

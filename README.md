@@ -294,6 +294,12 @@ An empty list in a query writes no parameter, the same as no list. So where the 
 
 Leave the list out (`nil`) to send no filter. Only a list that is itself a parameter is checked, not one inside an object of a `deepObject` query. The vendor's package takes `http-router` as for any query.
 
+A list is written once for each value, `tags=a&tags=b`. Where a query parameter, or the `encoding` of a property of a form body, states `"explode": false`, it is `<Namespace>.Joined`, written as one value: `tags=a,b`. A vendor that tells this only in prose is corrected so.
+
+### Null in a JSON object
+
+A property that may be null and is `nil` is left out. Where the description requires each property of an object that may be null, `nil` is written as `null`, because a vendor may refuse a body without a field it requires. An object that has both kinds leaves out every `nil`.
+
 ### Parts of a multipart body
 
 A property of a multipart body that is an object is one part of type `application/json`, held as `<Namespace>.Encoded<Value>`: `meta: .init(.init(note: "hi"))`. A text whose stated encoding is JSON is already JSON: it stays a `String`, sent as it is in a part of that type. Where the description states an encoding for the property, that goes first: a `style` or `explode` gives the bracketed form fields (`meta[note]`), as a vendor that documents them needs; correct the description so where it states nothing and the vendor documents the brackets.

@@ -23,7 +23,9 @@ extension OpenAPI.Generator.Types {
         let all = try fields(shape, in: full, encoding, joined, json, &body)
         let defaulted = { (field: OpenAPI.Generator.Types.Field) in field.isRest || field.prefix != nil }
         let fields = all.filter { !$0.optional && !defaulted($0) } + all.filter(\.optional) + all.filter(defaulted)
-        var text = encoding.attribute.map { "    \($0)\n" } ?? ""
+        let absent = all.filter { $0.optional && !defaulted($0) }
+        let writesNull = encoding == .json && !absent.isEmpty && absent.allSatisfy { shape.required.contains($0.key) }
+        var text = (writesNull ? "@Coded(keys: .snake)" : encoding.attribute).map { "    \($0)\n" } ?? ""
         text += "    public struct \(name): \(encoding.conformances) {\n"
         for field in fields {
             if encoding.isWritten {

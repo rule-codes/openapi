@@ -151,6 +151,34 @@ extension `OpenAPI.Generator.Contracts Tests` {
 
 extension `OpenAPI.Generator.Contracts Tests` {
 
+    @Test(arguments: [
+        (#"["count", "note"]"#, "@Coded(keys: .snake)"),
+        (#"["count"]"#, "@Coded(keys: .snake, nulls: .omitted)"),
+    ])
+    func `a value that must be sent and may be null is written as null`(required: String, attribute: String) throws {
+        let schema = #"{"type": "object", "required": \#(required), "properties": {"count": {"type": "integer"}, "note": {"type": "string", "nullable": true}}}"#
+        let body = #""requestBody": {"content": {"application/json": {"schema": \#(schema)}}}, "#
+        let paths = "{\"/items\": {\"post\": \(`OpenAPI Interface Tests`.operation(reply: nil, body))}}"
+        let text = Self.text(try `OpenAPI Interface Tests`.output(paths: paths))
+
+        #expect(text.contains("    \(attribute)\n    public struct Create"))
+        #expect(text.contains("public var note: String?\n"))
+    }
+
+    @Test(arguments: [
+        ("", "[String]?"),
+        (#", "encoding": {"tags": {"explode": false}}"#, "Shop.Joined<String>?"),
+        (#", "encoding": {"tags": {"style": "form", "explode": true}}"#, "[String]?"),
+    ])
+    func `a list in a form body is joined by commas where the description's encoding says so`(encoding: String, type: String) throws {
+        let schema = #"{"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}}"#
+        let body = #""requestBody": {"content": {"application/x-www-form-urlencoded": {"schema": \#(schema)\#(encoding)}}}, "#
+        let paths = "{\"/items\": {\"post\": \(`OpenAPI Interface Tests`.operation(reply: nil, body))}}"
+        let text = Self.text(try `OpenAPI Interface Tests`.output(paths: paths))
+
+        #expect(text.contains("public var tags: \(type)\n"))
+    }
+
     @Test
     func `a path value that two calls take from the same choice of values is one type`() throws {
         let id = #"{"name": "id", "in": "path", "required": true, "schema": {"oneOf": [{"type": "string"}, {"type": "integer"}]}}"#
