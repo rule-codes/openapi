@@ -452,7 +452,7 @@ A form whose media type has `"x-style": "dotted"` is written as the AWS Query pr
 
 ### Formats
 
-A string whose `format` the description states is a typed value. `byte`, `bytes` (as protoc-gen-openapi writes) and `base64url` (also as `contentEncoding`) are the bytes themselves. Every other format is `Coder.Text<Value>`, which keeps the text as it was sent (`text`) and gives the value where the text holds one (`value`):
+A string whose `format` the description states is a typed value. `byte`, `bytes` (as protoc-gen-openapi writes) and `base64url` (also as `contentEncoding`) are the bytes themselves. `base64url-unpadded` is our name for base64url written without padding, as JOSE writes it: a vendor's description says `base64url` and pads nothing, so a profile's corrections give the property this format. Every other format is `Coder.Text<Value>`, which keeps the text as it was sent (`text`) and gives the value where the text holds one (`value`):
 
 | Format | Value |
 |---|---|

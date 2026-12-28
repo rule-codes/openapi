@@ -291,7 +291,7 @@ extension OpenAPI.Generator.Schemas {
             let shape = try shape(member)
             guard shape.kind == .string else { return nil }
             switch shape.stated {
-            case .byte?, .base64url?: encoded = member
+            case .byte?, .base64url?, .base64urlUnpadded?: encoded = member
             default: isBinary = isBinary || shape.format == "binary"
             }
         }

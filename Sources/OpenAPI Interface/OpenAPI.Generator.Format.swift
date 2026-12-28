@@ -27,9 +27,16 @@ extension OpenAPI.Generator.Format {
         isOwn: true
     )
 
+    static let base64urlUnpadded = Self(
+        name: "base64url-unpadded",
+        value: "IETF.RFC.`4648`.Base64.URL.Unpadded",
+        modules: .named("IETF_RFC_4648")
+    )
+
     static let standard: [Self] = [
         .byte,
         .base64url,
+        .base64urlUnpadded,
         Self(name: "date-time", value: "IETF.RFC.`3339`.DateTime", modules: .named("IETF_RFC_3339")),
         Self(name: "date", value: "IETF.RFC.`3339`.FullDate", modules: .named("IETF_RFC_3339")),
         Self(name: "time", value: "IETF.RFC.`3339`.FullTime", modules: .named("IETF_RFC_3339")),
@@ -61,7 +68,7 @@ extension OpenAPI.Generator.Format {
         }
     }
 
-    var isBytes: Bool { self == .byte || self == .base64url }
+    var isBytes: Bool { self == .byte || self == .base64url || self == .base64urlUnpadded }
 
     var type: String { isBytes || isOwn ? value : "Coder::Coder.Text<\(value)>" }
 }
