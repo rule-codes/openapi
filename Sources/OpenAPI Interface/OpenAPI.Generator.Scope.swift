@@ -64,7 +64,7 @@ extension OpenAPI.Generator.Scope {
             let isDeclared = ["struct", "enum", "protocol", "typealias", "import"].contains(last) && previous == " "
             let isMember = previous == "." || previous == ":" || isDeclared
             let macro = previous == "@" && next == "(" || word == "Rest" ? Self.macros[word] : nil
-            guard previous != "`", word == "Any" || !isMember, let name = names[word], previous != "@" || word == "HTTP" || macro != nil else {
+            guard previous != "`", word == "Any" && last != "as" || word != "Any" && !isMember, let name = names[word], previous != "@" || word == "HTTP" || macro != nil else {
                 written += word
                 return
             }
