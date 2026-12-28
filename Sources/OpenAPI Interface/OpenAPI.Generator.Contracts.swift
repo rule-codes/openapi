@@ -10,6 +10,8 @@ extension OpenAPI.Generator {
 
         private(set) var addressed: OpenAPI.Map<String> = [:]
 
+        private(set) var marked: OpenAPI.Map<String> = [:]
+
         private(set) var gaps: [Gap] = []
 
         private(set) var refusals: [Refusal] = []
@@ -470,7 +472,11 @@ extension OpenAPI.Generator.Contracts {
             let operation = "\(full).\(Self.operation(name, symbol))"
             let parts = parts.map { route.streamed?.mark?.marked($0, streams: part != nil) ?? $0 }
             written.routes.append(self.route(call, operation, parts, part))
-            if route.argument != nil || route.soap != nil { addressed[call.key] = operation }
+            if route.argument != nil || route.soap != nil {
+                addressed[call.key] = operation
+            } else if route.address.mark != nil {
+                marked[call.key] = operation
+            }
             written.offers.append(.init(call, of: operation, in: profile.namespace, body: draft.body, answer: answer))
         }
         if route.streamed?.isAlone != true { add(draft.name, symbol, nil, try answer(route, symbol, in: full, &types, &written)) }

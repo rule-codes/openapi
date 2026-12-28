@@ -121,12 +121,13 @@ extension OpenAPI.Generator.Types {
 
     mutating func named() throws(OpenAPI.Error) -> OpenAPI.Map<String> {
         var files: OpenAPI.Map<String> = [:]
+        let encoding: Encoding = try schemas.isMarkupAlone() ? .xml : .json
         for schema in profile.records {
             guard let type = names[schema] else {
                 refusals.append(.init(kind: .type, entry: schema, reason: .unknown))
                 continue
             }
-            _ = waited(schema, type, .json)
+            _ = waited(schema, type, encoding)
         }
         var next = 0
         while next < waiting.count {

@@ -63,6 +63,19 @@ extension OpenAPI.Generator.Schemas {
         return hasName
     }
 
+    func isMarkupAlone() throws(OpenAPI.Error) -> Bool {
+        var types: Set<String> = []
+        for (_, item) in document.paths?.items ?? [:] {
+            for method in OpenAPI.Method.allCases {
+                guard let operation = item.operations[method] else { continue }
+                if let body = operation.body { types.formUnion(try document.resolve(body, in: \.bodies).content.names) }
+                let replies = (operation.responses?.statuses ?? [:]).map(\.element) + [operation.responses?.default].compactMap(\.self)
+                for reply in replies { types.formUnion(try document.resolve(reply, in: \.responses).content?.names ?? []) }
+            }
+        }
+        return types.contains(where: OpenAPI.Generator.Raw.isXML) && !types.contains { $0.contains("json") }
+    }
+
     func markup(_ schema: JSON_Schema) throws(OpenAPI.Error) -> OpenAPI.Generator.Markup {
         var objects: [IETF.RFC.`8259`.Object] = []
         var visited: Set<IETF.RFC.`3986`.URI> = []

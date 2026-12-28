@@ -29,7 +29,7 @@ extension OpenAPI.`2.0` {
         result["openapi"] = "3.0.3"
         result["info"] = try root.require("info")
         for (name, value) in try servers(taking: &root) { result[name] = value }
-        result["paths"] = .object(try paths(root.object("paths")).members)
+        result["paths"] = .object(try paths(addresses(taking: &root)).members)
         var components = OpenAPI.`2.0`.Object()
         var schemas = OpenAPI.`2.0`.Object()
         for (name, schema) in try root.object("definitions").members {
@@ -79,6 +79,37 @@ extension OpenAPI.`2.0` {
             if !schemes.isEmpty { result["x-schemes"] = .array(IETF.RFC.`8259`.Array(schemes.map { .string($0) })) }
         }
         return result.members
+    }
+
+    private func addresses(taking root: inout OpenAPI.`2.0`.Object) throws(OpenAPI.Error) -> OpenAPI.`2.0`.Object {
+        var result = try root.object("paths")
+        let further = try root.object("x-ms-paths")
+        _ = root.take("x-ms-paths")
+        for (text, item) in further.members {
+            let address = Self.address(text)
+            guard result[address] == nil else { throw .unexpected(.string(text), at: JSON_Schema.Location(["x-ms-paths"])) }
+            result[address] = item
+        }
+        return result
+    }
+
+    private static func address(_ text: String) -> String {
+        guard !text.contains("#") else { return text }
+        let parts = text.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        let path = parts[0].hasPrefix("/") ? String(parts[0]) : "/" + parts[0]
+        guard parts.count == 2 else { return path }
+        var sent: [Substring] = []
+        var mark: Substring?
+        for pair in parts[1].split(separator: "&") {
+            if pair.hasPrefix("_overload=") {
+                mark = pair.dropFirst("_overload=".count)
+            } else if !pair.contains("=") {
+                mark = pair
+            } else {
+                sent.append(pair)
+            }
+        }
+        return path + (sent.isEmpty ? "" : "?" + sent.joined(separator: "&")) + (mark.map { "#" + $0 } ?? "")
     }
 
     private func paths(_ paths: OpenAPI.`2.0`.Object) throws(OpenAPI.Error) -> OpenAPI.`2.0`.Object {
@@ -368,6 +399,15 @@ extension OpenAPI.`2.0` {
 
             case "discriminator":
                 result[name] = member.string.map { ["propertyName": .string($0)] } ?? member
+
+            case "xml":
+                guard var markup = member.object, markup["x-ms-text"] == true else {
+                    result[name] = member
+                    continue
+                }
+                markup["x-ms-text"] = .none
+                markup["nodeType"] = "text"
+                result[name] = .object(markup)
 
             case "x-nullable":
                 result["nullable"] = member

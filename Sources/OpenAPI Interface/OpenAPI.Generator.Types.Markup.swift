@@ -93,7 +93,14 @@ extension OpenAPI.Generator.Types {
             if let constant = field.constant, isOptional { read = "(\(read)) ?? .\(constant)" }
             arguments.append("\(Name.argument(label)): \(read)")
         }
-        let writes = shape.properties.names.compactMap { statements[$0] }
+        var writes = shape.properties.names.compactMap { statements[$0] }
+        if let rest = fields.first(where: \.isRest), encoding == .xml {
+            let value = shape.additional ?? .boolean(true)
+            let coder = "XML.Coder.dictionary(\(try coder(value, String(rest.type.dropFirst(9).dropLast()), .xml)))"
+            let label = Name.escaped(rest.name)
+            arguments.append("\(Name.argument(label)): try \(coder).read(xml)")
+            writes.append("try \(coder).write(value.\(label), &xml)")
+        }
         let space = "                "
         let made = arguments.isEmpty ? "Self()" : "Self(\n\(arguments.map { "\(space)    \($0)" }.joined(separator: ",\n"))\n\(space))"
         let written = writes.map { "\(space)\($0)\n" }.joined()

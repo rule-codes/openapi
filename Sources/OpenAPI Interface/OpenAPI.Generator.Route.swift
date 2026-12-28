@@ -94,6 +94,15 @@ extension OpenAPI.Generator.Route {
 
     var key: String { Self.key(method, path.description + address.suffix) }
 
+    var bare: String { Self.key(method, path) }
+
+    var demands: Demands {
+        var asked = parameters.count { $0.required == true && ($0.place == .header || $0.place == .query) }
+        if address.header != nil { asked += 1 }
+        if case .raw(let raw) = reply, raw.accept != nil { asked += 1 }
+        return Demands(fixed: address.query.count, asked: asked)
+    }
+
     static func key(_ method: OpenAPI.Method, _ path: some CustomStringConvertible) -> String {
         "\(method.rawValue.uppercased()) \(path)"
     }
@@ -154,7 +163,8 @@ extension OpenAPI.Generator.Route {
             name = Self.name(method, lists: lists)
         }
         let told = profile.operations[key] == nil
-        let word = told && !isNamed && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
+        let isMarkedByName = address.mark != nil && operation.identifier != nil
+        let word = told && !isNamed && !isMarkedByName && name != "callAsFunction" ? OpenAPI.Generator.Address.word(address.query) : ""
         let mayBeList = told && name == "get" && operation.extensions["x-lists"] == nil
         let isDoubtful = mayBeList ? try Self.wraps(reply, &schemas) : false
         let argument = try Self.argument(operation, at: path)

@@ -26,15 +26,17 @@ extension OpenAPI.Generator.Coverage {
         var answered: OpenAPI.Map<[String]> = [:]
         var records: [String: [String]] = [:]
         let sources = Swift.Array(sources)
+        let marked = Set(output.marked.map { Route.pattern(ofOperation: $0.element) })
         for source in sources {
             records.merge(Route.records(in: source)) { $0 + $1 }
         }
         for source in sources where source.contains(Route.opening) {
             for route in Route.routes(in: source) {
                 if route.isRead {
-                    written[route.pattern] = route.description
-                    held[route.pattern] = route.headers(declared: records)
-                    answered[route.pattern] = route.replies(declared: records)
+                    let pattern = route.pattern(marked: marked)
+                    written[pattern] = route.description
+                    held[pattern] = route.headers(declared: records)
+                    answered[pattern] = route.replies(declared: records)
                 } else {
                     unread.append(route.description)
                 }
@@ -57,6 +59,10 @@ extension OpenAPI.Generator.Coverage {
             }
             if let fixed = isStream ? output.streamed[operation] : output.fixed[operation], !fixed.isEmpty {
                 routed += routed.contains("?") ? "&" + fixed.dropFirst() : fixed
+            }
+            if let marked = output.marked[key] {
+                described[Route.pattern(ofOperation: marked) + " " + Route.pattern(of: String(routed.prefix { $0 != "#" }))] = key
+                continue
             }
             described[Route.pattern(of: routed) + (isStream ? Stream.ending : "")] = key
         }

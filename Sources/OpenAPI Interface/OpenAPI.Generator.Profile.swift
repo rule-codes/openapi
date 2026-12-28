@@ -30,6 +30,12 @@ extension OpenAPI.Generator {
 
         public var also: [String] = []
 
+        public var paths: OpenAPI.Map<String> = [:]
+
+        public var parameters: IETF.RFC.`8259`.Value?
+
+        public var headers: IETF.RFC.`8259`.Value?
+
         public var renames: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
         public var fileCorrections: OpenAPI.Map<IETF.RFC.`8259`.Value> = [:]
@@ -90,6 +96,15 @@ extension OpenAPI.Generator.Profile {
             case "values": profile.values = try Self.values(member, at: place)
             case "records": profile.records = try member.texts(at: place)
             case "also": profile.also = try member.texts(at: place)
+
+            case "paths": profile.paths = try OpenAPI.Map(texts: member, at: place)
+
+            case "parameters", "headers":
+                guard let entries = member.object else { throw .unexpected(member, at: place) }
+                for entry in entries where !entry.value.isNull && entry.value.object == nil {
+                    throw .unexpected(entry.value, at: place.appending(entry.key))
+                }
+                if name == "headers" { profile.headers = member } else { profile.parameters = member }
 
             case "renames":
                 for (file, names) in try OpenAPI.Map(members: member, at: place) {

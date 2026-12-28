@@ -115,9 +115,10 @@ extension OpenAPI.Generator.Types {
             let optional = nullable || !shape.required.contains(key)
             fields.append(Field(key: key, name: name, type: type, optional: optional, isSensitive: shape.isSensitive || isSensitive))
         }
-        if !encoding.isWritten, let value = shape.additional, value != .boolean(false) {
+        let keepsRest = encoding == .xml ? try holdsRest(shape) : !encoding.isWritten
+        if keepsRest, let value = shape.additional, value != .boolean(false) {
             let name = Name.Free(reserved: labels)("additional")
-            var element = encoding.isForm ? "String" : "JSON"
+            var element = encoding == .json ? "JSON" : "String"
             if case .object(let object) = value, !object.keywords.isEmpty, try !schemas.nullable(value) {
                 element = try type(value, named: name, in: full, encoding, &body, &used)
             }
@@ -125,6 +126,12 @@ extension OpenAPI.Generator.Types {
             fields.append(Field(key: name, name: name, type: "[String: \(element)]", optional: false, isRest: true, isSensitive: shape.isSensitive || isSensitive))
         }
         return fields
+    }
+
+    private func holdsRest(_ shape: Shape) throws(OpenAPI.Error) -> Bool {
+        guard !shape.properties.isEmpty else { return false }
+        for (_, schema) in shape.properties where try !schemas.markup(schema).isAttribute { return false }
+        return true
     }
 
     private mutating func isBoxed(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {

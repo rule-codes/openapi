@@ -62,10 +62,25 @@ extension OpenAPI.Generator.Tree {
         }
         routes += variants
         let runs = Set(routes.filter { $0.name == "callAsFunction" }.map(\.place))
-        for var route in routes {
+        for var route in Self.ordered(routes) {
             route.yield(beside: runs)
             insert(route, at: route.place[...])
         }
+    }
+
+    private static func ordered(_ routes: [Route]) -> [Route] {
+        let groups = Dictionary(grouping: routes, by: \.bare).filter { hides($0.value) }
+        guard !groups.isEmpty else { return routes }
+        var waiting = groups.mapValues { group in
+            group.enumerated().sorted { ($1.element.demands, $0.offset) < ($0.element.demands, $1.offset) }.map(\.element)[...]
+        }
+        return routes.map { waiting[$0.bare]?.popFirst() ?? $0 }
+    }
+
+    private static func hides(_ group: [Route]) -> Bool {
+        guard !group.contains(where: { $0.address.mark != nil }) else { return true }
+        let queries = group.map { Set($0.address.query.map { "\($0.name)=\($0.value)" }) }
+        return queries.contains { fewer in !fewer.isEmpty && queries.contains { fewer.isStrictSubset(of: $0) } }
     }
 
     static let acting: [OpenAPI.Method] = [.get, .post, .put, .patch, .delete, .query]

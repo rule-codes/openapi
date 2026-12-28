@@ -53,6 +53,8 @@ extension OpenAPI.Generator {
         var outer: String?
 
         var addressed: OpenAPI.Map<String>
+
+        var marked: OpenAPI.Map<String>
     }
 }
 

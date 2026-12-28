@@ -19,6 +19,8 @@ extension OpenAPI.Generator.Profile {
             let added = Self.distinct(cleaned, beside: described, at: index)
             described = try Self.joined(described, Self.served(added, beside: described), at: JSON_Schema.Location(), depth: 0)
         }
+        if !paths.names.isEmpty { described = try placed(described) }
+        if parameters != nil || headers != nil { described = try named(described) }
         if let corrections { described = try Self.corrected(described, by: corrections, at: JSON_Schema.Location()) }
         if !integers.isEmpty {
             described = try Self.stating("type", "integer", described, integers.map { $0.tokens[...] }, at: JSON_Schema.Location())
@@ -27,6 +29,33 @@ extension OpenAPI.Generator.Profile {
             described = try Self.stating("format", "decimal", described, decimals.map { $0.tokens[...] }, at: JSON_Schema.Location())
         }
         return Self.unwrapped(Self.inherited(described))
+    }
+
+    private func placed(_ value: IETF.RFC.`8259`.Value) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
+        guard var object = value.object else { return value }
+        var held = object["paths"]?.object ?? IETF.RFC.`8259`.Object()
+        var further = object["x-ms-paths"]?.object
+        var taken: [(name: String, item: IETF.RFC.`8259`.Value)] = []
+        for (old, new) in paths {
+            guard let item = held[old] ?? further?[old] else { throw .missing(old, at: JSON_Schema.Location(["paths"])) }
+            held[old] = .none
+            further?[old] = .none
+            taken.append((new, item))
+        }
+        for (name, item) in taken {
+            guard let there = held[name] else {
+                held[name] = item
+                continue
+            }
+            guard var joined = there.object, let added = item.object, added.allSatisfy({ joined[$0.key] == nil }) else {
+                throw .unexpected(.string(name), at: JSON_Schema.Location(["paths"]))
+            }
+            for member in added { joined[member.key] = member.value }
+            held[name] = .object(joined)
+        }
+        object["paths"] = .object(held)
+        if let further { object["x-ms-paths"] = further.isEmpty ? .none : .object(further) }
+        return .object(object)
     }
 
     private static func inherited(_ value: IETF.RFC.`8259`.Value) -> IETF.RFC.`8259`.Value {
@@ -339,7 +368,7 @@ extension OpenAPI.Generator.Profile {
 
     private static let besideReference = annotations.union(["default", "deprecated", "readOnly", "summary", "writeOnly", "x-sensitive", "xml"])
 
-    private static func corrected(
+    static func corrected(
         _ value: IETF.RFC.`8259`.Value,
         by correction: IETF.RFC.`8259`.Value,
         at location: JSON_Schema.Location

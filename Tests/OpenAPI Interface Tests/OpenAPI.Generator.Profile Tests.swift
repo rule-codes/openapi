@@ -476,3 +476,51 @@ extension `OpenAPI.Generator.Profile Tests` {
         try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) })
     }
 }
+
+extension `OpenAPI.Generator.Profile Tests` {
+
+    static func placed(_ profile: IETF.RFC.`8259`.Value) throws -> IETF.RFC.`8259`.Value {
+        let length: IETF.RFC.`8259`.Value = ["name": "Content-Length", "in": "header", "type": "integer"]
+        let label: IETF.RFC.`8259`.Value = ["name": "x-label", "in": "header", "type": "string"]
+        let responses: IETF.RFC.`8259`.Value = ["200": ["headers": ["x-label": ["type": "string"], "Date": ["type": "string"], "x-old": ["type": "string"]]]]
+        return try OpenAPI.Generator.Profile(profile).description([
+            "swagger": "2.0",
+            "paths": ["/": ["get": ["responses": [:]]]],
+            "x-ms-paths": [
+                "?a=1": ["put": ["parameters": [length, label], "responses": responses]],
+                "?a=1&_overload=get": ["get": ["responses": [:]]],
+            ],
+        ])
+    }
+
+    @Test
+    func `the profile gives a path another address, where another method of it may already stand`() throws {
+        let value = try Self.placed([
+            "namespace": "Shop",
+            "paths": ["/": "/{box}", "?a=1": "/{box}?a=1", "?a=1&_overload=get": "/{box}?a=1"],
+        ])
+        #expect(value["paths"]?.object?.map(\.key) == ["/{box}", "/{box}?a=1"])
+        #expect(value["paths"]?["/{box}?a=1"]?.object?.map(\.key) == ["put", "get"])
+        #expect(value["x-ms-paths"] == nil)
+        #expect(throws: OpenAPI.Error.missing("/gone", at: .init(["paths"]))) { try Self.placed(["namespace": "Shop", "paths": ["/gone": "/a"]]) }
+        #expect(throws: OpenAPI.Error.unexpected("/b", at: .init(["paths"]))) {
+            try Self.placed(["namespace": "Shop", "paths": ["/": "/b", "?a=1&_overload=get": "/b"]])
+        }
+    }
+
+    @Test
+    func `the profile corrects a parameter and a reply header wherever they stand, or takes them out`() throws {
+        let family: IETF.RFC.`8259`.Value = ["name": "x-label-*", "type": "object"]
+        let value = try Self.placed([
+            "namespace": "Shop", "parameters": ["Content-Length": nil, "x-label": family], "headers": ["x-label": family, "x-old": nil],
+        ])
+        let put = value["x-ms-paths"]?["?a=1"]?["put"]
+        #expect(put?["parameters"] == [["name": "x-label-*", "in": "header", "type": "object"]])
+        #expect(put?["responses"]?["200"]?["headers"]?.object?.map(\.key) == ["x-label-*", "Date"])
+        #expect(put?["responses"]?["200"]?["headers"]?["x-label-*"] == ["type": "object"])
+        #expect(throws: OpenAPI.Error.missing("X-Gone", at: .init(["parameters"]))) {
+            try Self.placed(["namespace": "Shop", "parameters": ["X-Gone": nil]])
+        }
+        #expect(throws: OpenAPI.Error.missing("X-Gone", at: .init(["headers"]))) { try Self.placed(["namespace": "Shop", "headers": ["X-Gone": nil]]) }
+    }
+}

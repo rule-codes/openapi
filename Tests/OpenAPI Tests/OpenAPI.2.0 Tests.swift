@@ -401,3 +401,39 @@ extension `OpenAPI.2.0 Tests` {
         }
     }
 }
+
+extension `OpenAPI.2.0 Tests` {
+
+    @Test
+    func `the addresses under x-ms-paths stand beside the others, and what only tells them apart is a mark`() throws {
+        let get: IETF.RFC.`8259`.Value = ["get": ["responses": ["200": ["description": ""]]]]
+        let document = try OpenAPI.Document([
+            "swagger": "2.0", "info": ["title": "Shop", "version": "1"],
+            "paths": ["/": get],
+            "x-ms-paths": [
+                "?comp=list": get, "/{box}?comp=lease&_overload=breakLease": get, "/{box}?comp=page&clear": get, "/{box}?_overload=copy": get,
+                "/{box}#x-kind=big": get,
+            ],
+        ])
+        #expect(
+            document.paths?.items.names
+                == ["/", "/?comp=list", "/{box}?comp=lease#breakLease", "/{box}?comp=page#clear", "/{box}#copy", "/{box}#x-kind=big"]
+        )
+        #expect(document.extensions["x-ms-paths"] == nil)
+        #expect(throws: OpenAPI.Error.unexpected("?comp=list", at: .init(["x-ms-paths"]))) {
+            try OpenAPI.Document([
+                "swagger": "2.0", "info": ["title": "Shop", "version": "1"], "paths": ["/?comp=list": get], "x-ms-paths": ["?comp=list": get],
+            ])
+        }
+    }
+
+    @Test
+    func `the property that x-ms-text names is the element's text`() throws {
+        let document = try OpenAPI.Document([
+            "swagger": "2.0", "info": ["title": "Shop", "version": "1"], "paths": [:],
+            "definitions": ["Name": ["type": "object", "properties": ["content": ["type": "string", "xml": ["x-ms-text": true]]]]],
+        ])
+        let text = try #require(document.components?.schemas?["Name"]).value
+        #expect(text["properties"]?["content"]?["xml"] == ["nodeType": "text"])
+    }
+}
