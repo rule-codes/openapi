@@ -1,4 +1,5 @@
 import OpenAPI_Interface
+import Path
 import Testing
 
 @Suite struct `OpenAPI.Generator.Profile Tests` {}

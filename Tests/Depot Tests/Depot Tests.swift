@@ -9,6 +9,7 @@
     import IETF_RFC_9110
     @testable import OpenAPI_Interface
     import OpenAPI_WSDL
+    import Path
     import Testing
     import W3C_SOAP
     import XML
@@ -50,7 +51,7 @@
             let service = try #require(profile.wsdl)
             let documents = try OpenAPI.WSDL.documents(
                 at: "Fixtures/Depot/depot.wsdl",
-                reading: { path throws(any Swift.Error) in try Self.bytes(path) },
+                reading: { path throws(any Swift.Error) in try Self.bytes(path.string) },
                 failing: { _, error in error }
             )
             let wsdl = try OpenAPI.WSDL(

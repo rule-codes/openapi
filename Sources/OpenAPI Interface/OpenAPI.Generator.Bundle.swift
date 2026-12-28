@@ -1,16 +1,17 @@
 public import IETF_RFC_8259
 import JSON_Schema
 public import OpenAPI
+public import Path
 
 extension OpenAPI.Generator {
 
     public struct Bundle: Sendable, Hashable {
 
-        public var path: String
+        public var path: Path
 
-        public var files: [String: IETF.RFC.`8259`.Value]
+        public var files: [Path: IETF.RFC.`8259`.Value]
 
-        public init(path: String, files: [String: IETF.RFC.`8259`.Value] = [:]) {
+        public init(path: Path, files: [Path: IETF.RFC.`8259`.Value] = [:]) {
             self.path = path
             self.files = files
         }
@@ -19,11 +20,11 @@ extension OpenAPI.Generator {
 
 extension OpenAPI.Generator.Bundle {
 
-    public static func references(of value: IETF.RFC.`8259`.Value, at path: String) -> [String] {
-        var found: [String] = []
+    public static func references(of value: IETF.RFC.`8259`.Value, at path: Path) -> [Path] {
+        var found: [Path] = []
         visit(value) { reference in
             guard let (file, _) = split(reference), !file.isEmpty else { return }
-            let target = resolved(file, beside: path)
+            guard let target = resolved(file, beside: path) else { return }
             if target != path, !found.contains(target) { found.append(target) }
         }
         return found
@@ -64,7 +65,7 @@ extension OpenAPI.Generator.Bundle {
 
     private func rewritten(
         _ value: IETF.RFC.`8259`.Value,
-        in file: String,
+        in file: Path,
         taking: inout Taking
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         if let array = value.array {
@@ -84,9 +85,9 @@ extension OpenAPI.Generator.Bundle {
         return .object(object)
     }
 
-    private func renamed(_ reference: String, in file: String, taking: inout Taking) throws(OpenAPI.Error) -> String {
+    private func renamed(_ reference: String, in file: Path, taking: inout Taking) throws(OpenAPI.Error) -> String {
         guard let (named, fragment) = Self.split(reference) else { return reference }
-        let target = named.isEmpty ? file : Self.resolved(named, beside: file)
+        guard let target = named.isEmpty ? file : Self.resolved(named, beside: file) else { return reference }
         guard target != path else { return "#\(fragment)" }
         guard files[target] != nil else { return reference }
         let parts = fragment.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
@@ -118,7 +119,7 @@ extension OpenAPI.Generator.Bundle {
         _ held: IETF.RFC.`8259`.Value,
         _ component: IETF.RFC.`8259`.Value,
         at key: String,
-        in file: String,
+        in file: Path,
         taking: Taking
     ) throws(OpenAPI.Error) -> Bool {
         var trial = taking
@@ -147,9 +148,9 @@ extension OpenAPI.Generator.Bundle {
         return (file, String(reference[reference.index(after: hash)...]))
     }
 
-    private static func resolved(_ file: String, beside path: String) -> String {
-        var parts = path.split(separator: "/", omittingEmptySubsequences: false).dropLast().map(String.init)
-        for part in file.split(separator: "/").map(String.init) {
+    private static func resolved(_ reference: String, beside path: Path) -> Path? {
+        var parts = path.string.split(separator: "/", omittingEmptySubsequences: false).dropLast().map(String.init)
+        for part in reference.split(separator: "/").map(String.init) {
             switch part {
             case ".": continue
 
@@ -159,11 +160,15 @@ extension OpenAPI.Generator.Bundle {
             default: parts.append(part)
             }
         }
-        return parts.joined(separator: "/")
+        do throws(Path.Error) {
+            return try Path(validating: parts.joined(separator: "/"))
+        } catch {
+            return nil
+        }
     }
 
-    private static func stem(_ path: String) -> String {
-        let file = path.split(separator: "/").last.map(String.init) ?? path
+    private static func stem(_ path: Path) -> String {
+        let file = path.string.split(separator: "/").last.map(String.init) ?? path.string
         return file.split(separator: ".").first.map(String.init) ?? file
     }
 }

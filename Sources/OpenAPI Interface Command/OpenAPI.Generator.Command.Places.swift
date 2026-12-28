@@ -4,6 +4,7 @@
     import File_System
     import GraphQL
     import IETF_RFC_8259_YAML
+    import Path
     #if WSDL
         import OpenAPI_WSDL
     #endif
@@ -63,7 +64,7 @@
                 do throws(OpenAPI.Error) {
                     return OpenAPI.Generator(try make(described.value), profile: profile)
                 } catch {
-                    throw .read(file, error)
+                    throw .read(file.string, error)
                 }
             }
             guard let queries = profile.queries else {
@@ -89,8 +90,8 @@
             #if WSDL
                 let documents = try OpenAPI.WSDL.documents(
                     at: service.file,
-                    reading: { path throws(OpenAPI.Generator.Command.Error) in try contents(of: path).bytes },
-                    failing: OpenAPI.Generator.Command.Error.file
+                    reading: { path throws(OpenAPI.Generator.Command.Error) in try contents(of: path.string).bytes },
+                    failing: { OpenAPI.Generator.Command.Error.file($0.string, $1) }
                 )
                 do throws(OpenAPI.WSDL.Error) {
                     let read = try OpenAPI.WSDL(
@@ -102,10 +103,10 @@
                     )
                     return (read.value, read.unread.map(\.description))
                 } catch {
-                    throw .file(service.file, error)
+                    throw .file(service.file.string, error)
                 }
             #else
-                throw .trait("WSDL", for: service.file)
+                throw .trait("WSDL", for: service.file.string)
             #endif
         }
 
@@ -188,11 +189,17 @@
 
         private static func bundled(_ path: String) throws(OpenAPI.Generator.Command.Error) -> IETF.RFC.`8259`.Value {
             let value = try Self.read(path) { value throws(OpenAPI.Error) in value }
-            var bundle = OpenAPI.Generator.Bundle(path: path)
-            var wanted = OpenAPI.Generator.Bundle.references(of: value, at: path)
+            let root: Path
+            do throws(Path.Error) {
+                root = try Path(validating: path)
+            } catch {
+                throw .file(path, error)
+            }
+            var bundle = OpenAPI.Generator.Bundle(path: root)
+            var wanted = OpenAPI.Generator.Bundle.references(of: value, at: root)
             while let next = wanted.popLast() {
-                guard bundle.files[next] == nil, next != path, try Self.exists(next) else { continue }
-                let file = try Self.read(next) { value throws(OpenAPI.Error) in value }
+                guard bundle.files[next] == nil, next != root, try Self.exists(next.string) else { continue }
+                let file = try Self.read(next.string) { value throws(OpenAPI.Error) in value }
                 bundle.files[next] = file
                 wanted += OpenAPI.Generator.Bundle.references(of: file, at: next)
             }

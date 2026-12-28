@@ -64,6 +64,7 @@ let package = Package(
         ),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/path", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/coder",
             branch: "main",
@@ -182,6 +183,7 @@ let package = Package(
             dependencies: [
                 .target(name: "OpenAPI"),
                 .product(name: "GraphQL", package: "graphql"),
+                .product(name: "Path", package: "path"),
                 .product(name: "Product Macro", package: "product"),
             ]
         ),
@@ -191,6 +193,7 @@ let package = Package(
                 .target(name: "OpenAPI"),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["WSDL"])),
                 .product(name: "IETF RFC 3987", package: "ietf-rfc-3987", condition: .when(traits: ["WSDL"])),
+                .product(name: "Path", package: "path", condition: .when(traits: ["WSDL"])),
                 .product(name: "W3C WSDL", package: "w3c-wsdl", condition: .when(traits: ["WSDL"])),
                 .product(name: "W3C XML Schema 1", package: "w3c-xml-schema-1", condition: .when(traits: ["WSDL"])),
                 .product(name: "W3C XML Schema 2", package: "w3c-xml-schema-2", condition: .when(traits: ["WSDL"])),
@@ -199,6 +202,7 @@ let package = Package(
         .target(
             name: "OpenAPI Interface Command",
             dependencies: [
+                .product(name: "Path", package: "path", condition: .when(traits: ["Command"])),
                 .target(name: "OpenAPI Interface"),
                 .product(name: "GraphQL", package: "graphql", condition: .when(traits: ["Command"])),
                 .target(name: "OpenAPI WSDL", condition: .when(traits: ["WSDL"])),
@@ -216,6 +220,7 @@ let package = Package(
         .testTarget(
             name: "OpenAPI Interface Tests",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .target(name: "OpenAPI Interface"),
                 .product(name: "GraphQL", package: "graphql"),
                 .target(name: "OpenAPI"),
@@ -226,6 +231,7 @@ let package = Package(
         .testTarget(
             name: "OpenAPI WSDL Tests",
             dependencies: [
+                .product(name: "Path", package: "path", condition: .when(traits: ["WSDL"])),
                 .target(name: "OpenAPI WSDL"),
                 .target(name: "OpenAPI"),
                 .product(name: "Byte", package: "byte"),
@@ -585,6 +591,7 @@ let package = Package(
         .testTarget(
             name: "Depot Tests",
             dependencies: [
+                .product(name: "Path", package: "path", condition: .when(traits: ["WSDL"])),
                 .target(name: "OpenAPI Interface"),
                 .target(name: "OpenAPI WSDL", condition: .when(traits: ["WSDL"])),
                 .target(name: "Depot"),

@@ -4,6 +4,7 @@
     import IETF_RFC_8259
     import OpenAPI
     import OpenAPI_WSDL
+    import Path
     import Testing
     import W3C_WSDL
     import W3C_XML_Schema_2
@@ -210,8 +211,8 @@
             let documents = try OpenAPI.WSDL.documents(
                 at: "a/main.wsdl",
                 reading: { path throws(Absent) in
-                    asked.append(path)
-                    guard let text = files[path] else { throw Absent() }
+                    asked.append(path.string)
+                    guard let text = files[path.string] else { throw Absent() }
                     return [Byte](utf8: text)
                 },
                 failing: { _, _ in Absent() }

@@ -1,3 +1,4 @@
+public import Path
 import Product_Macro
 
 extension OpenAPI.Generator.Profile {
@@ -5,7 +6,7 @@ extension OpenAPI.Generator.Profile {
     @Memberwise
     public struct Service: Sendable, Hashable {
 
-        public var file: String
+        public var file: Path
 
         public var name: String?
 
@@ -20,12 +21,19 @@ extension OpenAPI.Generator.Profile {
 extension OpenAPI.Generator.Profile.Service {
 
     init(_ value: IETF.RFC.`8259`.Value, at location: JSON_Schema.Location) throws(OpenAPI.Error) {
-        var file: String?
-        var service = Self(file: "")
+        var file: Path?
+        var service = Self(file: "-")
         for (name, member) in try OpenAPI.Map(members: value, at: location) {
             let place = location.appending(name)
             switch name {
-            case "file": file = try member.text(at: place)
+            case "file":
+                let text = try member.text(at: place)
+                do throws(Path.Error) {
+                    file = try Path(validating: text)
+                } catch {
+                    throw .unexpected(member, at: place)
+                }
+
             case "service": service.name = try member.text(at: place)
             case "port": service.port = try member.text(at: place)
             case "formats": service.formats = try OpenAPI.Map(texts: member, at: place)
