@@ -4,6 +4,7 @@ extension OpenAPI.Generator.Types {
         let text: String
         let parameters: [Parameter]
         var fields: [Field] = []
+        var isBuiltApart = false
     }
 }
 
@@ -58,7 +59,8 @@ extension OpenAPI.Generator.Types {
         text += "    }\n"
         hoist((encoding.isWritten ? [try coding(fields, of: shape, encoding)] : []) + body, into: full)
         conceal(parameters, in: full)
-        return Record(text: text, parameters: parameters, fields: fields)
+        let isBuiltApart = try sizes.isBuiltApart(shape, in: owner, &loops, &schemas)
+        return Record(text: text, parameters: parameters, fields: fields, isBuiltApart: isBuiltApart)
     }
 
     private mutating func fields(
@@ -237,7 +239,7 @@ extension OpenAPI.Generator.Types {
         if !typed.isEmpty { members += "\n    public static var contentTypes: [String: String] { [\(typed.joined(separator: ", "))] }\n" }
         hoist([members, values.text], into: full)
         conceal(parameters, in: full)
-        return Record(text: text, parameters: parameters)
+        return Record(text: text, parameters: parameters, isBuiltApart: values.isBuiltApart)
     }
 
     mutating func headers(

@@ -21,6 +21,15 @@ extension OpenAPI.Generator.Sizes {
         try size(schema, in: owner, &loops, &schemas) > Self.limit
     }
 
+    mutating func isBuiltApart(
+        _ shape: OpenAPI.Generator.Shape,
+        in owner: String?,
+        _ loops: inout OpenAPI.Generator.Loops,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> Bool {
+        try size(shape, in: owner, &loops, &schemas) > Self.frame
+    }
+
     private mutating func size(
         _ schema: JSON_Schema,
         in owner: String?,
@@ -61,4 +70,9 @@ extension OpenAPI.Generator.Sizes {
     private static func word(_ shape: OpenAPI.Generator.Shape, isChoice: Bool) -> Int {
         isChoice || shape.kind == .string ? 2 : 1
     }
+}
+
+extension OpenAPI.Generator.Sizes {
+
+    private static let frame = 64
 }
