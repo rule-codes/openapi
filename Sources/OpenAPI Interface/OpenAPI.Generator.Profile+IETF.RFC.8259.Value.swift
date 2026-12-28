@@ -260,10 +260,13 @@ extension OpenAPI.Generator.Profile {
             references["#/definitions/\(name)"] = "#/definitions/\(new)"
         }
         let described = moved(referring(description, to: references), "schemas", by: Dictionary(uniqueKeysWithValues: names.map { ($0, $1) }))
-        guard var object = described.object, let definitions = object["definitions"]?.object else { return described }
-        var renamed = IETF.RFC.`8259`.Object()
-        for member in definitions { renamed[names[member.key] ?? member.key] = member.value }
-        object["definitions"] = .object(renamed)
+        guard var object = described.object else { return described }
+        for kind in ["definitions", "paths"] {
+            guard let held = object[kind]?.object else { continue }
+            var renamed = IETF.RFC.`8259`.Object()
+            for member in held { renamed[names[member.key] ?? member.key] = member.value }
+            object[kind] = .object(renamed)
+        }
         return .object(object)
     }
 

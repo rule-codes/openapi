@@ -155,6 +155,23 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `a renamed path of a further description stands beside the first's operation at that path`() throws {
+        let profile = try Self.profile(
+            #"{"namespace": "Shop", "also": ["more.json"], "renames": {"more.json": {"/a": "/a#more"}}}"#
+        )
+        let described = try profile.description(
+            try Self.value(#"{"paths": {"/a": {"post": {"operationId": "add"}}}}"#),
+            with: [try Self.value(#"{"paths": {"/a": {"post": {"operationId": "merge"}}}}"#)]
+        )
+        #expect(
+            described
+                == (try Self.value(
+                    ##"{"paths": {"/a": {"post": {"operationId": "add"}}, "/a#more": {"post": {"operationId": "merge"}}}}"##
+                ))
+        )
+    }
+
+    @Test
     func `a further description keeps its own server on its paths`() throws {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop")
         let described = try profile.description(
