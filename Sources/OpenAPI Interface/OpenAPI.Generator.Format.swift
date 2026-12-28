@@ -20,6 +20,13 @@ extension OpenAPI.Generator.Format {
 
     static let base64url = Self(name: "base64url", value: "IETF.RFC.`4648`.Base64.URL.Bytes", modules: .named("IETF_RFC_4648"))
 
+    static let number = Self(
+        name: "decimal number",
+        value: "JSON.Decimal",
+        modules: Modules(type: "JSON_Decimal", json: "JSON_Decimal", form: "Form_Decimal"),
+        isOwn: true
+    )
+
     static let standard: [Self] = [
         .byte,
         .base64url,

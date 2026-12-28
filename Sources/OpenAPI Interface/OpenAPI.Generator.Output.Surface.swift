@@ -38,7 +38,7 @@ extension OpenAPI.Generator.Output.Surface {
         for format in formats where text.contains(format.type) {
             if let modules = format.modules, modules.passing == .passed { passed.insert(modules.type) }
             guard !format.isBytes else { continue }
-            passed.insert("Coder")
+            if !format.isOwn { passed.insert("Coder") }
             if imported.contains(format.modules?.json ?? "JSON") {
                 passed.formUnion(["JSON", format.modules?.json ?? "JSON"])
             } else if imported.contains(format.modules?.form ?? "Form") || format.modules == nil && imported.contains("HTTP_Router_Form") {

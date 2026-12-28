@@ -309,7 +309,11 @@ extension OpenAPI.Generator.Types {
             return type == "String" ? shape.stated?.type ?? type : type
 
         case .integer: return shape.integer
-        case .number: return "Double"
+
+        case .number:
+            guard let decimal = shape.decimal else { return "Double" }
+            return encoding == .json ? OpenAPI.Generator.Format.number.type : decimal.type
+
         case .boolean: return "Bool"
         case .null, nil: return Self.open(encoding)
         }

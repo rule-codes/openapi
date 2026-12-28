@@ -13,7 +13,10 @@ extension OpenAPI.Generator.Profile {
         }
         if let corrections { described = try Self.corrected(described, by: corrections, at: JSON_Schema.Location()) }
         if !integers.isEmpty {
-            described = try Self.counted(described, integers.map { $0.tokens[...] }, at: JSON_Schema.Location())
+            described = try Self.stating("type", "integer", described, integers.map { $0.tokens[...] }, at: JSON_Schema.Location())
+        }
+        if !decimals.isEmpty {
+            described = try Self.stating("format", "decimal", described, decimals.map { $0.tokens[...] }, at: JSON_Schema.Location())
         }
         return Self.unwrapped(Self.inherited(described))
     }
@@ -288,7 +291,9 @@ extension OpenAPI.Generator.Profile {
         return .object(object)
     }
 
-    private static func counted(
+    private static func stating(
+        _ keyword: String,
+        _ word: String,
         _ value: IETF.RFC.`8259`.Value,
         _ places: [ArraySlice<String>],
         at location: JSON_Schema.Location
@@ -296,7 +301,7 @@ extension OpenAPI.Generator.Profile {
         var value = value
         if places.contains(where: \.isEmpty) {
             guard var schema = value.object, schema["type"]?.string == "number" else { throw .unexpected(value, at: location) }
-            schema["type"] = .string("integer")
+            schema[keyword] = .string(word)
             value = .object(schema)
         }
         let members = Dictionary(grouping: places.filter { !$0.isEmpty }) { $0[$0.startIndex] }
@@ -305,7 +310,7 @@ extension OpenAPI.Generator.Profile {
             for (name, below) in members {
                 let place = location.appending(name)
                 guard let held = object[name] else { throw .missing(name, at: location) }
-                object[name] = try counted(held, below.map { $0.dropFirst() }, at: place)
+                object[name] = try stating(keyword, word, held, below.map { $0.dropFirst() }, at: place)
             }
             return .object(object)
         }
@@ -316,7 +321,7 @@ extension OpenAPI.Generator.Profile {
         var elements = IETF.RFC.`8259`.Array()
         for (index, element) in array.enumerated() {
             let below = members[String(index)] ?? []
-            elements.append(try below.isEmpty ? element : counted(element, below.map { $0.dropFirst() }, at: location.appending(String(index))))
+            elements.append(try below.isEmpty ? element : stating(keyword, word, element, below.map { $0.dropFirst() }, at: location.appending(String(index))))
         }
         return .array(elements)
     }

@@ -8,6 +8,6 @@ extension OpenAPI.Generator.Profile {
                 modules: OpenAPI.Generator.Format.Modules(type: stated.module, json: stated.json, form: stated.form)
             )
         }
-        return named + OpenAPI.Generator.Format.standard.filter { formatTypes[$0.name] == nil }
+        return named + OpenAPI.Generator.Format.standard.filter { formatTypes[$0.name] == nil } + [.number]
     }
 }

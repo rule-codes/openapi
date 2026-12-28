@@ -54,6 +54,8 @@ extension OpenAPI.Generator {
 
         let refusesSuccess: Bool
 
+        let isDeprecated: Bool
+
         let soap: Soap?
 
         var variant: String?
@@ -192,6 +194,7 @@ extension OpenAPI.Generator.Route {
             isDoubtful: isDoubtful,
             stream: stream,
             refusesSuccess: operation.extensions["x-refused-success"]?.bool == true,
+            isDeprecated: operation.deprecated == true,
             soap: operation.extensions["x-soap"].flatMap(Soap.init)
         )
     }

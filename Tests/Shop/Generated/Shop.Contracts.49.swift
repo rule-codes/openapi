@@ -12,6 +12,7 @@
     }
 
     extension Shop.Path.Gates.Spare.Open {
+        @available(*, deprecated, message: "The description marks this call as deprecated.")
         public func create() async throws(Shop.Failure) { try await self.contract.gates.spare.open.create() }
     }
 #endif

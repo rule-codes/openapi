@@ -37,7 +37,7 @@
     public import ISO_4217
     public import Interface
     public import JSON
-    import JSON_Decimal
+    public import JSON_Decimal
     import JSON_Domain
     import JSON_IETF_RFC_3339
     import JSON_IETF_RFC_3986
@@ -125,6 +125,7 @@
             public var near: Coder::Coder.Text<IETF.RFC.`791`.IPv4.Address>?
             public var far: Coder::Coder.Text<IETF.RFC.`4291`.IPv6.Address>?
             public var price: Coder::Coder.Text<Decimal::Decimal.Format128>?
+            public var cost: JSON.Decimal?
             public var total: Coder::Coder.Text<Int64>?
             public var ceiling: Coder::Coder.Text<UInt64>?
             public var currency: Coder::Coder.Text<ISO.`4217`.Code>?
@@ -146,6 +147,7 @@
                 near: Coder::Coder.Text<IETF.RFC.`791`.IPv4.Address>? = nil,
                 far: Coder::Coder.Text<IETF.RFC.`4291`.IPv6.Address>? = nil,
                 price: Coder::Coder.Text<Decimal::Decimal.Format128>? = nil,
+                cost: JSON.Decimal? = nil,
                 total: Coder::Coder.Text<Int64>? = nil,
                 ceiling: Coder::Coder.Text<UInt64>? = nil,
                 currency: Coder::Coder.Text<ISO.`4217`.Code>? = nil,
@@ -166,6 +168,7 @@
                 self.near = near
                 self.far = far
                 self.price = price
+                self.cost = cost
                 self.total = total
                 self.ceiling = ceiling
                 self.currency = currency
@@ -268,6 +271,7 @@
                     "near": near as Any,
                     "far": far as Any,
                     "price": price as Any,
+                    "cost": cost as Any,
                     "total": total as Any,
                     "ceiling": ceiling as Any,
                     "currency": currency as Any,

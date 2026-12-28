@@ -116,7 +116,7 @@ extension OpenAPI.Generator.Support {
         for format in formats where has(format.type) {
             guard let modules = format.modules else { continue }
             stated[modules.type] = true
-            if isRead { stated[modules.json] = false }
+            if isRead, modules.json != modules.type { stated[modules.json] = false }
             if isForm { stated[modules.form] = stated[modules.form] == true || has("Joined<\(format.type)>") || has("JoinedValue<\(format.type)>") }
         }
         let all = imports.filter(\.isUsed).map { (module: $0.module, isPublic: $0.isPublic) } + stated.sorted { $0.key < $1.key }.map { (module: $0.key, isPublic: $0.value) }

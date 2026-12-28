@@ -50,6 +50,24 @@ import Testing
         return (output.types.map(\.element) + output.contracts.map(\.element)).joined()
     }
 
+    @Test
+    func `a number of the format decimal keeps its digits, as a number in JSON and as a text elsewhere`() throws {
+        let text = try Self.text(#"{"type": "number", "format": "decimal"}"#)
+        #expect(text.contains("public var one: JSON.Decimal\n"))
+        #expect(text.contains("public var many: [JSON.Decimal]?\n"))
+        #expect(text.contains("public var after: Coder::Coder.Text<Decimal::Decimal.Format128>?\n"))
+        #expect(text.contains("(key: Coder::Coder.Text<Decimal::Decimal.Format128>, _ query:"))
+        #expect(text.contains("public import JSON_Decimal\n"))
+        #expect(!text.contains("Double"))
+    }
+
+    @Test(arguments: ["float", "double"])
+    func `a number of another format is a Double`(format: String) throws {
+        let text = try Self.text(#"{"type": "number", "format": "\#(format)"}"#)
+        #expect(text.contains("public var one: Double\n"))
+        #expect(!text.contains("JSON_Decimal"))
+    }
+
     @Test(arguments: formats)
     func `a text of a stated format is its value, wherever it stands`(name: String, value: String, module: String) throws {
         let text = try Self.text(#"{"type": "string", "format": "\#(name)"}"#)

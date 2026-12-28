@@ -42,6 +42,8 @@ extension OpenAPI.Generator {
 
         public var integers: [JSON_Schema.Location] = []
 
+        public var decimals: [JSON_Schema.Location] = []
+
         public var placeholders: [String] = []
 
         public var formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
@@ -107,13 +109,8 @@ extension OpenAPI.Generator.Profile {
                 guard member.object != nil else { throw .unexpected(member, at: place) }
                 profile.corrections = member
 
-            case "integers":
-                for (index, text) in try member.texts(at: place).enumerated() {
-                    guard let integer = JSON_Schema.Location(text) else {
-                        throw .unexpected(.string(text), at: place.appending(String(index)))
-                    }
-                    profile.integers.append(integer)
-                }
+            case "integers": profile.integers = try Self.places(member, at: place)
+            case "decimals": profile.decimals = try Self.places(member, at: place)
 
             case "graphql": profile.queries = try Queries(member, at: place)
             case "formats": profile.formats = try Self.formats(member, at: place)
@@ -134,6 +131,18 @@ extension OpenAPI.Generator.Profile {
         guard let namespace else { throw .missing("namespace", at: location) }
         profile.namespace = namespace
         self = profile
+    }
+
+    private static func places(
+        _ value: IETF.RFC.`8259`.Value,
+        at location: JSON_Schema.Location
+    ) throws(OpenAPI.Error) -> [JSON_Schema.Location] {
+        var places: [JSON_Schema.Location] = []
+        for (index, text) in try value.texts(at: location).enumerated() {
+            guard let place = JSON_Schema.Location(text) else { throw .unexpected(.string(text), at: location.appending(String(index))) }
+            places.append(place)
+        }
+        return places
     }
 
     private static func path(

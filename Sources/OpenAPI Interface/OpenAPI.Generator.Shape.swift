@@ -96,6 +96,10 @@ extension OpenAPI.Generator.Shape {
         return formats.first { $0.name == name }
     }
 
+    var decimal: OpenAPI.Generator.Format? {
+        kind == .number && format == "decimal" ? stated("decimal") : nil
+    }
+
     var integer: String {
         switch format {
         case "uint64": "UInt64"

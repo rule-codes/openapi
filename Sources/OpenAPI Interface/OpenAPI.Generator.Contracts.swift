@@ -305,7 +305,7 @@ extension OpenAPI.Generator.Contracts {
     private static func scalar(_ shape: OpenAPI.Generator.Shape?) -> String {
         switch shape?.kind {
         case .integer: shape?.integer ?? "Int64"
-        case .number: "Double"
+        case .number: shape?.decimal?.type ?? "Double"
         case .boolean: "Bool"
         default: "String"
         }

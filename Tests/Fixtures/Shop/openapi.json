@@ -248,7 +248,7 @@
       }
     },
     "/gates/spare/open": {
-      "post": {"responses": {"204": {"description": ""}}}
+      "post": {"deprecated": true, "responses": {"204": {"description": ""}}}
     },
     "/imports": {
       "post": {
@@ -404,6 +404,7 @@
         "near": {"type": "string", "format": "ipv4"},
         "far": {"type": "string", "format": "ipv6"},
         "price": {"type": "string", "format": "decimal"},
+        "cost": {"type": "number", "format": "decimal"},
         "total": {"type": "string", "format": "int64"},
         "ceiling": {"type": "string", "format": "uint64"},
         "currency": {"type": "string", "format": "currency"},

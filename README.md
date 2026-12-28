@@ -54,6 +54,8 @@ A header that the description gives through `content` in JSON, of a request or o
 
 The contract's own function always gives the whole reply, an `HTTP.Reply.Message` of http-router. An operation that states no success but a redirect (302, 303 and so on, not 304) gives that reply, so `authorize.getReply()` holds its `Location`; where the client follows redirects by itself, the reply has the status of what it led to and no `Location`. Content described with the redirect is the body of what it leads to: it is optional, since only a client that follows gets it. A redirect beside a success is not read, unless its response states `"x-success": true`: it then is a status of the reply beside the others, as for the 308 with which a resumable upload answers a part that is not the last. A header the description requires is not optional, and a reply without it is unreadable. Where a status such as 204 has no body, the body is optional; where statuses have different bodies, it is an enumeration with a case per status. The media type of a reply is no header of it where the description states it; where a reply that declares `Content-Type` states a range such as `*/*`, or no content, as for a HEAD, only the reply knows it, and the header is given as any other. A profile leaves headers out by name with `"omitted"`, of requests and of replies, and `coverage` lists each declared header that is neither written nor left out.
 
+An operation the description marks as `deprecated` is a deprecated call in the chain of calls, so the compiler warns who uses it. The contract's own function carries no mark.
+
 Within a contract, the operations whose path has a word after a parameter, such as `/topics/{id}:publish`, come first: a router tries them in this order, and `/topics/{id}` would take the word as part of the id.
 
 A schema that states a `discriminator` with a `mapping`, and whose every mapped schema takes it in with `allOf`, is their union: each of them holds the base's properties as its own. TypeSpec writes its unions this way.
@@ -337,6 +339,8 @@ A vendor that states `number` for whole numbers as well names the places of thos
 {"integers": ["/components/parameters/size/schema", "/components/schemas/Page/properties/total"]}
 ```
 
+A vendor that states an amount of money as a `number` (often of the format `float`) names the places of those in `"decimals"`, in the same way. The type is then that of a number of the format `decimal`, below, and no digit passes through a `Double`.
+
 Where two of the vendor's words give one name, the one that is spelled so, or else the first, keeps it, and each other gets a number, in the order of the description: `pending` and `pending2`, or `sha256` and `sha256_2`.
 
 A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of that schema, or the one the profile's `types` gives it. The vendor gives an object written in the choice itself no name, so its case and its type are named from what the description says of it, by the first of these that no other member shares:
@@ -492,6 +496,8 @@ A property or a case of an enumeration is the vendor's word in Swift form, with 
 A profile's `formatTypes` gives a format of its own a type, with the module that declares it and the modules that code it as JSON and as a form value; the value is `Coder.Text` of it: `{"formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}`. The type conforms to `JSON.Coded` and `Form.Coded`.
 
 A profile's `formats` states, by schema and property, the format of a property the description tells only in prose, or `text` where the format it states is wrong: `{"formats": {"Message": {"created_at": "date-time", "link": "text"}}}`.
+
+A number (`"type": "number"`) of the format `decimal` is `JSON.Decimal` of `json` in a JSON body: it is a number there, `100.50` is sent as `100.50`, and `value` gives the `Decimal.Format128`. In a path, a query, a header or a form it is `Coder.Text<Decimal.Format128>`. The vendor's package takes `JSON Decimal` of `json` (trait `Decimal`), and `Form Decimal` of `form` for the second. A number of any other format is a `Double`.
 
 The vendor's package takes the package of each value it uses, and `json` and `form` (for `email`, the package `email`) with the trait of that name, which holds its coding.
 

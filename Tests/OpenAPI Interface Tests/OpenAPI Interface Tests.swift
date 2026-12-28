@@ -52,6 +52,17 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a call the description marks as deprecated is marked so in the chain, and no other is`() throws {
+        let old = Self.operation(reply: #"{"type": "string"}"#, #""deprecated": true, "#)
+        let output = try Self.output(paths: #"{"/orders": {"get": \#(old), "post": \#(Self.operation())}}"#)
+        let text = try #require(output.contracts["Path.Orders"])
+
+        #expect(text.contains("@available(*, deprecated, message: \"The description marks this call as deprecated.\")\n    public func get("))
+        #expect(text.ranges(of: "@available(*, deprecated").count == 1)
+        #expect(Self.all(output).joined().ranges(of: "@available(*, deprecated").count == 1)
+    }
+
+    @Test
     func `members of a union that pass the same test are read in turn`() throws {
         let reply = ##"{"anyOf": [{"$ref": "#/components/schemas/Full"}, {"$ref": "#/components/schemas/Short"}]}"##
         let schemas = """
