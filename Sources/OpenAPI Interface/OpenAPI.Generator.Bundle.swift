@@ -88,6 +88,7 @@ extension OpenAPI.Generator.Bundle {
         guard let (named, fragment) = Self.split(reference) else { return reference }
         let target = named.isEmpty ? file : Self.resolved(named, beside: file)
         guard target != path else { return "#\(fragment)" }
+        guard files[target] != nil else { return reference }
         let parts = fragment.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 4, parts[0].isEmpty, parts[1] == "components" else {
             throw .unexpected(.string(reference), at: JSON_Schema.Location())

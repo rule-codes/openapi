@@ -94,7 +94,7 @@ A profile's `"also"` names further descriptions, joined to the first by path and
 
 A method at a path stands once in the whole: two files may each give other methods of one path, and a method both give must agree. Where one of two is wanted, `"fileCorrections"` takes the other out of its file, a merge patch of that file alone, applied before it is joined: `{"fileCorrections": {"Tests/Fixtures/v10.json": {"paths": {"/orders": {"post": null}}}}}`. It is stated for a file of `also`; the description named first takes `"corrections"`.
 
-A description may refer to a component of another file, by a path beside it (`"$ref": "../common/problem.yaml#/components/schemas/Problem"`). The component is then a component of that description under its own name, or, where the description gives that name another value, under the name with the file's name behind it (`Problem_problem`); `renames` holds for either.
+A description may refer to a component of another file, by a path beside it (`"$ref": "../common/problem.yaml#/components/schemas/Problem"`). The component is then a component of that description under its own name, or, where the description gives that name another value, under the name with the file's name behind it (`Problem_problem`); `renames` holds for either. A reference to a file that is not there is left as it is, for `corrections` to replace; one that is left over is refused where it is used.
 
 A further description keeps its own servers: where they differ from the first's, they stand on each of its paths that has none of its own and that no earlier description has.
 

@@ -191,7 +191,7 @@
             var bundle = OpenAPI.Generator.Bundle(path: path)
             var wanted = OpenAPI.Generator.Bundle.references(of: value, at: path)
             while let next = wanted.popLast() {
-                guard bundle.files[next] == nil, next != path else { continue }
+                guard bundle.files[next] == nil, next != path, try Self.exists(next) else { continue }
                 let file = try Self.read(next) { value throws(OpenAPI.Error) in value }
                 bundle.files[next] = file
                 wanted += OpenAPI.Generator.Bundle.references(of: file, at: next)

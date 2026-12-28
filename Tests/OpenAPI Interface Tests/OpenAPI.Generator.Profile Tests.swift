@@ -181,6 +181,13 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `a reference to a file that is not there is left for a correction`() throws {
+        let value = try Self.value(##"{"a": {"$ref": "./openapi.yaml#/definitions/Context"}}"##)
+
+        #expect(try OpenAPI.Generator.Bundle(path: "Tests/shop/shop.yml").joined(value) == value)
+    }
+
+    @Test
     func `what a correction takes out is taken out of each description before they are joined`() throws {
         let profile = try Self.profile(
             #"{"namespace": "Shop", "also": ["more.json"], "corrections": {"paths": {"/any": null}}}"#
