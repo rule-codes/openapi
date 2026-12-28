@@ -68,6 +68,25 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `further Swagger descriptions join by definition and parameter, and a rename moves a definition`() throws {
+        let profile = try Self.profile(#"{"namespace": "Shop", "also": ["more.json"], "renames": {"more.json": {"error": "other"}}}"#)
+        let described = try profile.description(
+            try Self.value(##"{"paths": {"/a": {}}, "definitions": {"error": {"type": "string"}}, "parameters": {"v": {"name": "v"}}}"##),
+            with: [
+                try Self.value(
+                    ##"{"paths": {"/b": {"$ref": "#/definitions/error"}}, "definitions": {"error": {}, "item": {}}, "parameters": {"v": {"name": "v"}}}"##
+                )
+            ]
+        )
+        #expect(
+            described
+                == (try Self.value(
+                    ##"{"paths": {"/a": {}, "/b": {"$ref": "#/definitions/other"}}, "definitions": {"error": {"type": "string"}, "other": {}, "item": {}}, "parameters": {"v": {"name": "v"}}}"##
+                ))
+        )
+    }
+
+    @Test
     func `two descriptions that give one name two values are refused`() throws {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop")
         #expect(throws: OpenAPI.Error.self) {

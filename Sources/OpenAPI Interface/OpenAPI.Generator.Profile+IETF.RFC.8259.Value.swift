@@ -198,6 +198,8 @@ extension OpenAPI.Generator.Profile {
         return .object(object)
     }
 
+    private static let joinable: Set<String> = ["components", "definitions", "parameters", "paths", "responses", "securityDefinitions"]
+
     private static func joined(
         _ first: IETF.RFC.`8259`.Value,
         _ other: IETF.RFC.`8259`.Value,
@@ -210,8 +212,7 @@ extension OpenAPI.Generator.Profile {
         }
         for member in added {
             let place = location.appending(member.key)
-            let descends =
-                depth == 0 ? member.key == "paths" || member.key == "components" : depth == 1 && location.description.hasSuffix("components")
+            let descends = depth == 0 ? joinable.contains(member.key) : depth == 1 && location.description.hasSuffix("components")
             guard depth > 0 || descends else { continue }
             guard let held = object[member.key] else {
                 object[member.key] = member.value
@@ -253,8 +254,16 @@ extension OpenAPI.Generator.Profile {
         by names: OpenAPI.Map<String>
     ) -> IETF.RFC.`8259`.Value {
         var references: [String: String] = [:]
-        for (name, new) in names { references["#/components/schemas/\(name)"] = "#/components/schemas/\(new)" }
-        return moved(referring(description, to: references), "schemas", by: Dictionary(uniqueKeysWithValues: names.map { ($0, $1) }))
+        for (name, new) in names {
+            references["#/components/schemas/\(name)"] = "#/components/schemas/\(new)"
+            references["#/definitions/\(name)"] = "#/definitions/\(new)"
+        }
+        let described = moved(referring(description, to: references), "schemas", by: Dictionary(uniqueKeysWithValues: names.map { ($0, $1) }))
+        guard var object = described.object, let definitions = object["definitions"]?.object else { return described }
+        var renamed = IETF.RFC.`8259`.Object()
+        for member in definitions { renamed[names[member.key] ?? member.key] = member.value }
+        object["definitions"] = .object(renamed)
+        return .object(object)
     }
 
     private static func referring(
