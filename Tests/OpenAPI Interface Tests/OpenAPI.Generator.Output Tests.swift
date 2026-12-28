@@ -108,21 +108,20 @@ import Testing
         #expect(text.contains("    public var orders: ShopContracts1.Orders { ShopContracts2.Items(Shop.A.self) }\n"))
     }
 
-    @Test
-    func `an interface imports publicly the modules of everything beneath it`() throws {
+    @Test(arguments: [("@Interface(.concrete)\n    ", "public import Shop_Contracts_1"), ("", "import Shop_Contracts_1")])
+    func `an interface imports publicly the modules of the areas beneath it`(_ macro: String, _ deepest: String) throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         let filler = String(repeating: " ", count: 4_000)
         output.contracts = [
             "API": "extension Shop {\n    public struct API {}\n}\n",
             "API.Orders": "extension Shop.API {\n    @Interface(.concrete)\n    public struct Orders {}\n}\n",
             "API.Orders.Items": "extension Shop.API.Orders {\n    @Interface(.concrete)\n    public struct Items {}\n}\n//\(filler)\n",
-            "API.Orders.Items.Parts": "extension Shop.API.Orders.Items {\n    public struct Parts {}\n}\n//\(filler)\n",
+            "API.Orders.Items.Parts": "extension Shop.API.Orders.Items {\n    \(macro)public struct Parts {}\n}\n//\(filler)\n",
         ]
         let modules = output.modules(files: 1, types: 4_000, contracts: 4_100)
-        let text = modules.flatMap { $0.files.map(\.element) }.joined()
+        let root = try #require(modules.last?.files["Contracts.1"])
 
-        #expect(text.contains("public import Shop_Contracts"))
-        #expect(!text.split(separator: "\n").contains { $0.hasPrefix("import Shop_Contracts") })
+        #expect(root.split(separator: "\n").filter { $0.contains("import ") } == [Substring(deepest), "public import Shop_Contracts_2"])
     }
 
     @Test

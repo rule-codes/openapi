@@ -21,6 +21,7 @@ extension OpenAPI.Generator.Output {
         let lower = layers.names.map(Self.imported)
         let contracts = apart(over: size / 2)
         let sizes = Self.sizes(contracts)
+        let areas = Set(contracts.filter { $0.element.contains("@Interface(") }.map(\.name))
         let placement = Placement(sizes, of: namespace, within: size)
         let steps = Steps(contracts, of: module, within: calls)
         let root = placement.count
@@ -29,7 +30,7 @@ extension OpenAPI.Generator.Output {
         for (name, text) in contracts {
             let number = placement.modules[name] ?? 0
             let place = number == 0 ? steps.step(name) : area(number)
-            var declaration = declaration(name, text, sizes.names, placement, layers, root: steps.root, in: place == steps.root)
+            var declaration = declaration(name, text, sizes.names, areas: areas, placement, layers, root: steps.root, in: place == steps.root)
             for step in steps.above(name) where step != steps.step(name) { declaration.imports[Self.imported(step)] = true }
             declaration.exporter = declarer == nil ? Self.imported(steps.root) : nil
             placed[place, default: []].append(declaration)
@@ -187,6 +188,7 @@ extension OpenAPI.Generator.Output {
         _ name: String,
         _ text: String,
         _ contracts: [String],
+        areas: Set<String>,
         _ placement: Placement,
         _ layers: Layers,
         root: String,
@@ -201,7 +203,8 @@ extension OpenAPI.Generator.Output {
         var beneath: Set<Int> = []
         if let number {
             for below in contracts where below.hasPrefix("\(name).") {
-                if let module = placement.modules[below] { beneath.insert(module) }
+                guard let module = placement.modules[below] else { continue }
+                if areas.contains(below) { beneath.insert(module) } else { reached.insert(module) }
             }
             reached.formUnion(beneath)
             let parent = Placement.parent(name).map { placement.type($0, in: number) } ?? placement.holder(0)
