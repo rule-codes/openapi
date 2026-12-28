@@ -170,6 +170,7 @@ import Testing
         }
         #expect(name("#/components/schemas/a~1b~0c", \.schemas) == "a/b~c")
         #expect(name("#/components/requestBodies/b", \.bodies) == "b")
+        #expect(name("#/components/schemas/Two%20Words", \.schemas) == "Two Words")
         #expect(name("#/components/schemas/a", \.headers) == nil)
         #expect(name("#/components/schemas/", \.schemas) == nil)
         #expect(name("#/components/schemas/a/b", \.schemas) == nil)
