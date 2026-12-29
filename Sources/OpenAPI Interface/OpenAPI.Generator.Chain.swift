@@ -172,10 +172,9 @@ extension OpenAPI.Generator.Chain {
             lines.append(method(call, name, held))
         }
         let steps = node.steps.compactMap(\.name) + node.words.map { Name($0).property }
-        var replies = names.union(steps)
+        let replies = names.union(steps)
         for (call, name) in zip(node.calls, written) where call.answer.body != nil {
             let reply = Name.Free(reserved: replies)(name == "callAsFunction" ? "reply" : name + "Reply")
-            replies.insert(reply)
             lines.append(method(call, reply, held, isWhole: true))
         }
         return (lines, links)

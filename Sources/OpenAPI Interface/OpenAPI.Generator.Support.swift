@@ -14,12 +14,10 @@ extension OpenAPI.Generator {
             self.profile = profile
             self.origins = origins
             self.servers = servers
-            var taken = types.union(Part.allCases.compactMap(\.type))
+            let taken = types.union(Part.allCases.compactMap(\.type))
             var names: [String: String] = [:]
             for type in Part.allCases.compactMap(\.type) where types.contains(type) {
-                let name = OpenAPI.Generator.Name.Free(taken: taken)(type + "Value")
-                taken.insert(name)
-                names[type] = name
+                names[type] = OpenAPI.Generator.Name.Free(taken: taken)(type + "Value")
             }
             self.names = names
         }

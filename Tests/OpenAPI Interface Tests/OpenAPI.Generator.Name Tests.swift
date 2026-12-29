@@ -33,3 +33,36 @@ extension `OpenAPI.Generator.Name Tests` {
         #expect(!["", "1a", "a-b", "é"].contains(where: Name.isIdentifier))
     }
 }
+
+extension `OpenAPI.Generator.Name Tests` {
+
+    @Test
+    func `a type within another takes no name that its coding, its holder or its namespace has`() {
+        let common: Set<String> = ["Self", "Type", "Protocol", "Swift", "Shop", "Order"]
+
+        #expect(Name.Clash.nested(in: "Shop.Order", .json) == common.union(["Coder", "Codec"]))
+        #expect(Name.Clash.nested(in: "Shop.Order", .xml) == common)
+        #expect(Name.Clash.nested(in: "Shop.Order", .form(.repeated)) == common.union(["Fields"]))
+        #expect(Name.Clash.types(of: "Mall.Shop").contains("Mall") && !Name.Clash.types(of: "Mall.Shop").contains("Shop"))
+    }
+
+    @Test
+    func `a case takes no name of the value that codes it`() {
+        #expect(Name.Clash.cases(.json) == ["coder"])
+        #expect(Name.Clash.cases(.xml) == ["markup"])
+        #expect(Name.Clash.cases(.form(.repeated)) == ["fields"])
+    }
+
+    @Test
+    func `beside a call that is a function more names are taken`() {
+        #expect(["input", "output", "request"].allSatisfy(Name.Clash.calls(besideRun: true).contains))
+        #expect(!["input", "output", "request"].contains(where: Name.Clash.calls(besideRun: false).contains))
+        #expect(Name.Clash.calls(besideRun: false).contains("any"))
+    }
+
+    @Test
+    func `a text without letters and numbers has no name`() {
+        #expect(Name.isEmpty("-*"))
+        #expect(!Name.isEmpty("a"))
+    }
+}

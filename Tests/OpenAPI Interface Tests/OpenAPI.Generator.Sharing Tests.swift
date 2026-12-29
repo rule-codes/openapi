@@ -170,3 +170,35 @@ extension `OpenAPI.Generator.Sharing Tests` {
         #expect(try Self.buyers(choice, choice) == 1)
     }
 }
+
+extension `OpenAPI.Generator.Sharing Tests` {
+
+    static func names(_ calls: String..., record: OpenAPI.Generator.Record = .init()) throws -> [String] {
+        let paths = calls.enumerated().map { #""/\#($0.offset)": {"get": \#($0.element)}"# }.joined(separator: ", ")
+        return try Shop.output(paths: "{\(paths)}", profile: profile, record: record).record.types.names
+    }
+
+    @Test
+    func `a member of a choice is not shared itself, though what stands within it is`() throws {
+        let any = { (members: String) in Self.reply(Self.object(#""a": {"anyOf": [\#(members)]}"#)) }
+        let place = "shared get /0 200 application/json"
+
+        #expect(try Self.names(Self.first, any(#"\#(Self.order), {"type": "null"}"#)) == [place])
+        #expect(try Self.names(Self.first, any(#"\#(Self.order), {"type": "string"}"#)) == [place + ".buyer"])
+        #expect(try Self.names(Self.first, any("true, \(Self.order)")) == [place + ".buyer"])
+    }
+
+    @Test
+    func `a value that may be anything is no shape`() throws {
+        #expect(try Self.names(Self.reply(Self.object(#""a": true"#)), Self.reply(Self.object(#""a": true, "b": {"type": "string"}"#))).isEmpty)
+    }
+
+    @Test
+    func `a recorded type of another coding keeps the place of its shape`() throws {
+        var record = OpenAPI.Generator.Record()
+        record.types["shared get /1 200 application/json (xml)"] = "Text"
+
+        #expect(try Self.names(Self.first, Self.first, record: record) == ["shared get /1 200 application/json"])
+        #expect(try Self.names(Self.first, Self.first) == ["shared get /0 200 application/json"])
+    }
+}

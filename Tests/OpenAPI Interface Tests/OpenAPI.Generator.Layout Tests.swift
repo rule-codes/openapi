@@ -212,3 +212,14 @@ extension `OpenAPI.Generator.Layout Tests` {
         #expect(layout.text("aaaaaaaaaaa { bbb }") == "aaaaaaaaaaa { bbb }")
     }
 }
+
+extension `OpenAPI.Generator.Layout Tests` {
+
+    @Test
+    func `a name of exactly the width is not broken`() {
+        let layout = OpenAPI.Generator.Layout(width: 20)
+
+        #expect(layout.text("aaaaaaaaaa.bbbbbbbb(") == "aaaaaaaaaa.bbbbbbbb(")
+        #expect(layout.text("aaaaaaaaaaa.bbbbbbbb(") == "aaaaaaaaaaa\n    .bbbbbbbb(")
+    }
+}

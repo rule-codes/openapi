@@ -263,3 +263,24 @@ extension `OpenAPI.Generator.Coverage Tests` {
         #expect(OpenAPI.Generator.Coverage(output, sources: [route, told]).isComplete)
     }
 }
+
+extension `OpenAPI.Generator.Coverage Tests` {
+
+    @Test
+    func `only the names and the prefixes of a record are headers of its call`() throws {
+        let asked =
+            #""parameters": [{"name": "x-a", "in": "header", "schema": {"type": "string"}}, {"name": "x-m-*", "in": "header", "schema": {"type": "object", "additionalProperties": {"type": "string"}}}], "#
+        let output = try Shop.output(paths: #"{"/orders": {"get": \#(Shop.operation(reply: nil, asked))}}"#)
+        let route = Self.route(".get", "\"orders\"", "HTTP.Header.record(Shop.Asked.self)")
+        let headers = { (record: String) in OpenAPI.Generator.Coverage(output, sources: [route, "extension Shop.Asked {\n\(record)}\n"]).headers }
+        let names = "    public static var names: [String] { [\"x-a\"] }\n"
+        let prefixes = "    public static var prefixes: [String] {\n        [\"x-m-\"]\n    }\n"
+
+        #expect(OpenAPI.Generator.Coverage(output, sources: Shop.all(output)).isComplete)
+        #expect(headers(names + prefixes).isEmpty)
+        #expect(headers(names) == ["GET /orders x-m-*"])
+        #expect(headers(prefixes) == ["GET /orders x-a"])
+        #expect(headers(prefixes + "    public static var names: [String] { [] }\n    public static var lists: [String] { [\"x-a\"] }\n") == ["GET /orders x-a"])
+        #expect(headers(prefixes + "    public static var names: [String] { [] }\n    public init(a: String = \"x-a\") {}\n") == ["GET /orders x-a"])
+    }
+}

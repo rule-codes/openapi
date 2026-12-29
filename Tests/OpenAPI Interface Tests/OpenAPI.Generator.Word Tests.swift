@@ -1,5 +1,6 @@
-import OpenAPI_Interface
 import Testing
+
+@testable import OpenAPI_Interface
 
 @Suite struct `OpenAPI.Generator.Word Tests` {}
 
@@ -98,5 +99,84 @@ extension `OpenAPI.Generator.Word Tests` {
             return
         }
         #expect(refusals.map(\.description) == ["steps /orders/{a}", "steps /bills/{b}"].map { "\($0): the name is already used at its place" })
+    }
+}
+
+extension `OpenAPI.Generator.Word Tests` {
+
+    static func item(_ name: String) -> String {
+        #"{"get": {"parameters": [{"name": "\#(name)", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {}}}"#
+    }
+
+    @Test
+    func `one name for two words at one place is taken the second time`() {
+        let error = #expect(throws: OpenAPI.Generator.Error.self) {
+            try Shop.output(
+                paths: #"{"/orders": {"get": \#(Shop.operation())}, "/bills": {"get": \#(Shop.operation())}}"#,
+                profile: .init(namespace: "Shop", steps: ["/orders": "papers", "/bills": "papers"])
+            )
+        }
+        guard case .profile(let refusals)? = error else {
+            Issue.record("the step was not refused")
+            return
+        }
+        #expect(refusals.map(\.description) == ["steps /bills: the name is already used at its place"])
+    }
+
+    @Test
+    func `two parameters at one place that have no name of their own are two steps`() throws {
+        let output = try Shop.output(paths: #"{"/orders/{id}/a": \#(Self.item("id")), "/orders/{name}/b": \#(Self.item("name"))}"#)
+
+        #expect(output.contracts.names.filter { $0.hasPrefix("Path.Orders.Item") } == ["Path.Orders.Item", "Path.Orders.Item.A", "Path.Orders.ItemStep", "Path.Orders.ItemStep.B"])
+    }
+
+    @Test
+    func `the second of two calls with one name at one place keeps the name of its contract`() throws {
+        let output = try Shop.output(
+            paths: #"{"/orders": {"get": \#(Shop.operation())}, "/orders.json": {"get": \#(Shop.operation())}}"#,
+            profile: .init(namespace: "Shop", spelling: .init(ending: ".json"))
+        )
+
+        #expect(output.record.calls == ["GET /orders": "orders.get", "GET /orders.json": "orders.getOrders"])
+    }
+
+    @Test
+    func `a parameter with the name of a call after it is held under another name`() throws {
+        let output = try Shop.output(paths: #"{"/orders/{get}": \#(Self.item("get")), "/bills/{day}": \#(Self.item("day"))}"#)
+        let text = output.contracts.map(\.element).joined()
+
+        #expect(text.contains("package let getHeld: String\n"))
+        #expect(text.contains("package let day: String\n"))
+    }
+
+    @Test
+    func `a step holds a parameter under its own name where a call of that name takes more`() throws {
+        let body =
+            #"{"parameters": [{"name": "create", "in": "path", "required": true, "schema": {"type": "string"}}], "requestBody": {"content": {"application/json": {"schema": {"type": "string"}}}}, "responses": {}}"#
+        let text = try Shop.output(paths: #"{"/orders/{create}/notes": {"post": \#(body)}}"#).contracts.map(\.element).joined()
+
+        #expect(text.contains("package let create: String\n") && !text.contains("createHeld"))
+    }
+
+    @Test
+    func `the modules a path needs are those of the calls it holds`() throws {
+        let get = Shop.operation()
+        let output = try Shop.output(paths: #"{"/orders": {"get": \#(get)}, "/orders/notes": {"get": \#(get)}, "/bills/{id}": \#(Self.item("id"))}"#)
+
+        #expect(
+            output.reached == [
+                "Path": [], "Path.Orders": ["API.Orders"], "Path.Orders.Notes": ["API.Orders", "API.Orders.Notes"], "Path.Bills": [], "Path.Bills.Item": ["API.Bills"],
+            ]
+        )
+    }
+
+    @Test
+    func `a post after a parameter is an action, unless a parameter follows it`() throws {
+        let post = Self.item("id").replacing("\"get\"", with: "\"post\"")
+        let alone = try Shop.output(paths: #"{"/orders/{id}/cancel": \#(post)}"#)
+        let followed = try Shop.output(paths: #"{"/orders/{id}/cancel": \#(post), "/orders/{id}/cancel/{day}": \#(Self.item("id"))}"#)
+
+        #expect(alone.record.operations["POST /orders/{id}/cancel"] == "orders.cancel(id:)")
+        #expect(followed.record.operations["POST /orders/{id}/cancel"] == "orders.cancel.create(id:)")
     }
 }

@@ -145,3 +145,22 @@ extension `OpenAPI.Generator.Tree Tests` {
         #expect(output.record.operations.names == ["GET /b?x=1&y=2", "GET /b?x=1", "GET /a"])
     }
 }
+
+extension `OpenAPI.Generator.Tree Tests` {
+
+    @Test
+    func `a path of the same length yields the words, and keeps the parameters of the other in them`() throws {
+        let paths = #"{"/a/{id}/{of}": \#(Self.get("id", "of")), "/a/one/{of}": \#(Self.get("of")), "/x/a/b": \#(Self.get())}"#
+
+        #expect(try Self.excepted(paths) == ["API.A": #"HTTP.Segments.Except("a/one/{}")"#])
+        #expect(try Self.excepted(#"{"/a/{id}": \#(Self.get("id")), "/x/a/b": \#(Self.get())}"#).isEmpty)
+    }
+
+    @Test
+    func `a parameter the description lets hold slashes yields longer paths too`() throws {
+        let long = Self.get("path").replacing(#""in": "path""#, with: #""in": "path", "allowReserved": true"#)
+
+        #expect(try Self.excepted(#"{"/files/{path}": \#(long), "/files/a/b": \#(Self.get())}"#) == ["API.Files": #"HTTP.Segments.Except("files/a/b")"#])
+        #expect(try Self.excepted(#"{"/files/{path}": \#(Self.get("path")), "/files/a/b": \#(Self.get())}"#).isEmpty)
+    }
+}

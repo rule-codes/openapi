@@ -134,3 +134,53 @@ extension `OpenAPI.Generator.Offer Tests` {
         #expect(text.split(separator: "\n").filter { $0.contains("import ") && !$0.hasPrefix("@") } == ["import Coder", "public import JSON", "public import Shop"])
     }
 }
+
+extension `OpenAPI.Generator.Offer Tests` {
+
+    static let scan =
+        #"{"requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object", "required": ["scan"], "properties": {"scan": {"type": "string", "format": "binary"}}}}}}, "responses": {}}"#
+
+    @Test
+    func `an area lists what it offers only where a call or an area beneath it is left out`() throws {
+        let get = Shop.operation()
+        let output = try Shop.output(
+            paths: #"{"/a": {"get": \#(get)}, "/a/notes": {"get": \#(get)}, "/a/scans": {"post": \#(Self.scan)}, "/b": {"get": \#(get)}, "/b/c": {"get": \#(get)}}"#,
+            profile: .init(namespace: "Shop", arguments: true)
+        )
+        let offered = output.contracts.filter { $0.element.contains("typealias Offered = ") }
+
+        #expect(offered.map(\.name) == ["API.A.Scans", "API.A"])
+        #expect(offered.last?.element.contains("Interface::Interface.Cons<Shop.API.A.Structure.notes, Interface::Interface.Empty<Shop.API.A>>>") == true)
+    }
+
+    @Test
+    func `a reply of several cases is offered by the names of its cases, with a value or without`() throws {
+        let content = #""content": {"application/json": {"schema": {"type": "object", "properties": {"a": {"type": "string"}}}}}"#
+        let headers = #""headers": {"x-b": {"schema": {"type": "string"}}}"#
+        let other = content.replacing(#""a""#, with: #""b""#)
+        let output = try Shop.output(
+            paths:
+                #"{"/a": {"get": {"responses": {"200": {"description": "", \#(content)}, "201": {"description": "", \#(other)}, "204": {"description": ""}}}}, "/b": {"get": {"responses": {"200": {"description": "", \#(headers), \#(content)}}}}}"#,
+            profile: .init(namespace: "Shop", arguments: true)
+        )
+        let text = output.arguments.map(\.element).joined()
+
+        #expect(text.contains("                case \"noContent\": .noContent\n"))
+        #expect(text.contains("                case .noContent: (\"noContent\", .null)\n"))
+        #expect(text.contains("                case .ok(let value): (\"ok\", try "))
+        #expect(text.contains("extension Shop.API.B.Reply.GetHeaders: JSON.Coded {\n    public static var coder: HTTP.Header.Arguments<Self> { .init() }\n}\n"))
+    }
+
+    @Test
+    func `arguments that only take parts of HTTP import it for themselves`() throws {
+        let output = try Shop.output(
+            paths:
+                #"{"/letters": {"post": {"requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object", "properties": {"to": {"type": "string"}, "scan": {"type": "string", "format": "binary"}}}}}}, "responses": {}}}}"#,
+            profile: .init(namespace: "Shop", arguments: true)
+        )
+        let lines = try #require(output.modules().last { $0.name == "Shop Arguments" }).files.map(\.element).joined().split(separator: "\n")
+
+        #expect(lines.contains("import HTTP") && lines.contains("import HTTP_Router_Arguments"))
+        #expect(!lines.contains("public import HTTP"))
+    }
+}

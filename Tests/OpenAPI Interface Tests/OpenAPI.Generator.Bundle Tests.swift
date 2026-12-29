@@ -82,3 +82,23 @@ extension `OpenAPI.Generator.Bundle Tests` {
         #expect(try Self.bundle([:]).joined(value) == value)
     }
 }
+
+extension `OpenAPI.Generator.Bundle Tests` {
+
+    @Test
+    func `one name in two files is told apart in one section, and not in two`() throws {
+        let value = try Read.value(
+            ##"{"a": [{"$ref": "one.json#/components/schemas/Item"}, {"$ref": "two.json#/components/schemas/Item"}, {"$ref": "two.json#/components/parameters/Item"}]}"##
+        )
+        let joined = try Self.bundle([
+            "api/one.json": #"{"components": {"schemas": {"Item": {"type": "string"}}}}"#,
+            "api/two.json": #"{"components": {"schemas": {"Item": {"type": "integer"}}, "parameters": {"Item": {"name": "item"}}}}"#,
+        ]).joined(value)
+
+        #expect(
+            joined["components"] == [
+                "schemas": ["Item": ["type": "string"], "Item_two": ["type": "integer"]], "parameters": ["Item": ["name": "item"]],
+            ]
+        )
+    }
+}

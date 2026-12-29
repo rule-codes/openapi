@@ -157,3 +157,37 @@ extension `OpenAPI.Generator.Profile+describing Tests` {
         #expect(described["paths"]?["/y"]?["get"]?["responses"] == ["204": ["description": ""], "200": ["headers": ["b": ["type": "string", "description": "B."]]]])
     }
 }
+
+extension `OpenAPI.Generator.Profile+describing Tests` {
+
+    @Test
+    func `what a correction takes out of a component tells it apart from no other`() throws {
+        let profile = try Read.profile(#"{"namespace": "Shop", "corrections": {"components": {"parameters": {"id": {"x-note": null}}}}}"#)
+        let held: IETF.RFC.`8259`.Value = ["components": ["parameters": ["id": ["name": "id", "x-note": "a"]]]]
+        let further: IETF.RFC.`8259`.Value = ["components": ["parameters": ["id": ["name": "id", "x-note": "b"]]]]
+
+        #expect(try profile.description(held, with: [further]) == ["components": ["parameters": ["id": ["name": "id"]]]])
+    }
+
+    @Test
+    func `a correction of a single description comes after its paths have moved`() throws {
+        let profile = try Read.profile(#"{"namespace": "Shop", "paths": {"/a": "/b"}, "corrections": {"paths": {"/a": null}}}"#)
+
+        #expect(try profile.description(["paths": ["/a": ["get": [:]]]]) == ["paths": ["/b": ["get": [:]]]])
+    }
+
+    @Test
+    func `a profile that corrects parameters leaves headers as they are, and the other way round`() throws {
+        let get: IETF.RFC.`8259`.Value = [
+            "parameters": [["name": "a"], ["name": "b"]], "responses": ["200": ["headers": ["c": ["type": "string"], "d": ["type": "string"]]]],
+        ]
+        let described = { (profile: String) in try Read.profile(profile).description(["paths": ["/x": ["get": get]]])["paths"]?["/x"]?["get"] }
+        let parameters = try described(#"{"namespace": "Shop", "parameters": {"a": null}}"#)
+        let headers = try described(#"{"namespace": "Shop", "headers": {"c": null}}"#)
+
+        #expect(parameters?["parameters"] == [["name": "b"]])
+        #expect(parameters?["responses"] == get["responses"])
+        #expect(headers?["parameters"] == get["parameters"])
+        #expect(headers?["responses"] == ["200": ["headers": ["d": ["type": "string"]]]])
+    }
+}

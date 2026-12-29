@@ -219,3 +219,74 @@ extension `OpenAPI.Generator.Queries Tests` {
         #expect(refusals == ["graphql POST /graphql: nothing the generator writes has this entry"])
     }
 }
+
+extension `OpenAPI.Generator.Queries Tests` {
+
+    @Test
+    func `the documentation of a schema has its parts in order`() throws {
+        let output = try Self.output(
+            "directive @scope(name: String!) on FIELD_DEFINITION type Query { a: Int c(b: Int): Int } type Mutation { d(e: Int): Int } type Subscription { f: Int }"
+        )
+
+        #expect(
+            output.documentation == """
+                # Shop over GraphQL
+
+                Written by the generator from the vendor's schema. The descriptions and the directives are the vendor's.
+
+                ## Directives
+
+                - `@scope`
+                  - `name`: `String!`
+
+                ## Queries
+
+                ### `query.a()`
+
+                Gives `Int`.
+
+                ### `query.c(b:)`
+
+                Gives `Int`.
+
+                - `b`: `Int`
+
+                ## Mutations
+
+                ### `mutation.d(e:)`
+
+                Gives `Int`.
+
+                - `e`: `Int`
+
+                ## Types
+
+                ## Left out
+
+                - subscription f: a subscription needs a connection that stays open.
+
+                """
+        )
+        #expect(try Self.output("type Query { a: Int }").documentation?.contains("Left out") == false)
+    }
+
+    @Test
+    func `two enumerations of one input are each their own type`() throws {
+        let text = try Self.output("enum Color { RED BLUE } enum Size { BIG SMALL } input New { color: Color size: Size } type Query { a(new: New): Int }").types["Types.New"]
+
+        #expect(text?.contains("        public var color: Shop.Color?\n        public var size: Shop.Size?\n") == true)
+    }
+
+    @Test
+    func `a type with the name of the namespace takes another`() throws {
+        #expect(try Self.output("type Query { shop: Shop } type Shop { id: ID! }").types["Types.ShopValue"]?.contains("public enum ShopValue {}") == true)
+    }
+
+    @Test
+    func `the profile names a field and an argument, and two arguments of one name are told apart`() throws {
+        let schema = "type Query { some_field(some_input: Int, a_b: Int, aB: Int): Int }"
+        let text = try Self.output(schema, profile: #", "properties": {"some_field": "field", "some_input": "input"}"#).types["Types.Query"]
+
+        #expect(text?.contains("public func field(input: Int32? = nil, aB: Int32? = nil, aB2: Int32? = nil)") == true)
+    }
+}

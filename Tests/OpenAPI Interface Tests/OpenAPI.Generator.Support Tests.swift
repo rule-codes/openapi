@@ -90,3 +90,42 @@ extension `OpenAPI.Generator.Support Tests` {
         #expect(output.types["Support"]?.contains("public struct Nested<Value: Hashable & Sendable & XML.Coded>") == true)
     }
 }
+
+extension `OpenAPI.Generator.Support Tests` {
+
+    @Test
+    func `a loop of types through a value within one, or through one that may be null, is stored indirectly`() throws {
+        let output = try Shop.output(
+            paths: ##"{"/a": {"get": \##(Shop.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
+            schemas: ##"""
+                {"order": {"type": "object", "properties": {"sale": {"type": "object", "properties": {"buyer": {"$ref": "#/components/schemas/buyer"}}}}},
+                 "buyer": {"type": "object", "properties": {"last": {"$ref": "#/components/schemas/order"}, "friend": {"anyOf": [{"$ref": "#/components/schemas/friend"}, {"type": "null"}]}}},
+                 "friend": {"type": "object", "properties": {"of": {"$ref": "#/components/schemas/buyer"}}}}
+                """##
+        )
+
+        #expect(output.types["Types.Buyer"]?.contains("public var last: Shop.Indirect<Shop.Order>?\n") == true)
+        #expect(output.types["Types.Friend"]?.contains("public var of: Shop.Indirect<Shop.Buyer>?\n") == true)
+    }
+
+    @Test
+    func `a wide value that may be null is stored indirectly`() throws {
+        let fields = (0..<129).map { #""field\#($0)": {"type": "string"}"# }.joined(separator: ", ")
+        let output = try Shop.output(
+            paths: ##"{"/a": {"get": \##(Shop.operation(reply: ##"{"$ref": "#/components/schemas/order"}"##))}}"##,
+            schemas:
+                ##"{"order": {"type": "object", "properties": {"wide": {"anyOf": [{"$ref": "#/components/schemas/wide"}, {"type": "null"}]}}}, "wide": {"type": "object", "properties": {\##(fields)}}}"##
+        )
+
+        #expect(output.types["Types.Order"]?.contains("public var wide: Shop.Indirect<Shop.Wide>?\n") == true)
+    }
+
+    @Test
+    func `the modules of a format that a joined list holds are exported, whatever else comes from them`() throws {
+        let list = #"{"name": "at", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string", "format": "date-time"}}}"#
+        let day = #"{"name": "day", "in": "query", "schema": {"type": "string", "format": "date"}}"#
+        let text = try Shop.output(paths: #"{"/a": {"get": {"parameters": [\#(list), \#(day)], "responses": {}}}}"#).contracts.map(\.element).joined()
+
+        #expect(text.contains("public import Form_IETF_RFC_3339\n"))
+    }
+}

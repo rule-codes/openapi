@@ -316,7 +316,6 @@ extension OpenAPI.Generator.Queries {
 
     private mutating func composite(_ type: GraphQL.Definition.Named, _ name: String, _ types: inout Types) throws(OpenAPI.Error) -> String {
         let full = "\(profile.namespace).\(name)"
-        types.declare(name, in: profile.namespace)
         var members: [String] = []
         for field in try fields(of: type, name, &types) {
             let result = "GraphQL.Choice<\(full), \(field.result)>"
