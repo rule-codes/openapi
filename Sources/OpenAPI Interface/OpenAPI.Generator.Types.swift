@@ -69,6 +69,15 @@ extension OpenAPI.Generator.Types {
             names[schema] = name
         }
         let schemas = document.components?.schemas?.names ?? []
+        let beginnings = profile.prefixes.map { $0 }.sorted { $0.name.count > $1.name.count }
+        for (beginning, _) in beginnings where !schemas.contains(where: { $0.hasPrefix(beginning) }) {
+            refusals.append(.init(kind: .prefix, entry: beginning, reason: .unknown))
+        }
+        var suggested = suggested
+        for schema in schemas where suggested[schema] == nil {
+            guard let (beginning, other) = beginnings.first(where: { schema.hasPrefix($0.name) }) else { continue }
+            suggested[schema] = other + schema.dropFirst(beginning.count)
+        }
         for schema in schemas where names[schema] == nil {
             guard let kept = record.types[schema], Name.isIdentifier(kept), used.insert(kept).inserted else { continue }
             names[schema] = kept
@@ -384,6 +393,7 @@ extension OpenAPI.Generator.Types {
     ) throws(OpenAPI.Error) -> String {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
+        let schemas = encoding == .json ? try stated(schemas) : schemas
         var body: [String] = []
         var used: Set<String> = []
         var members: [Member] = []
@@ -399,7 +409,8 @@ extension OpenAPI.Generator.Types {
             )
         }
         let untagged = tags == nil ? schemas : []
-        let labels = try labels(of: untagged, told: discriminator)
+        let choice = holder == space ? owner : nil
+        let labels = zip(untagged, try labels(of: untagged, told: discriminator)).map { within(choice, named: name, $0) ?? $1 }
         let entries = zip(try keys(of: untagged), labels).map { Case(key: $0, name: $1) }
         let given = named(entries, of: full, avoiding: clashes)
         used.formUnion(given.filter { $0.hasPrefix("_") })
@@ -418,6 +429,27 @@ extension OpenAPI.Generator.Types {
         hoist([coding] + body, into: full)
         conceal(members, isOpen: !encoding.isForm || isPlain, in: full)
         return text + "    }\n"
+    }
+
+    private mutating func stated(_ schemas: [JSON_Schema]) throws(OpenAPI.Error) -> [JSON_Schema] {
+        var stated: [JSON_Schema] = []
+        for schema in schemas {
+            guard try self.schemas.isRemainder(schema) else {
+                stated.append(schema)
+                continue
+            }
+            let shape = try self.schemas.shape(schema)
+            for name in shape.properties.names { hold(name, of: shape) }
+        }
+        return stated
+    }
+
+    private func within(_ choice: String?, named type: String, _ member: JSON_Schema) -> String? {
+        guard let choice, let key = OpenAPI.Generator.Schemas.component(member), let dot = key.lastIndex(of: "."),
+            choice.hasPrefix(key[..<dot]), choice.dropFirst(key[..<dot].count).first?.isUppercase != false
+        else { return nil }
+        guard let given = profile.types[key] else { return Name(String(key[dot...].dropFirst())).property }
+        return Name(given.hasPrefix(type) && given != type ? String(given.dropFirst(type.count)) : given).property
     }
 
     func component(_ schema: JSON_Schema) -> String? {
@@ -566,14 +598,34 @@ extension OpenAPI.Generator.Types {
             }
         }
         text += "                return .other(json)\n            },\n"
-        text += "            write: { (value: Self) throws(JSON.Error) in\n                switch value {\n"
-        for member in members {
-            let coder = Encoding.json.coder(member.type)
-            text +=
-                "                case .\(Name.escaped(member.name))(let value): \(member.tag.map { ".object([(\(Name.literal($0)), try \(coder).json(value))])" } ?? "try \(coder).json(value)")\n"
+        text += "            write: { (value: Self) throws(JSON.Error) in\n"
+        text += members.count > Self.most ? grouped(members) : whole(members)
+        return text + "            }\n        )\n    }\n"
+    }
+
+    private static let most = 100
+
+    private func whole(_ members: [Member]) -> String {
+        var text = "                switch value {\n"
+        for member in members { text += "                case .\(Name.escaped(member.name))(let value): \(written(member))\n" }
+        return text + "                case .other(let value): value\n                }\n"
+    }
+
+    private func grouped(_ members: [Member]) -> String {
+        var text = "                if case .other(let value) = value { return value }\n"
+        for start in stride(from: 0, to: members.count, by: Self.most) {
+            text += "                switch value {\n"
+            for member in members[start..<min(start + Self.most, members.count)] {
+                text += "                case .\(Name.escaped(member.name))(let value): return \(written(member))\n"
+            }
+            text += "                default: break\n                }\n"
         }
-        text += "                case .other(let value): value\n                }\n            }\n"
-        return text + "        )\n    }\n"
+        return text + "                throw .unknown\n"
+    }
+
+    private func written(_ member: Member) -> String {
+        let coder = Encoding.json.coder(member.type)
+        return member.tag.map { ".object([(\(Name.literal($0)), try \(coder).json(value))])" } ?? "try \(coder).json(value)"
     }
 
     private mutating func ordered(_ members: [Member]) throws(OpenAPI.Error) -> [Member] {

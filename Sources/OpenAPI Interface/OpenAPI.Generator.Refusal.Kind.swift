@@ -8,6 +8,8 @@ extension OpenAPI.Generator.Refusal {
 
         case type = "types"
 
+        case prefix = "prefixes"
+
         case property = "properties"
 
         case value = "values"

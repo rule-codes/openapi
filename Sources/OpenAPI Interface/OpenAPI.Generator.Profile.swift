@@ -24,6 +24,8 @@ extension OpenAPI.Generator {
 
         public var types: OpenAPI.Map<String> = [:]
 
+        public var prefixes: OpenAPI.Map<String> = [:]
+
         public var properties: OpenAPI.Map<String> = [:]
 
         public var records: [String] = []
@@ -99,6 +101,7 @@ extension OpenAPI.Generator.Profile {
             case "operations": profile.operations = try OpenAPI.Map(texts: member, at: place)
             case "steps": profile.steps = try OpenAPI.Map(texts: member, at: place)
             case "types": profile.types = try OpenAPI.Map(texts: member, at: place)
+            case "prefixes": profile.prefixes = try OpenAPI.Map(texts: member, at: place)
             case "properties": profile.properties = try OpenAPI.Map(texts: member, at: place)
             case "values": profile.values = try Self.values(member, at: place)
             case "records": profile.records = try member.texts(at: place)

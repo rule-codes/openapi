@@ -372,6 +372,17 @@ extension OpenAPI.Generator.Schemas {
         return constants
     }
 
+    mutating func isRemainder(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
+        let shape = try shape(schema)
+        guard shape.properties.count == 1, let (_, property) = shape.properties.first(where: { _ in true }),
+            case .object(let object) = property
+        else { return false }
+        return object.keywords.contains { keyword in
+            guard case .not(let excluded) = keyword else { return false }
+            return OpenAPI.Generator.Shape(excluded).values?.isEmpty == false
+        }
+    }
+
     mutating func fixed(
         _ name: String,
         of shape: OpenAPI.Generator.Shape

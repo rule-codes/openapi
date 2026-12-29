@@ -385,6 +385,10 @@ A member of a choice (`oneOf`, `anyOf`) that is a named schema has the name of t
 
 Where none of these tells members apart, they share the first name there is, or `object`, and get numbers. A plain value or a list is named by its kind and format, as `text`, `uuid`, `integer` or `textList`; where two are alike, by their titles.
 
+Where the vendor writes the member's name within the choice's own, as `files.WriteMode.add` in `files.WriteMode`, the case has the rest alone, `add`; and so in `files.WriteModeRequest`, a choice named after that one. A member that states nothing but which tags it does not have (`"not": {"enum": [...]}`) is no case of its own: `other` holds such a value, whole.
+
+A profile's `prefixes` gives another beginning to the name of every schema that has the one it states: `{"prefixes": {"team_log_stone_gen.": "team_log."}}` makes `team_log_stone_gen.Event` the type `TeamLogEvent`, and so for each schema the vendor adds. The longest beginning wins, and a name in `types` goes before it.
+
 A profile's `properties` gives a property another name wherever the vendor writes that word, in a body, a query, a header, a family of headers (`X-Meta-*`) and a form: `{"properties": {"IOps": "iops"}}`, where the generator's own name is `iOps`. A type written within the object for that property is named after it, as `Iops`. The text sent and read stays the vendor's.
 
 ### The record
