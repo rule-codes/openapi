@@ -411,6 +411,18 @@ extension `OpenAPI.Generator.Stream Tests` {
     }
 
     @Test
+    func `a body sent as any of its formats holds no switch, and both calls take it as it is`() throws {
+        let paths = Self.sent("application/json", Self.question(#"{"type": "boolean"}"#), #", "application/octet-stream": {}, "text/plain": {}"#)
+        let output = try Self.output(paths)
+        let text = Self.text(output)
+
+        #expect(output.record.operations["POST /chat"] == "chat.create(_:)")
+        #expect(output.record.operations["POST /chat (stream)"] == "chat.createStream(_:)")
+        #expect(text.ranges(of: "(_ request: HTTP.Body.Media) async").count >= 2)
+        #expect(text.ranges(of: "        HTTP.Body.Media.Coder()\n").count == 2)
+    }
+
+    @Test
     func `a second format that cannot hold the switch has no streamed call`() throws {
         let output = try Self.output(Self.sent("application/json", Self.question(#"{"type": "boolean"}"#), #", "text/csv": {}"#))
 
