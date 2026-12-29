@@ -13,6 +13,8 @@
             case unresolved(W3C.XML.Schema.`2`.QName)
 
             case format(String)
+
+            case header(String)
         }
     }
 
@@ -24,6 +26,7 @@
             case .port(let name, let names): Self.chosen("SOAP port", name, names)
             case .unresolved(let name): "\(name) is named, but no document that was read declares it"
             case .format(let type): "the profile gives \(type) a format, but no simple type has that name"
+            case .header(let name): "the profile leaves out the header \(name), but no operation has it"
             }
         }
 

@@ -64,6 +64,14 @@ The contract's own function always gives the whole reply, an `HTTP.Reply.Message
 
 An operation the description marks as `deprecated` is a deprecated call in the chain of calls, so the compiler warns who uses it. The contract's own function carries no mark. An operation that states `x-deprecated`, a text, is marked with that text, such as the day the vendor removes the call and what takes its place.
 
+A field or a value that the vendor calls deprecated is named in the profile, with the text the compiler shows, by schema and property, or by schema and enumerated value:
+
+```json
+{"deprecations": {"ItemType": {"Kept": "Use Part."}, "ConditionType": {"Used": "Removed on 1 March 2030."}}}
+```
+
+It is written into the description as `x-deprecated`, beside the property or on the enumeration. A name that is not there is refused. The mark is written on the types of XML and on those of a form whose names are not plain (`IndexedForm`, `DottedForm`); on a type in JSON it is not written yet.
+
 Within a contract, the operations whose path has a word after a parameter, such as `/topics/{id}:publish`, come first: a router tries them in this order, and `/topics/{id}` would take the word as part of the id.
 
 A schema that states a `discriminator` with a `mapping`, and whose every mapped schema takes it in with `allOf`, is their union: each of them holds the base's properties as its own. TypeSpec writes its unions this way.
@@ -429,6 +437,7 @@ A service described in WSDL 1.1 is named in the profile, and no `--description` 
     "service": "DepotService",
     "port": "DepotSoap",
     "formats": {"BarcodeType": "gtin"},
+    "omitted": ["Trace"],
     "parameters": [
       {"name": "X-Depot-Site", "in": "header", "required": true, "schema": {"type": "string"}},
       {"name": "call", "in": "query", "required": true, "schema": {"type": "string", "const": "{operation}"}}
@@ -442,6 +451,7 @@ A service described in WSDL 1.1 is named in the profile, and no `--description` 
 - `file`: the WSDL file. The WSDL files and schemas it takes in by a relative path are read from beside it; one at a web address is not fetched.
 - `service` and `port`: needed only where the file has more than one. Without `port`, ports of one port type count as one, and SOAP 1.1 goes before 1.2.
 - `formats`: by the name of a simple type, the format of every value of that type, one of those under *Formats* or one that `formatTypes` declares. The format of one property is stated in the profile's own `formats`, by complex type and element.
+- `omitted`: the SOAP headers the package leaves out, by the name of their element, of requests and of replies.
 - `parameters`: headers and query parameters that the vendor asks of every operation, as OpenAPI writes them. `{operation}` stands for the operation's name.
 
 The file is first turned into an OpenAPI description, so every other entry of the profile holds for it too. An operation's key is `POST /#AddItem`, a complex type is a schema of its name, and `corrections` is merged into that description. An element that has a type of its own within it is a schema of the element's name.
@@ -462,7 +472,7 @@ A call takes the element its message states, and gives the element of the reply.
 | a type that extends another | the properties of both, the base's first |
 | text with attributes | a property `value` beside them, or `content` where an attribute has that name |
 | an attribute with the name of an element beside it | a property with `Attribute` after its name |
-| a simple type with enumerated values | an enumeration |
+| a simple type with enumerated values | one enumeration of the namespace, named after it (`x-named` in the description) |
 | `anyType`, or an element without a type | `XML` |
 
 `generate` and `coverage` name what they do not read, each on a line that begins with `not read`: an operation whose use is `encoded`, whose body is not one element, that has the name of another, or that the service sends unasked; the headers of a reply; the types that stand in for an abstract one, which a message tells by `xsi:type` or by a substitution group; and the text between the elements of mixed content. Three things are left out without a line: the content of a wildcard (`any`, `anyAttribute`), that only one element of a choice may be sent, and facets other than enumerated values.

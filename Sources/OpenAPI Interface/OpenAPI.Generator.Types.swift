@@ -146,7 +146,9 @@ extension OpenAPI.Generator.Types {
             defer { owner = nil }
             let shape = try schemas.shape(definition)
             let text: String
-            if shape.properties.isEmpty {
+            if shape.properties.isEmpty, shape.isNamed {
+                text = enumeration(name, (shape.values ?? []).compactMap(\.string).filter { !$0.isEmpty }, shape.deprecations, in: space, encoding)
+            } else if shape.properties.isEmpty {
                 let members = try schemas.alternatives(shape).members
                 text = try union(name, members, in: space, encoding, told: shape.discriminator)
             } else {
@@ -277,6 +279,7 @@ extension OpenAPI.Generator.Types {
 
     private mutating func isNamed(_ shape: Shape) throws(OpenAPI.Error) -> Bool {
         if shape.properties.isEmpty {
+            if shape.isNamed { return shape.isEnumeration }
             let members = try schemas.alternatives(shape).members
             if members.count > 1 { return true }
             return try schemas.tags(members) != nil
@@ -360,9 +363,9 @@ extension OpenAPI.Generator.Types {
     ) -> String {
         let texts = (shape.values ?? []).compactMap(\.string)
         let values = texts.filter { !$0.isEmpty }
-        guard Set(values.map { Name($0).type }).count == values.count, values.count > 1 else { return "String" }
+        guard shape.isEnumeration else { return "String" }
         let name = Self.fresh(Name(property).type, in: holder, encoding, &used)
-        body.append(enumeration(name, values, in: holder, encoding))
+        body.append(enumeration(name, values, shape.deprecations, in: holder, encoding))
         let type = "\(holder).\(name)"
         return texts.count > values.count && encoding.isForm ? "\(space).Change<\(type)>" : type
     }

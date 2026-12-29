@@ -26,7 +26,8 @@ extension `OpenAPI.Generator.Profile+reading Tests` {
             #"""
             {"namespace": "Shop", "typesModule": "Shop Values", "records": ["order"], "placeholders": ["/example"], "reserved": ["path"],
              "addresses": ["url"], "arguments": true, "shared": true, "spelling": {"verb": ":"},
-             "wsdl": {"file": "shop.wsdl", "service": "Shop", "port": "Soap", "formats": {"when": "date"}, "parameters": [{"name": "a"}]}}
+             "wsdl": {"file": "shop.wsdl", "service": "Shop", "port": "Soap", "formats": {"when": "date"}, "parameters": [{"name": "a"}], "omitted": ["Trace"]},
+             "deprecations": {"Item": {"note": "Use title."}}}
             """#
         )
         var expected = OpenAPI.Generator.Profile(namespace: "Shop", typesModule: "Shop Values")
@@ -37,7 +38,8 @@ extension `OpenAPI.Generator.Profile+reading Tests` {
         expected.arguments = true
         expected.shared = true
         expected.spelling.verb = ":"
-        expected.wsdl = .init(file: "shop.wsdl", name: "Shop", port: "Soap", formats: ["when": "date"], parameters: [["name": "a"]])
+        expected.wsdl = .init(file: "shop.wsdl", name: "Shop", port: "Soap", formats: ["when": "date"], parameters: [["name": "a"]], omitted: ["Trace"])
+        expected.deprecations = ["Item": ["note": "Use title."]]
 
         #expect(profile == expected)
         #expect(try Read.profile(#"{"namespace": "Shop", "wsdl": {"file": "a"}}"#).wsdl == .init(file: "a"))

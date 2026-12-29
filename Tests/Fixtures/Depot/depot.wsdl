@@ -8,6 +8,7 @@
       <xs:element name="Credentials">
         <xs:complexType><xs:sequence><xs:element name="Token" type="xs:string"/></xs:sequence></xs:complexType>
       </xs:element>
+      <xs:element name="Trace" type="xs:string"/>
       <xs:element name="AddItemRequest" type="d:AddItemRequestType"/>
       <xs:element name="AddItemResponse" type="d:AddItemResponseType"/>
       <xs:element name="FindItems">
@@ -62,6 +63,7 @@
   <message name="FindItemsOut"><part name="parameters" element="d:FindItemsResponse"/></message>
   <message name="PingIn"><part name="parameters" element="d:Ping"/></message>
   <message name="PingOut"><part name="parameters" element="d:PingResponse"/></message>
+  <message name="Trace"><part name="trace" element="d:Trace"/></message>
   <message name="Refusal"><part name="refused" element="d:Refused"/></message>
   <portType name="DepotPort">
     <operation name="AddItem">
@@ -76,8 +78,11 @@
     <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
     <operation name="AddItem">
       <soap:operation soapAction=""/>
-      <input><soap:header message="d:AddItemRequest" part="credentials" use="literal"/><soap:body use="literal" parts="body"/></input>
-      <output><soap:body use="literal"/></output>
+      <input>
+        <soap:header message="d:AddItemRequest" part="credentials" use="literal"/><soap:header message="d:Trace" part="trace" use="literal"/>
+        <soap:body use="literal" parts="body"/>
+      </input>
+      <output><soap:header message="d:Trace" part="trace" use="literal"/><soap:body use="literal"/></output>
     </operation>
     <operation name="FindItems">
       <soap:operation soapAction="urn:depot/FindItems"/>

@@ -56,6 +56,9 @@
                 for type in schema.complexTypes {
                     if let name = type.name { give(.type(QName(namespace: schema.target, local: name)), name) }
                 }
+                for type in schema.simpleTypes where !type.enumeration.isEmpty {
+                    if let name = type.name { give(.type(QName(namespace: schema.target, local: name)), name) }
+                }
             }
             for schema in index.schemas {
                 for element in schema.elements {
@@ -147,7 +150,10 @@
 
         mutating func type(_ name: QName) throws(OpenAPI.WSDL.Error) -> Object {
             if let datatype = W3C.XML.Schema.`2`.Datatype(name) { return Self.schema(datatype) }
-            if let held = index.simpleTypes[name] { return try simple(held.component, in: held.schema, within: [name]) }
+            if let held = index.simpleTypes[name] {
+                let written = try simple(held.component, in: held.schema, within: [name])
+                return written["enum"] == nil || names[.type(name)] == nil ? written : reference(.type(name))
+            }
             guard let held = index.complexTypes[name] else { throw .unresolved(name) }
             if held.component.isAbstract { leave(name.local, .abstract) }
             return reference(.type(name))
@@ -158,6 +164,12 @@
                 guard let name = names[next] else { continue }
                 switch next {
                 case .type(let qualified):
+                    if let held = index.simpleTypes[qualified] {
+                        var schema = try simple(held.component, in: held.schema, within: [qualified])
+                        schema["x-named"] = true
+                        written[name] = .object(schema)
+                        continue
+                    }
                     guard let held = index.complexTypes[qualified] else { throw .unresolved(qualified) }
                     written[name] = .object(try complex(held.component, in: held.schema, named: name))
 

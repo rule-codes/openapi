@@ -99,7 +99,8 @@
                         service: service.name,
                         port: service.port,
                         formats: service.formats,
-                        parameters: service.parameters
+                        parameters: service.parameters,
+                        omitted: service.omitted
                     )
                     return (read.value, read.unread.map(\.description))
                 } catch {

@@ -59,10 +59,11 @@
                 service: service.name,
                 port: service.port,
                 formats: service.formats,
-                parameters: service.parameters
+                parameters: service.parameters,
+                omitted: service.omitted
             )
             #expect(wsdl.unread == [.init("Export", .encoded)])
-            let output = try OpenAPI.Generator(try OpenAPI.Document(wsdl.value), profile: profile).output()
+            let output = try OpenAPI.Generator(try OpenAPI.Document(try profile.description(wsdl.value)), profile: profile).output()
             let modules = output.modules()
             #expect(output.gaps.isEmpty)
             #expect(OpenAPI.Generator.Coverage(output, sources: modules.flatMap { $0.files.map(\.element) }).isComplete)

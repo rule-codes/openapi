@@ -109,14 +109,15 @@ extension OpenAPI.Generator.Types {
         let made = arguments.isEmpty ? "Self()" : "Self(\n\(arguments.map { "\(space)    \($0)" }.joined(separator: ",\n"))\n\(space))"
         let written = writes.map { "\(space)\($0)\n" }.joined()
         let (node, value) = (arguments.isEmpty ? "_" : encoding == .xml ? "xml" : "node", arguments.isEmpty ? "_" : "value")
+        let silence = fields.contains { $0.deprecation != nil } ? "    \(Self.silence)\n" : ""
         guard encoding == .xml else {
-            var text = "    public static var fields: \(self.space).Choices<Self> {\n        .init(\n"
+            var text = silence + "    public static var fields: \(self.space).Choices<Self> {\n        .init(\n"
             text += "            read: { (\(node): Form.Node) throws(Form.Error) in\n\(space)\(made)\n            },\n"
             text += "            write: { (\(value): Self, node: inout Form.Node) throws(Form.Error) in\n"
             text += "\(space)\(writes.isEmpty ? "let" : "var") members: [Form.Node.Member] = []\n\(written)"
             return text + "\(space)node = Form.Node(record: members)\n            }\n        )\n    }\n"
         }
-        var text = "    public static var markup: XML.Coder<Self> {\n        .init(\n"
+        var text = silence + "    public static var markup: XML.Coder<Self> {\n        .init(\n"
         text += "            read: { (\(node): XML) throws(XML.Error) in\n\(space)\(made)\n            },\n"
         text += "            write: { (\(value): Self, \(node): inout XML) throws(XML.Error) in\n\(written)"
         return text + "            }\n        )\n    }\n"

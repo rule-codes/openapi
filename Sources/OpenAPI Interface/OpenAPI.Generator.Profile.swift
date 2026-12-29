@@ -58,6 +58,8 @@ extension OpenAPI.Generator {
 
         public var formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
+        public var deprecations: OpenAPI.Map<OpenAPI.Map<String>> = [:]
+
         public var formatTypes: OpenAPI.Map<FormatType> = [:]
 
         public var streams: OpenAPI.Map<Stream> = [:]
@@ -146,6 +148,7 @@ extension OpenAPI.Generator.Profile {
 
             case "graphql": profile.queries = try Queries(member, at: place)
             case "formats": profile.formats = try Self.formats(member, at: place)
+            case "deprecations": profile.deprecations = try Self.formats(member, at: place)
 
             case "formatTypes":
                 for (format, stated) in try OpenAPI.Map(members: member, at: place) {

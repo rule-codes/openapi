@@ -111,6 +111,23 @@
         }
 
         @Test
+        func `a header the profile leaves out stands in no request and is not named as unread`() throws {
+            let header = #"<s:header message="t:Trace" part="p" use="literal"/><s:body use="literal"/>"#
+            let text = Self.document(schema: #"<x:element name="Ask" type="x:int"/><x:element name="Trace" type="x:string"/>"# + Self.told)
+                .replacing("<portType", with: #"<message name="Trace"><part name="p" element="t:Trace"/></message><portType"#)
+                .replacing(#"<s:body use="literal"/>"#, with: header)
+            let documents = [try W3C.WSDL.Document([Byte](utf8: text))]
+            let kept = try OpenAPI.WSDL(documents)
+            #expect(kept.unread == [.init("Ask", .replyHeader("p"))])
+            let schema = { (read: OpenAPI.WSDL) in read.value["paths"]?["/?wsdl=1#Ask"]?["post"]?["requestBody"]?["content"]?["text/xml"]?["schema"] }
+            #expect(schema(kept)?["properties"]?["Trace"] != nil)
+            let left = try OpenAPI.WSDL(documents, omitted: ["Trace"])
+            #expect(left.unread.isEmpty)
+            #expect(schema(left)?["type"] == "integer")
+            #expect(throws: OpenAPI.WSDL.Error.header("Track")) { try OpenAPI.WSDL(documents, omitted: ["Track"]) }
+        }
+
+        @Test
         func `an operation whose name another has is read once and named as not read`() throws {
             let text = Self.document(schema: #"<x:element name="Ask" type="x:int"/>"# + Self.told)
                 .replacing("</portType>", with: #"<operation name="Ask"><input message="t:In"/></operation></portType>"#)
@@ -207,7 +224,8 @@
                     == (try Self.json(
                         """
                         {"A": {"type": "object", "properties": {"content": {"type": "string", "format": "gtin", "xml": {"nodeType": "text"}},
-                          "Value": {"type": "string", "enum": ["a", "b"], "xml": {"attribute": true}}}, "required": ["content"]}}
+                          "Value": {"$ref": "#/components/schemas/Kind", "xml": {"attribute": true}}}, "required": ["content"]},
+                         "Kind": {"type": "string", "enum": ["a", "b"], "x-named": true}}
                         """
                     ))
             )

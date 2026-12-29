@@ -3,9 +3,11 @@
 
     extension Depot {
         public struct AddItemRequestType: Hashable, Sendable, XML.Coded {
+            @available(*, deprecated, message: "Use the batch call.")
             public var item: Depot.ItemType
             public var version: String?
 
+            @diagnose(DeprecatedDeclaration, as: ignored)
             public init(item: Depot.ItemType, version: String? = nil) {
                 self.item = item
                 self.version = version
@@ -14,6 +16,7 @@
     }
 
     extension Depot.AddItemRequestType {
+        @diagnose(DeprecatedDeclaration, as: ignored)
         public static var markup: XML.Coder<Self> {
             .init(
                 read: { (xml: XML) throws(XML.Error) in

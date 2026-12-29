@@ -199,7 +199,7 @@ extension OpenAPI.Generator.Queries {
 
             case .enumeration(let cases):
                 if let name = names[type.name] {
-                    let text = types.enumeration(name, cases.map(\.name), in: profile.namespace, .json)
+                    let text = types.enumeration(name, cases.map(\.name), [:], in: profile.namespace, .json)
                     files["Types.\(name)"] = "extension \(profile.namespace) {\n\(text)}\n" + types.drain()
                 }
 
