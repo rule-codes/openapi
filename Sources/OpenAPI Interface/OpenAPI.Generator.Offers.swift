@@ -91,7 +91,7 @@ extension OpenAPI.Generator.Offers {
             imports["Form"] = false
             imports["Form_JSON"] = false
         }
-        if text.contains("HTTP.") { imports["HTTP_Router_Arguments"] = false }
+        if text.contains("HTTP.") || text.contains(".Input: JSON.Coded {}") { imports["HTTP_Router_Arguments"] = false }
         if text.contains("HTTP.Header.Arguments<") || text.contains("HTTP.Reply.Named<") {
             for module in ["HTTP", "HTTP_Router_Arguments"] { imports[module] = true }
         } else if text.contains("HTTP.") {
