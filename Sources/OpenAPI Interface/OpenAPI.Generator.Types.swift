@@ -551,7 +551,7 @@ extension OpenAPI.Generator.Types {
     }
 
     private func alternatives(_ members: [Member]) -> String {
-        var waiting = Member.ranked(members)[...]
+        var waiting = ArraySlice(Member.ranked(members))
         var text = "    public static var coder: \(space).Alternatives<Self> {\n        .init(\n"
         text += "            read: { (json: JSON) throws(JSON.Error) in\n"
         while let member = waiting.popFirst() {

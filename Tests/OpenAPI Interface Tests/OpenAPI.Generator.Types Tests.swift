@@ -10,8 +10,7 @@ extension `OpenAPI.Generator.Types Tests` {
 
     @Test
     func `a union reads its most telling member first and tests each by its kind`() throws {
-        let text = try Shop.item(
-            #"""
+        let text = try Shop.item(##"""
             {"Item": {"anyOf": [{"type": "object",
                          "required": ["a", "n", "m"],
                          "properties": {"a": {"type": "string"}, "n": {"type": ["string", "null"]}, "m": {"type": "string"}}},
@@ -26,291 +25,321 @@ extension `OpenAPI.Generator.Types Tests` {
                      {"anyOf": [{"type": "boolean"}, {}], "title": "Open"},
                      {"anyOf": [{"type": "integer"}, {"type": "number"}], "title": "Count"},
                      {"anyOf": [{"type": "object", "properties": {"z": {"type": "string"}}}, {"type": "boolean"}], "title": "Deep"},
-                     {}]}}
-            """#
-        )
+                     {"anyOf": [{"type": "boolean"}, {"$ref": "#/components/schemas/Free"}], "title": "Wide"}]},
+             "Free": {}}
+            """##)
 
         #expect(
             text
                 == #"""
-                public import JSON
-                public import JSON_Macros
+                    public import JSON
+                    public import JSON_Macros
 
-                extension Shop {
-                    public enum Item: Hashable, Sendable, JSON.Coded {
-                        indirect case a(Shop.Item.A)
-                        indirect case on(Shop.Item.On)
-                        indirect case off(Shop.Item.Off)
-                        indirect case list([String])
-                        indirect case text(String)
-                        indirect case choice(Shop.Item.Choice)
-                        indirect case flag(Bool)
-                        indirect case integer(Int64)
-                        indirect case pair(Shop.Item.Pair)
-                        indirect case open(Bool)
-                        indirect case count(Shop.Item.Count)
-                        indirect case deep(Shop.Item.Deep)
-                        case other(JSON)
+                    extension Shop {
+                        public enum Item: Hashable, Sendable, JSON.Coded {
+                            indirect case a(Shop.Item.A)
+                            indirect case on(Shop.Item.On)
+                            indirect case off(Shop.Item.Off)
+                            indirect case list([String])
+                            indirect case text(String)
+                            indirect case choice(Shop.Item.Choice)
+                            indirect case flag(Bool)
+                            indirect case integer(Int64)
+                            indirect case pair(Shop.Item.Pair)
+                            indirect case open(Bool)
+                            indirect case count(Shop.Item.Count)
+                            indirect case deep(Shop.Item.Deep)
+                            indirect case wide(Shop.Item.Wide)
+                            case other(JSON)
+                        }
                     }
-                }
 
-                extension Shop.Item.On.OnValue {
-                    public static var coder: Shop.Alternatives<Self> {
-                        .init(
-                            read: { (json: JSON) throws(JSON.Error) in
-                                guard json == .bool(true) else { throw .typeMismatch(expected: "true", got: "another value") }
-                                return .`true`
-                            },
-                            write: { (_: Self) throws(JSON.Error) in .bool(true) }
-                        )
+                    extension Shop.Item.On.OnValue {
+                        public static var coder: Shop.Alternatives<Self> {
+                            .init(
+                                read: { (json: JSON) throws(JSON.Error) in
+                                    guard json == .bool(true) else { throw .typeMismatch(expected: "true", got: "another value") }
+                                    return .`true`
+                                },
+                                write: { (_: Self) throws(JSON.Error) in .bool(true) }
+                            )
+                        }
                     }
-                }
 
-                extension Shop.Item.On {
-                    public enum OnValue: Hashable, Sendable, JSON.Coded {
-                        case `true`
+                    extension Shop.Item.On {
+                        public enum OnValue: Hashable, Sendable, JSON.Coded {
+                            case `true`
+                        }
                     }
-                }
 
-                extension Shop.Item.Off.OffValue {
-                    public static var coder: Shop.Alternatives<Self> {
-                        .init(
-                            read: { (json: JSON) throws(JSON.Error) in
-                                guard json == .bool(false) else { throw .typeMismatch(expected: "false", got: "another value") }
-                                return .`false`
-                            },
-                            write: { (_: Self) throws(JSON.Error) in .bool(false) }
-                        )
+                    extension Shop.Item.Off.OffValue {
+                        public static var coder: Shop.Alternatives<Self> {
+                            .init(
+                                read: { (json: JSON) throws(JSON.Error) in
+                                    guard json == .bool(false) else { throw .typeMismatch(expected: "false", got: "another value") }
+                                    return .`false`
+                                },
+                                write: { (_: Self) throws(JSON.Error) in .bool(false) }
+                            )
+                        }
                     }
-                }
 
-                extension Shop.Item.Off {
-                    public enum OffValue: Hashable, Sendable, JSON.Coded {
-                        case `false`
+                    extension Shop.Item.Off {
+                        public enum OffValue: Hashable, Sendable, JSON.Coded {
+                            case `false`
+                        }
                     }
-                }
 
-                extension Shop.Item.Choice {
-                    public init(rawValue: String) {
-                        self =
-                            switch rawValue {
-                            case "x": .x
-                            case "y": .y
-                            default: .other(rawValue)
+                    extension Shop.Item.Choice {
+                        public init(rawValue: String) {
+                            self =
+                                switch rawValue {
+                                case "x": .x
+                                case "y": .y
+                                default: .other(rawValue)
+                                }
+                        }
+
+                        public var rawValue: String { description }
+
+                        public var description: String {
+                            switch self {
+                            case .x: "x"
+                            case .y: "y"
+                            case .other(let value): value
                             }
-                    }
-
-                    public var rawValue: String { description }
-
-                    public var description: String {
-                        switch self {
-                        case .x: "x"
-                        case .y: "y"
-                        case .other(let value): value
                         }
                     }
-                }
 
-                extension Shop.Item.Pair {
-                    public static var coder: Shop.Alternatives<Self> {
-                        .init(
-                            read: { (json: JSON) throws(JSON.Error) in
-                                if json.isBool { return .flag(try Bool.coder.parse(json: json)) }
-                                if json.isArray { return .list(try JSON.Array(String.coder).parse(json: json)) }
-                                return .other(json)
-                            },
-                            write: { (value: Self) throws(JSON.Error) in
-                                switch value {
-                                case .flag(let value): try Bool.coder.json(value)
-                                case .list(let value): try JSON.Array(String.coder).json(value)
-                                case .other(let value): value
+                    extension Shop.Item.Pair {
+                        public static var coder: Shop.Alternatives<Self> {
+                            .init(
+                                read: { (json: JSON) throws(JSON.Error) in
+                                    if json.isBool { return .flag(try Bool.coder.parse(json: json)) }
+                                    if json.isArray { return .list(try JSON.Array(String.coder).parse(json: json)) }
+                                    return .other(json)
+                                },
+                                write: { (value: Self) throws(JSON.Error) in
+                                    switch value {
+                                    case .flag(let value): try Bool.coder.json(value)
+                                    case .list(let value): try JSON.Array(String.coder).json(value)
+                                    case .other(let value): value
+                                    }
                                 }
+                            )
+                        }
+                    }
+
+                    extension Shop.Item.Count {
+                        public static var coder: Shop.Alternatives<Self> {
+                            .init(
+                                read: { (json: JSON) throws(JSON.Error) in
+                                    if json.isNumber {
+                                        do throws(JSON.Error) {
+                                            return .integer(try Int64.coder.parse(json: json))
+                                        } catch {}
+                                    }
+                                    if json.isNumber { return .number(try Double.coder.parse(json: json)) }
+                                    return .other(json)
+                                },
+                                write: { (value: Self) throws(JSON.Error) in
+                                    switch value {
+                                    case .integer(let value): try Int64.coder.json(value)
+                                    case .number(let value): try Double.coder.json(value)
+                                    case .other(let value): value
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    extension Shop.Item.Deep {
+                        public static var coder: Shop.Alternatives<Self> {
+                            .init(
+                                read: { (json: JSON) throws(JSON.Error) in
+                                    if json.isObject { return .object(try Shop.Item.Deep.Object.coder.parse(json: json)) }
+                                    if json.isBool { return .flag(try Bool.coder.parse(json: json)) }
+                                    return .other(json)
+                                },
+                                write: { (value: Self) throws(JSON.Error) in
+                                    switch value {
+                                    case .object(let value): try Shop.Item.Deep.Object.coder.json(value)
+                                    case .flag(let value): try Bool.coder.json(value)
+                                    case .other(let value): value
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    extension Shop.Item.Deep {
+                        @Coded(keys: .snake, nulls: .omitted)
+                        public struct Object: Hashable, Sendable, JSON.Coded {
+                            public var z: String?
+
+                            public init(z: String? = nil) {
+                                self.z = z
                             }
-                        )
+                        }
                     }
-                }
 
-                extension Shop.Item.Count {
-                    public static var coder: Shop.Alternatives<Self> {
-                        .init(
-                            read: { (json: JSON) throws(JSON.Error) in
-                                if json.isNumber {
-                                    do throws(JSON.Error) {
-                                        return .integer(try Int64.coder.parse(json: json))
-                                    } catch {}
+                    extension Shop.Item.Wide {
+                        public static var coder: Shop.Alternatives<Self> {
+                            .init(
+                                read: { (json: JSON) throws(JSON.Error) in
+                                    if json.isBool { return .flag(try Bool.coder.parse(json: json)) }
+                                    if true { return .free(try JSON.coder.parse(json: json)) }
+                                    return .other(json)
+                                },
+                                write: { (value: Self) throws(JSON.Error) in
+                                    switch value {
+                                    case .flag(let value): try Bool.coder.json(value)
+                                    case .free(let value): try JSON.coder.json(value)
+                                    case .other(let value): value
+                                    }
                                 }
-                                if json.isNumber { return .number(try Double.coder.parse(json: json)) }
-                                return .other(json)
-                            },
-                            write: { (value: Self) throws(JSON.Error) in
-                                switch value {
-                                case .integer(let value): try Int64.coder.json(value)
-                                case .number(let value): try Double.coder.json(value)
-                                case .other(let value): value
+                            )
+                        }
+                    }
+
+                    extension Shop.Item {
+                        public static var coder: Shop.Alternatives<Self> {
+                            .init(
+                                read: { (json: JSON) throws(JSON.Error) in
+                                    if json.isObject && json["on"] == .bool(true) { return .on(try Shop.Item.On.coder.parse(json: json)) }
+                                    if json.isObject && json["off"] == .bool(false) { return .off(try Shop.Item.Off.coder.parse(json: json)) }
+                                    if json.isObject && Shop.has(json, ["a", "m"]) { return .a(try Shop.Item.A.coder.parse(json: json)) }
+                                    if json.isString && [.string("x"), .string("y")].contains(json) { return .choice(try Shop.Item.Choice.coder.parse(json: json)) }
+                                    if json.isArray { return .list(try JSON.Array(String.coder).parse(json: json)) }
+                                    if json.isString { return .text(try String.coder.parse(json: json)) }
+                                    if json.isBool {
+                                        do throws(JSON.Error) {
+                                            return .flag(try Bool.coder.parse(json: json))
+                                        } catch {}
+                                    }
+                                    if json.isNumber {
+                                        do throws(JSON.Error) {
+                                            return .integer(try Int64.coder.parse(json: json))
+                                        } catch {}
+                                    }
+                                    if json.isBool || json.isArray { return .pair(try Shop.Item.Pair.coder.parse(json: json)) }
+                                    if json.isBool { return .open(try Bool.coder.parse(json: json)) }
+                                    if json.isNumber { return .count(try Shop.Item.Count.coder.parse(json: json)) }
+                                    if json.isObject || json.isBool { return .deep(try Shop.Item.Deep.coder.parse(json: json)) }
+                                    if true { return .wide(try Shop.Item.Wide.coder.parse(json: json)) }
+                                    return .other(json)
+                                },
+                                write: { (value: Self) throws(JSON.Error) in
+                                    switch value {
+                                    case .a(let value): try Shop.Item.A.coder.json(value)
+                                    case .on(let value): try Shop.Item.On.coder.json(value)
+                                    case .off(let value): try Shop.Item.Off.coder.json(value)
+                                    case .list(let value): try JSON.Array(String.coder).json(value)
+                                    case .text(let value): try String.coder.json(value)
+                                    case .choice(let value): try Shop.Item.Choice.coder.json(value)
+                                    case .flag(let value): try Bool.coder.json(value)
+                                    case .integer(let value): try Int64.coder.json(value)
+                                    case .pair(let value): try Shop.Item.Pair.coder.json(value)
+                                    case .open(let value): try Bool.coder.json(value)
+                                    case .count(let value): try Shop.Item.Count.coder.json(value)
+                                    case .deep(let value): try Shop.Item.Deep.coder.json(value)
+                                    case .wide(let value): try Shop.Item.Wide.coder.json(value)
+                                    case .other(let value): value
+                                    }
                                 }
+                            )
+                        }
+                    }
+
+                    extension Shop.Item {
+                        @Coded(keys: .snake)
+                        public struct A: Hashable, Sendable, JSON.Coded {
+                            public var a: String
+                            public var m: String
+                            public var n: String?
+
+                            public init(a: String, m: String, n: String? = nil) {
+                                self.a = a
+                                self.m = m
+                                self.n = n
                             }
-                        )
+                        }
                     }
-                }
 
-                extension Shop.Item.Deep {
-                    public static var coder: Shop.Alternatives<Self> {
-                        .init(
-                            read: { (json: JSON) throws(JSON.Error) in
-                                if json.isObject { return .object(try Shop.Item.Deep.Object.coder.parse(json: json)) }
-                                if json.isBool { return .flag(try Bool.coder.parse(json: json)) }
-                                return .other(json)
-                            },
-                            write: { (value: Self) throws(JSON.Error) in
-                                switch value {
-                                case .object(let value): try Shop.Item.Deep.Object.coder.json(value)
-                                case .flag(let value): try Bool.coder.json(value)
-                                case .other(let value): value
-                                }
+                    extension Shop.Item {
+                        @Coded(keys: .snake, nulls: .omitted)
+                        public struct On: Hashable, Sendable, JSON.Coded {
+                            public let on: Shop.Item.On.OnValue
+                            public var r: String
+
+                            public init(r: String) {
+                                self.r = r
+                                self.on = .`true`
                             }
-                        )
-                    }
-                }
 
-                extension Shop.Item.Deep {
-                    @Coded(keys: .snake, nulls: .omitted)
-                    public struct Object: Hashable, Sendable, JSON.Coded {
-                        public var z: String?
-
-                        public init(z: String? = nil) {
-                            self.z = z
-                        }
-                    }
-                }
-
-                extension Shop.Item {
-                    public static var coder: Shop.Alternatives<Self> {
-                        .init(
-                            read: { (json: JSON) throws(JSON.Error) in
-                                if json.isObject && json["on"] == .bool(true) { return .on(try Shop.Item.On.coder.parse(json: json)) }
-                                if json.isObject && json["off"] == .bool(false) { return .off(try Shop.Item.Off.coder.parse(json: json)) }
-                                if json.isObject && Shop.has(json, ["a", "m"]) { return .a(try Shop.Item.A.coder.parse(json: json)) }
-                                if json.isString && [.string("x"), .string("y")].contains(json) { return .choice(try Shop.Item.Choice.coder.parse(json: json)) }
-                                if json.isArray { return .list(try JSON.Array(String.coder).parse(json: json)) }
-                                if json.isString { return .text(try String.coder.parse(json: json)) }
-                                if json.isBool {
-                                    do throws(JSON.Error) {
-                                        return .flag(try Bool.coder.parse(json: json))
-                                    } catch {}
-                                }
-                                if json.isNumber {
-                                    do throws(JSON.Error) {
-                                        return .integer(try Int64.coder.parse(json: json))
-                                    } catch {}
-                                }
-                                if json.isBool || json.isArray { return .pair(try Shop.Item.Pair.coder.parse(json: json)) }
-                                if json.isBool { return .open(try Bool.coder.parse(json: json)) }
-                                if json.isNumber { return .count(try Shop.Item.Count.coder.parse(json: json)) }
-                                if json.isObject || json.isBool { return .deep(try Shop.Item.Deep.coder.parse(json: json)) }
-                                return .other(json)
-                            },
-                            write: { (value: Self) throws(JSON.Error) in
-                                switch value {
-                                case .a(let value): try Shop.Item.A.coder.json(value)
-                                case .on(let value): try Shop.Item.On.coder.json(value)
-                                case .off(let value): try Shop.Item.Off.coder.json(value)
-                                case .list(let value): try JSON.Array(String.coder).json(value)
-                                case .text(let value): try String.coder.json(value)
-                                case .choice(let value): try Shop.Item.Choice.coder.json(value)
-                                case .flag(let value): try Bool.coder.json(value)
-                                case .integer(let value): try Int64.coder.json(value)
-                                case .pair(let value): try Shop.Item.Pair.coder.json(value)
-                                case .open(let value): try Bool.coder.json(value)
-                                case .count(let value): try Shop.Item.Count.coder.json(value)
-                                case .deep(let value): try Shop.Item.Deep.coder.json(value)
-                                case .other(let value): value
-                                }
+                            private init(on: Shop.Item.On.OnValue, r: String) {
+                                self.on = on
+                                self.r = r
                             }
-                        )
-                    }
-                }
-
-                extension Shop.Item {
-                    @Coded(keys: .snake)
-                    public struct A: Hashable, Sendable, JSON.Coded {
-                        public var a: String
-                        public var m: String
-                        public var n: String?
-
-                        public init(a: String, m: String, n: String? = nil) {
-                            self.a = a
-                            self.m = m
-                            self.n = n
                         }
                     }
-                }
 
-                extension Shop.Item {
-                    @Coded(keys: .snake, nulls: .omitted)
-                    public struct On: Hashable, Sendable, JSON.Coded {
-                        public let on: Shop.Item.On.OnValue
-                        public var r: String
+                    extension Shop.Item {
+                        @Coded(keys: .snake, nulls: .omitted)
+                        public struct Off: Hashable, Sendable, JSON.Coded {
+                            public let off: Shop.Item.Off.OffValue
 
-                        public init(r: String) {
-                            self.r = r
-                            self.on = .`true`
-                        }
+                            public init() {
+                                self.off = .`false`
+                            }
 
-                        private init(on: Shop.Item.On.OnValue, r: String) {
-                            self.on = on
-                            self.r = r
+                            private init(off: Shop.Item.Off.OffValue) {
+                                self.off = off
+                            }
                         }
                     }
-                }
 
-                extension Shop.Item {
-                    @Coded(keys: .snake, nulls: .omitted)
-                    public struct Off: Hashable, Sendable, JSON.Coded {
-                        public let off: Shop.Item.Off.OffValue
-
-                        public init() {
-                            self.off = .`false`
-                        }
-
-                        private init(off: Shop.Item.Off.OffValue) {
-                            self.off = off
+                    extension Shop.Item {
+                        public enum Choice: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
+                            case x
+                            case y
+                            case other(String)
                         }
                     }
-                }
 
-                extension Shop.Item {
-                    public enum Choice: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
-                        case x
-                        case y
-                        case other(String)
+                    extension Shop.Item {
+                        public enum Pair: Hashable, Sendable, JSON.Coded {
+                            indirect case flag(Bool)
+                            indirect case list([String])
+                            case other(JSON)
+                        }
                     }
-                }
 
-                extension Shop.Item {
-                    public enum Pair: Hashable, Sendable, JSON.Coded {
-                        indirect case flag(Bool)
-                        indirect case list([String])
-                        case other(JSON)
+                    extension Shop.Item {
+                        public enum Count: Hashable, Sendable, JSON.Coded {
+                            indirect case integer(Int64)
+                            indirect case number(Double)
+                            case other(JSON)
+                        }
                     }
-                }
 
-                extension Shop.Item {
-                    public enum Count: Hashable, Sendable, JSON.Coded {
-                        indirect case integer(Int64)
-                        indirect case number(Double)
-                        case other(JSON)
+                    extension Shop.Item {
+                        public enum Deep: Hashable, Sendable, JSON.Coded {
+                            indirect case object(Shop.Item.Deep.Object)
+                            indirect case flag(Bool)
+                            case other(JSON)
+                        }
                     }
-                }
 
-                extension Shop.Item {
-                    public enum Deep: Hashable, Sendable, JSON.Coded {
-                        indirect case object(Shop.Item.Deep.Object)
-                        indirect case flag(Bool)
-                        case other(JSON)
+                    extension Shop.Item {
+                        public enum Wide: Hashable, Sendable, JSON.Coded {
+                            indirect case flag(Bool)
+                            indirect case free(JSON)
+                            case other(JSON)
+                        }
                     }
-                }
 
-                """#
+                    """#
         )
     }
 

@@ -107,9 +107,10 @@ extension OpenAPI.Generator.Types {
     }
 
     private static func title(_ schema: JSON_Schema) -> String? {
-        guard case .object(let object) = schema else { return nil }
-        for case .title(let text) in object.keywords { return spelled(text) }
-        return nil
+        guard case .object(let object) = schema,
+            let title = object.keywords.lazy.compactMap({ keyword in if case .title(let text) = keyword { text } else { nil } }).first
+        else { return nil }
+        return spelled(title)
     }
 
     private static func spelled(_ text: String) -> String? { Name.isEmpty(text) ? nil : Name(text).property }

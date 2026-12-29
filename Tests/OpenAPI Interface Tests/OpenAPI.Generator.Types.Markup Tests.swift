@@ -10,8 +10,7 @@ extension `OpenAPI.Generator.Types.Markup Tests` {
 
     @Test
     func `each kind of member in XML is read and written as its markup says`() throws {
-        let text = try Shop.item(
-            #"""
+        let text = try Shop.item(#"""
             {"Item": {"type": "object",
                  "required": ["attrreq", "fixed", "req"],
                  "properties": {"wrapone": {"anyOf": [{"type": "array", "items": {"type": "string", "xml": {"name": "one"}}}, {"type": "null"}]},
@@ -25,6 +24,7 @@ extension `OpenAPI.Generator.Types.Markup Tests` {
                          "xml": {"x-entries": {"name": "n"}}},
                      "nestent": {"type": "array", "items": {"type": "object", "additionalProperties": {"type": "string"}, "xml": {"x-entries": {"key": "k"}}}},
                      "listany": {"type": "array"},
+                     "listbare": {"type": "array", "items": {"type": "array"}},
                      "lists": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
                      "listsn": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "xml": {"name": "inner"}}},
                      "wrapped": {"type": "array", "items": {"type": "string"}, "xml": {"wrapped": true}},
@@ -39,170 +39,173 @@ extension `OpenAPI.Generator.Types.Markup Tests` {
                      "opt": {"type": "string"},
                      "req": {"type": "string"}},
                  "xml": {"name": "Item"}}}
-            """#,
-            as: "application/xml"
-        )
+            """#, as: "application/xml")
 
         #expect(
             text
                 == #"""
-                public import XML
+                    public import XML
 
-                extension Shop {
-                    public struct Item: Hashable, Sendable, XML.Coded {
-                        public var attrreq: String
-                        public let fixed: Shop.Item.Fixed
-                        public let dflt: Shop.Item.Dflt
-                        public var req: String
-                        public var wrapone: [String]?
-                        public var map: [String: String]?
-                        public var mapany: XML?
-                        public var maplist: [String: [Int64]]?
-                        public var ent: [String: String]?
-                        public var entnamed: [String: Int64]?
-                        public var entnone: [String: [String: String]]?
-                        public var nestent: [[String: String]]?
-                        public var listany: [XML]?
-                        public var lists: [[String]]?
-                        public var listsn: [[String]]?
-                        public var wrapped: [String]?
-                        public var wrapname: [String]?
-                        public var attr: String?
-                        public var text: String?
-                        public var renamed: Int64?
-                        public var maponeof: [String: String]?
-                        public var opt: String?
+                    extension Shop {
+                        public struct Item: Hashable, Sendable, XML.Coded {
+                            public var attrreq: String
+                            public let fixed: Shop.Item.Fixed
+                            public let dflt: Shop.Item.Dflt
+                            public var req: String
+                            public var wrapone: [String]?
+                            public var map: [String: String]?
+                            public var mapany: XML?
+                            public var maplist: [String: [Int64]]?
+                            public var ent: [String: String]?
+                            public var entnamed: [String: Int64]?
+                            public var entnone: [String: [String: String]]?
+                            public var nestent: [[String: String]]?
+                            public var listany: [XML]?
+                            public var listbare: [[XML]]?
+                            public var lists: [[String]]?
+                            public var listsn: [[String]]?
+                            public var wrapped: [String]?
+                            public var wrapname: [String]?
+                            public var attr: String?
+                            public var text: String?
+                            public var renamed: Int64?
+                            public var maponeof: [String: String]?
+                            public var opt: String?
 
-                        public init(attrreq: String, req: String, wrapone: [String]? = nil, map: [String: String]? = nil, mapany: XML? = nil, maplist: [String: [Int64]]? = nil, ent: [String: String]? = nil, entnamed: [String: Int64]? = nil, entnone: [String: [String: String]]? = nil, nestent: [[String: String]]? = nil, listany: [XML]? = nil, lists: [[String]]? = nil, listsn: [[String]]? = nil, wrapped: [String]? = nil, wrapname: [String]? = nil, attr: String? = nil, text: String? = nil, renamed: Int64? = nil, maponeof: [String: String]? = nil, opt: String? = nil) {
-                            self.attrreq = attrreq
-                            self.req = req
-                            self.wrapone = wrapone
-                            self.map = map
-                            self.mapany = mapany
-                            self.maplist = maplist
-                            self.ent = ent
-                            self.entnamed = entnamed
-                            self.entnone = entnone
-                            self.nestent = nestent
-                            self.listany = listany
-                            self.lists = lists
-                            self.listsn = listsn
-                            self.wrapped = wrapped
-                            self.wrapname = wrapname
-                            self.attr = attr
-                            self.text = text
-                            self.renamed = renamed
-                            self.maponeof = maponeof
-                            self.opt = opt
-                            self.fixed = .f
-                            self.dflt = .g
-                        }
-
-                        private init(attrreq: String, fixed: Shop.Item.Fixed, dflt: Shop.Item.Dflt, req: String, wrapone: [String]?, map: [String: String]?, mapany: XML?, maplist: [String: [Int64]]?, ent: [String: String]?, entnamed: [String: Int64]?, entnone: [String: [String: String]]?, nestent: [[String: String]]?, listany: [XML]?, lists: [[String]]?, listsn: [[String]]?, wrapped: [String]?, wrapname: [String]?, attr: String?, text: String?, renamed: Int64?, maponeof: [String: String]?, opt: String?) {
-                            self.attrreq = attrreq
-                            self.fixed = fixed
-                            self.dflt = dflt
-                            self.req = req
-                            self.wrapone = wrapone
-                            self.map = map
-                            self.mapany = mapany
-                            self.maplist = maplist
-                            self.ent = ent
-                            self.entnamed = entnamed
-                            self.entnone = entnone
-                            self.nestent = nestent
-                            self.listany = listany
-                            self.lists = lists
-                            self.listsn = listsn
-                            self.wrapped = wrapped
-                            self.wrapname = wrapname
-                            self.attr = attr
-                            self.text = text
-                            self.renamed = renamed
-                            self.maponeof = maponeof
-                            self.opt = opt
-                        }
-                    }
-                }
-
-                extension Shop.Item.Fixed {
-                    public var description: String { rawValue }
-                }
-
-                extension Shop.Item.Dflt {
-                    public var description: String { rawValue }
-                }
-
-                extension Shop.Item {
-                    public static var markup: XML.Coder<Self> {
-                        .init(
-                            read: { (xml: XML) throws(XML.Error) in
-                                Self(
-                                    attrreq: try XML.Member(attribute: "attrreq", String.markup).required(in: xml),
-                                    fixed: try XML.Member("fixed", Shop.Item.Fixed.markup).required(in: xml),
-                                    dflt: (try XML.Member("dflt", Shop.Item.Dflt.markup).optional(in: xml)) ?? .g,
-                                    req: try XML.Member("req", String.markup).required(in: xml),
-                                    wrapone: try XML.Member(each: "one", String.markup).optional(in: xml),
-                                    map: try XML.Member("map", XML.Coder.dictionary(String.markup)).optional(in: xml),
-                                    mapany: try XML.Member("mapany", XML.markup).optional(in: xml),
-                                    maplist: try XML.Member("maplist", XML.Coder.dictionary(XML.Coder.list("member", Int64.markup))).optional(in: xml),
-                                    ent: try XML.Member(entries: "ent", key: "k", value: "v", String.markup).optional(in: xml),
-                                    entnamed: try XML.Member("entnamed", XML.Coder.entries("n", key: "k", value: "v", Int64.markup)).optional(in: xml),
-                                    entnone: try XML.Member("entnone", XML.Coder.entries("n", key: "key", value: "value", XML.Coder.dictionary(String.markup))).optional(in: xml),
-                                    nestent: try XML.Member(each: "nestent", XML.Coder.entries("entry", key: "k", value: "value", String.markup)).optional(in: xml),
-                                    listany: try XML.Member(each: "listany", XML.markup).optional(in: xml),
-                                    lists: try XML.Member(each: "lists", XML.Coder.list("member", String.markup)).optional(in: xml),
-                                    listsn: try XML.Member(each: "inner", XML.Coder.list("inner", String.markup)).optional(in: xml),
-                                    wrapped: try XML.Member("wrapped", XML.Coder.list("wrapped", String.markup)).optional(in: xml),
-                                    wrapname: try XML.Member("W", XML.Coder.list("W", String.markup)).optional(in: xml),
-                                    attr: try XML.Member(attribute: "attr", String.markup).optional(in: xml),
-                                    text: try XML.Member(text: String.markup).optional(in: xml),
-                                    renamed: try XML.Member("Other", Int64.markup).optional(in: xml),
-                                    maponeof: try XML.Member("maponeof", XML.Coder.dictionary(String.markup)).optional(in: xml),
-                                    opt: try XML.Member("opt", String.markup).optional(in: xml)
-                                )
-                            },
-                            write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                                try XML.Member(each: "one", String.markup).write(value.wrapone, into: &xml)
-                                try XML.Member("map", XML.Coder.dictionary(String.markup)).write(value.map, into: &xml)
-                                try XML.Member("mapany", XML.markup).write(value.mapany, into: &xml)
-                                try XML.Member("maplist", XML.Coder.dictionary(XML.Coder.list("member", Int64.markup))).write(value.maplist, into: &xml)
-                                try XML.Member(entries: "ent", key: "k", value: "v", String.markup).write(value.ent, into: &xml)
-                                try XML.Member("entnamed", XML.Coder.entries("n", key: "k", value: "v", Int64.markup)).write(value.entnamed, into: &xml)
-                                try XML.Member("entnone", XML.Coder.entries("n", key: "key", value: "value", XML.Coder.dictionary(String.markup))).write(value.entnone, into: &xml)
-                                try XML.Member(each: "nestent", XML.Coder.entries("entry", key: "k", value: "value", String.markup)).write(value.nestent, into: &xml)
-                                try XML.Member(each: "listany", XML.markup).write(value.listany, into: &xml)
-                                try XML.Member(each: "lists", XML.Coder.list("member", String.markup)).write(value.lists, into: &xml)
-                                try XML.Member(each: "inner", XML.Coder.list("inner", String.markup)).write(value.listsn, into: &xml)
-                                try XML.Member("wrapped", XML.Coder.list("wrapped", String.markup)).write(value.wrapped, into: &xml)
-                                try XML.Member("W", XML.Coder.list("W", String.markup)).write(value.wrapname, into: &xml)
-                                try XML.Member(attribute: "attr", String.markup).write(value.attr, into: &xml)
-                                try XML.Member(attribute: "attrreq", String.markup).write(value.attrreq, into: &xml)
-                                try XML.Member(text: String.markup).write(value.text, into: &xml)
-                                try XML.Member("Other", Int64.markup).write(value.renamed, into: &xml)
-                                try XML.Member("maponeof", XML.Coder.dictionary(String.markup)).write(value.maponeof, into: &xml)
-                                try XML.Member("fixed", Shop.Item.Fixed.markup).write(value.fixed, into: &xml)
-                                try XML.Member("dflt", Shop.Item.Dflt.markup).write(value.dflt, into: &xml)
-                                try XML.Member("opt", String.markup).write(value.opt, into: &xml)
-                                try XML.Member("req", String.markup).write(value.req, into: &xml)
+                            public init(attrreq: String, req: String, wrapone: [String]? = nil, map: [String: String]? = nil, mapany: XML? = nil, maplist: [String: [Int64]]? = nil, ent: [String: String]? = nil, entnamed: [String: Int64]? = nil, entnone: [String: [String: String]]? = nil, nestent: [[String: String]]? = nil, listany: [XML]? = nil, listbare: [[XML]]? = nil, lists: [[String]]? = nil, listsn: [[String]]? = nil, wrapped: [String]? = nil, wrapname: [String]? = nil, attr: String? = nil, text: String? = nil, renamed: Int64? = nil, maponeof: [String: String]? = nil, opt: String? = nil) {
+                                self.attrreq = attrreq
+                                self.req = req
+                                self.wrapone = wrapone
+                                self.map = map
+                                self.mapany = mapany
+                                self.maplist = maplist
+                                self.ent = ent
+                                self.entnamed = entnamed
+                                self.entnone = entnone
+                                self.nestent = nestent
+                                self.listany = listany
+                                self.listbare = listbare
+                                self.lists = lists
+                                self.listsn = listsn
+                                self.wrapped = wrapped
+                                self.wrapname = wrapname
+                                self.attr = attr
+                                self.text = text
+                                self.renamed = renamed
+                                self.maponeof = maponeof
+                                self.opt = opt
+                                self.fixed = .f
+                                self.dflt = .g
                             }
-                        )
-                    }
-                }
 
-                extension Shop.Item {
-                    public enum Fixed: String, Hashable, Sendable, XML.Coded, CustomStringConvertible {
-                        case f
+                            private init(attrreq: String, fixed: Shop.Item.Fixed, dflt: Shop.Item.Dflt, req: String, wrapone: [String]?, map: [String: String]?, mapany: XML?, maplist: [String: [Int64]]?, ent: [String: String]?, entnamed: [String: Int64]?, entnone: [String: [String: String]]?, nestent: [[String: String]]?, listany: [XML]?, listbare: [[XML]]?, lists: [[String]]?, listsn: [[String]]?, wrapped: [String]?, wrapname: [String]?, attr: String?, text: String?, renamed: Int64?, maponeof: [String: String]?, opt: String?) {
+                                self.attrreq = attrreq
+                                self.fixed = fixed
+                                self.dflt = dflt
+                                self.req = req
+                                self.wrapone = wrapone
+                                self.map = map
+                                self.mapany = mapany
+                                self.maplist = maplist
+                                self.ent = ent
+                                self.entnamed = entnamed
+                                self.entnone = entnone
+                                self.nestent = nestent
+                                self.listany = listany
+                                self.listbare = listbare
+                                self.lists = lists
+                                self.listsn = listsn
+                                self.wrapped = wrapped
+                                self.wrapname = wrapname
+                                self.attr = attr
+                                self.text = text
+                                self.renamed = renamed
+                                self.maponeof = maponeof
+                                self.opt = opt
+                            }
+                        }
                     }
-                }
 
-                extension Shop.Item {
-                    public enum Dflt: String, Hashable, Sendable, XML.Coded, CustomStringConvertible {
-                        case g
+                    extension Shop.Item.Fixed {
+                        public var description: String { rawValue }
                     }
-                }
 
-                """#
+                    extension Shop.Item.Dflt {
+                        public var description: String { rawValue }
+                    }
+
+                    extension Shop.Item {
+                        public static var markup: XML.Coder<Self> {
+                            .init(
+                                read: { (xml: XML) throws(XML.Error) in
+                                    Self(
+                                        attrreq: try XML.Member(attribute: "attrreq", String.markup).required(in: xml),
+                                        fixed: try XML.Member("fixed", Shop.Item.Fixed.markup).required(in: xml),
+                                        dflt: (try XML.Member("dflt", Shop.Item.Dflt.markup).optional(in: xml)) ?? .g,
+                                        req: try XML.Member("req", String.markup).required(in: xml),
+                                        wrapone: try XML.Member(each: "one", String.markup).optional(in: xml),
+                                        map: try XML.Member("map", XML.Coder.dictionary(String.markup)).optional(in: xml),
+                                        mapany: try XML.Member("mapany", XML.markup).optional(in: xml),
+                                        maplist: try XML.Member("maplist", XML.Coder.dictionary(XML.Coder.list("member", Int64.markup))).optional(in: xml),
+                                        ent: try XML.Member(entries: "ent", key: "k", value: "v", String.markup).optional(in: xml),
+                                        entnamed: try XML.Member("entnamed", XML.Coder.entries("n", key: "k", value: "v", Int64.markup)).optional(in: xml),
+                                        entnone: try XML.Member("entnone", XML.Coder.entries("n", key: "key", value: "value", XML.Coder.dictionary(String.markup))).optional(in: xml),
+                                        nestent: try XML.Member(each: "nestent", XML.Coder.entries("entry", key: "k", value: "value", String.markup)).optional(in: xml),
+                                        listany: try XML.Member(each: "listany", XML.markup).optional(in: xml),
+                                        listbare: try XML.Member(each: "listbare", XML.Coder.list("member", XML.markup)).optional(in: xml),
+                                        lists: try XML.Member(each: "lists", XML.Coder.list("member", String.markup)).optional(in: xml),
+                                        listsn: try XML.Member(each: "inner", XML.Coder.list("inner", String.markup)).optional(in: xml),
+                                        wrapped: try XML.Member("wrapped", XML.Coder.list("wrapped", String.markup)).optional(in: xml),
+                                        wrapname: try XML.Member("W", XML.Coder.list("W", String.markup)).optional(in: xml),
+                                        attr: try XML.Member(attribute: "attr", String.markup).optional(in: xml),
+                                        text: try XML.Member(text: String.markup).optional(in: xml),
+                                        renamed: try XML.Member("Other", Int64.markup).optional(in: xml),
+                                        maponeof: try XML.Member("maponeof", XML.Coder.dictionary(String.markup)).optional(in: xml),
+                                        opt: try XML.Member("opt", String.markup).optional(in: xml)
+                                    )
+                                },
+                                write: { (value: Self, xml: inout XML) throws(XML.Error) in
+                                    try XML.Member(each: "one", String.markup).write(value.wrapone, into: &xml)
+                                    try XML.Member("map", XML.Coder.dictionary(String.markup)).write(value.map, into: &xml)
+                                    try XML.Member("mapany", XML.markup).write(value.mapany, into: &xml)
+                                    try XML.Member("maplist", XML.Coder.dictionary(XML.Coder.list("member", Int64.markup))).write(value.maplist, into: &xml)
+                                    try XML.Member(entries: "ent", key: "k", value: "v", String.markup).write(value.ent, into: &xml)
+                                    try XML.Member("entnamed", XML.Coder.entries("n", key: "k", value: "v", Int64.markup)).write(value.entnamed, into: &xml)
+                                    try XML.Member("entnone", XML.Coder.entries("n", key: "key", value: "value", XML.Coder.dictionary(String.markup))).write(value.entnone, into: &xml)
+                                    try XML.Member(each: "nestent", XML.Coder.entries("entry", key: "k", value: "value", String.markup)).write(value.nestent, into: &xml)
+                                    try XML.Member(each: "listany", XML.markup).write(value.listany, into: &xml)
+                                    try XML.Member(each: "listbare", XML.Coder.list("member", XML.markup)).write(value.listbare, into: &xml)
+                                    try XML.Member(each: "lists", XML.Coder.list("member", String.markup)).write(value.lists, into: &xml)
+                                    try XML.Member(each: "inner", XML.Coder.list("inner", String.markup)).write(value.listsn, into: &xml)
+                                    try XML.Member("wrapped", XML.Coder.list("wrapped", String.markup)).write(value.wrapped, into: &xml)
+                                    try XML.Member("W", XML.Coder.list("W", String.markup)).write(value.wrapname, into: &xml)
+                                    try XML.Member(attribute: "attr", String.markup).write(value.attr, into: &xml)
+                                    try XML.Member(attribute: "attrreq", String.markup).write(value.attrreq, into: &xml)
+                                    try XML.Member(text: String.markup).write(value.text, into: &xml)
+                                    try XML.Member("Other", Int64.markup).write(value.renamed, into: &xml)
+                                    try XML.Member("maponeof", XML.Coder.dictionary(String.markup)).write(value.maponeof, into: &xml)
+                                    try XML.Member("fixed", Shop.Item.Fixed.markup).write(value.fixed, into: &xml)
+                                    try XML.Member("dflt", Shop.Item.Dflt.markup).write(value.dflt, into: &xml)
+                                    try XML.Member("opt", String.markup).write(value.opt, into: &xml)
+                                    try XML.Member("req", String.markup).write(value.req, into: &xml)
+                                }
+                            )
+                        }
+                    }
+
+                    extension Shop.Item {
+                        public enum Fixed: String, Hashable, Sendable, XML.Coded, CustomStringConvertible {
+                            case f
+                        }
+                    }
+
+                    extension Shop.Item {
+                        public enum Dflt: String, Hashable, Sendable, XML.Coded, CustomStringConvertible {
+                            case g
+                        }
+                    }
+
+                    """#
         )
     }
 
@@ -799,5 +802,27 @@ extension `OpenAPI.Generator.Types.Markup Tests` {
 
                 """#
         )
+    }
+}
+
+extension `OpenAPI.Generator.Types.Markup Tests` {
+
+    @Test
+    func `a form with dotted names whose fields are all in the address reads and writes nothing`() throws {
+        let schema = #"{"type": "object", "required": ["Action"], "properties": {"Action": {"type": "string", "const": "Ping"}}}"#
+        let body = #"{"required": true, "content": {"application/x-www-form-urlencoded": {"x-style": "dotted", "schema": \#(schema)}}}"#
+        let output = try Shop.output(paths: #"{"/?Action=Ping": {"post": {"operationId": "Ping", "requestBody": \#(body), "responses": {}}}}"#)
+        let text = Shop.all(output).joined()
+        let expected = """
+                        read: { (_: Form.Node) throws(Form.Error) in
+                            Self()
+                        },
+                        write: { (_: Self, node: inout Form.Node) throws(Form.Error) in
+                            let members: [Form.Node.Member] = []
+                            node = Form.Node(record: members)
+                        }
+
+            """
+        #expect(text.contains(expected))
     }
 }
