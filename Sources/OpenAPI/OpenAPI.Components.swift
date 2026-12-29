@@ -69,8 +69,8 @@ extension OpenAPI.Components {
         guard let kind = kinds[kind] else { return nil }
         let prefix = "#/components/\(kind)/"
         guard target.value.hasPrefix(prefix) else { return nil }
-        guard let token = IETF.RFC.`3986`.percentDecodedText(target.value.dropFirst(prefix.count)), !token.isEmpty,
-            !token.contains("/")
+        let rest = target.value.dropFirst(prefix.count)
+        guard let token = rest.contains("%") ? IETF.RFC.`3986`.percentDecodedText(rest) : String(rest), !token.isEmpty, !token.contains("/")
         else { return nil }
         guard token.contains("~") else { return token }
         return JSON_Schema.Location("/\(token)")?.tokens.first

@@ -5,7 +5,7 @@ extension OpenAPI.Generator.Profile {
         with others: [IETF.RFC.`8259`.Value] = []
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         var described = others.isEmpty ? first : Self.removing(corrections, from: first)
-        for (file, _) in fileCorrections where !also.contains(file) {
+        if let file = fileCorrections.names.first(where: { !also.contains($0) }) {
             throw .missing(file, at: JSON_Schema.Location().appending("fileCorrections"))
         }
         for (index, other) in others.enumerated() {
