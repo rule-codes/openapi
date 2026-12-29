@@ -133,6 +133,16 @@ extension `OpenAPI.Generator.Offer Tests` {
         #expect(text.contains(#"JSON.Member("id", Int64.coder)"#))
         #expect(text.split(separator: "\n").filter { $0.contains("import ") && !$0.hasPrefix("@") } == ["import Coder", "public import JSON", "public import Shop"])
     }
+
+    @Test
+    func `a number an address writes as text is offered as text, and imports only the coder`() throws {
+        let get = #"{"parameters": [\#(Self.required("id", in: "path", #"{"type": "string", "format": "int64"}"#))], "responses": {}}"#
+        let output = try Shop.output(paths: #"{"/notes/{id}": {"get": \#(get)}}"#, profile: .init(namespace: "Shop", arguments: true))
+        let text = try #require(output.modules().last { $0.name == "Shop Arguments" }).files.map(\.element).joined()
+
+        #expect(text.contains(#"JSON.Member("id", Coder::Coder.Text<Int64>.coder)"#))
+        #expect(text.split(separator: "\n").filter { $0.contains("import ") && !$0.hasPrefix("@") } == ["import Coder", "public import JSON", "public import Shop"])
+    }
 }
 
 extension `OpenAPI.Generator.Offer Tests` {
