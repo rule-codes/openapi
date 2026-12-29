@@ -445,10 +445,12 @@ extension OpenAPI.Generator.Types {
     }
 
     private func within(_ choice: String?, named type: String, _ member: JSON_Schema) -> String? {
-        guard let choice, let key = OpenAPI.Generator.Schemas.component(member), let dot = key.lastIndex(of: "."),
-            choice.hasPrefix(key[..<dot]), choice.dropFirst(key[..<dot].count).first?.isUppercase != false
+        guard let choice, let key = OpenAPI.Generator.Schemas.component(member) else { return nil }
+        let words = key.split(separator: ".", omittingEmptySubsequences: false)
+        let beginning = words.dropLast().joined(separator: ".")
+        guard words.count > 1, let last = words.last, choice.hasPrefix(beginning), choice.dropFirst(beginning.count).first?.isUppercase != false
         else { return nil }
-        guard let given = profile.types[key] else { return Name(String(key[dot...].dropFirst())).property }
+        guard let given = profile.types[key] else { return Name(String(last)).property }
         return Name(given.hasPrefix(type) && given != type ? String(given.dropFirst(type.count)) : given).property
     }
 
@@ -613,12 +615,14 @@ extension OpenAPI.Generator.Types {
 
     private func grouped(_ members: [Member]) -> String {
         var text = "                if case .other(let value) = value { return value }\n"
-        for start in stride(from: 0, to: members.count, by: Self.most) {
+        var rest = ArraySlice(members)
+        while !rest.isEmpty {
             text += "                switch value {\n"
-            for member in members[start..<min(start + Self.most, members.count)] {
+            for member in rest.prefix(Self.most) {
                 text += "                case .\(Name.escaped(member.name))(let value): return \(written(member))\n"
             }
             text += "                default: break\n                }\n"
+            rest = rest.dropFirst(Self.most)
         }
         return text + "                throw .unknown\n"
     }
