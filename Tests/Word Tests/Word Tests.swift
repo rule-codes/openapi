@@ -96,11 +96,11 @@
         func `a property and a case have the vendor's word`() throws {
             var record = Word.Record(self: .self, init: .`init`, default: .default)
             record.`self` = .a
-            #expect(record.json == ["kind": "record", "self": "a", "init": "init", "default": "default"])
+            #expect(try record.json == ["kind": "record", "self": "a", "init": "init", "default": "default"])
             #expect(try Word.Record(json: record.json) == record)
 
             let tag = Word.Tag.`self`("me")
-            #expect(tag.json == ["self": "me"])
+            #expect(try tag.json == ["self": "me"])
             #expect(try Word.Tag(json: ["init": "x"]) == .`init`("x"))
             #expect(Word.Holder.WordValue(rawValue: "init") == .`init`)
             #expect(Word.Holder.WordValue(rawValue: "other") == .other)
