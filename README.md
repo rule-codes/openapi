@@ -146,7 +146,8 @@ The reply is a `GraphQL.Reply`: `data` and `errors`, which can both be there. `g
 
 - An enumeration keeps a value the schema does not state as `other`. An input is a type with `init`, and one with `@oneOf` is an enumeration.
 - A type that has the name of a schema of the description gets `GraphQL` after its name. Where the path has the word `query` or `mutation` too, the step is `graphQuery` or `graphMutation`.
-- `types`, `properties` and `formats` hold for the schema as for a description, and the record holds the names of its fields under `cases` and of its calls under `calls`.
+- `types`, `properties` and `formats` hold for the schema as for a description. `formats` also gives one field a type where the schema states only `ID` or `String`, in an input and in a type that is asked for: `{"formats": {"Book": {"barcode": "gtin"}}}`.
+- The record holds the names of its fields under `cases` and of its calls under `calls`.
 - A deprecated field is marked so, with the vendor's reason. The vendor's descriptions and directives, such as one that names a scope or a limit, are in the file `generate` writes beside the record, `Tests/Fixtures/graphql.md` (`--documentation`).
 - The vendor's package takes `graphql` with the trait `Interface` and its product `GraphQL Interface`, in the target of the types and in that of the calls.
 
