@@ -294,6 +294,39 @@ import Testing
     }
 
     @Test(arguments: [
+        ("XML.Coder(XML.Member(XML.Tag(\"A\"), Shop.A.markup)", "Self.record(\"Shop.Orders.reply\", expected: 5)"),
+        ("Shop.A.coder, within: body", "Self.record(\"Shop.Orders.reply\", expected: 5)"),
+        ("Shop.A.coder", nil),
+    ])
+    func `a reply in XML counts its envelope and its coder, and one that states neither allocates nothing`(coder: String, expected: String?) throws {
+        let text = """
+            extension Shop.Orders: HTTP.Operation {
+                public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<Shop.A>, Shop.Failure.Refusal> {
+                    .init(HTTP.Reply.XML(\(coder), as: envelope), or: Shop.Failure.refusal)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        let written = try #require(counted.first?.files["Routes Tests"])
+        if let expected { #expect(written.contains(expected)) } else { #expect(!written.contains("Shop.Orders.reply")) }
+    }
+
+    @Test
+    func `a type whose conformances stand on the next lines is counted by its name`() {
+        let text = """
+            extension Shop.Orders:
+                HTTP.Operation, Sendable
+            {
+                public static var reply: HTTP.Reply.Answer<HTTP.Reply.Octets, Shop.Failure.Refusal> {
+                    .init(HTTP.Reply.Octets(type: "application", subtype: "vnd.apache.arrow.stream"), or: Shop.Failure.refusal)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        #expect(counted.first?.files["Routes Tests"]?.contains("Self.record(\"Shop.Orders.reply\", expected: 1)") == true)
+    }
+
+    @Test(arguments: [
         (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "merge-patch+json")"#, 3),
         (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "vnd.shop+json")"#, 2),
         (#"HTTP.Body.Coded(HTTP.Body.XML(Shop.Order.coder, as: "a-root-of-many-letters", type: "text", subtype: "xml"))"#, 2),

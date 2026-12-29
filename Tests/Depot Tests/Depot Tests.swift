@@ -158,5 +158,33 @@
                 try await Self.depot(.badGateway, replying: "<html>").ping(.init(xDepotSite: "nl"), .init())
             }
         }
+
+        @Test
+        func `a refused status is written and read, and a failure of the connection has no reply`() throws {
+            var reply = HTTP.Router.Response(status: .ok, content: [])
+            try Depot.Failure.refusal.serialize(.refused(.badGateway), into: &reply)
+            #expect(reply.status == .badGateway)
+            #expect(try Depot.Failure.refusal.parse(&reply) == .refused(.badGateway))
+            #expect(reply.content == nil)
+            for failure in [Depot.Failure.unreachable(HTTP.Router.Error.mismatch), .unreadable(.mismatch)] {
+                #expect(throws: HTTP.Router.Error.unprintable) { try Depot.Failure.refusal.serialize(failure, into: &reply) }
+            }
+            #expect(Depot.Failure.unreachable(HTTP.Router.Error.mismatch) == .unreachable)
+            #expect(Depot.Failure.unreadable(.mismatch) == .unreadable)
+            reply.status = .ok
+            #expect(throws: HTTP.Router.Error.mismatch) { try Depot.Failure.refusal.parse(&reply) }
+        }
+
+        @Test
+        func `a fault is written in an envelope and read from it, and an envelope or a reply without one is a refused status`() throws {
+            let fault = Depot.Failure.fault(.init(code: "s:Client", reason: "No", detail: .init(refused: .init(reason: "sold"))))
+            var reply = HTTP.Router.Response(status: .ok, content: [])
+            try Depot.Failure.refusal.serialize(fault, into: &reply)
+            #expect(reply.status == .internalServerError)
+            #expect(try Depot.Failure.refusal.parse(&reply) == fault)
+            #expect(try Depot.Failure.refusal.parse(&reply) == .refused(.internalServerError))
+            reply.content = [Byte](utf8: Self.envelope("<Other/>"))
+            #expect(try Depot.Failure.refusal.parse(&reply) == .refused(.internalServerError))
+        }
     }
 #endif

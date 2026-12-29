@@ -203,8 +203,9 @@ extension OpenAPI.Generator.Output {
         var beneath: Set<Int> = []
         if let number {
             for below in contracts where below.hasPrefix("\(name).") {
-                guard let module = placement.modules[below] else { continue }
-                if areas.contains(below) { beneath.insert(module) } else { reached.insert(module) }
+                if let module = placement.modules[below] {
+                    if areas.contains(below) { beneath.insert(module) } else { reached.insert(module) }
+                }
             }
             reached.formUnion(beneath)
             let parent = Placement.parent(name).map { placement.type($0, in: number) } ?? placement.holder(0)

@@ -189,13 +189,13 @@
         }
 
         private static func bundled(_ path: String) throws(OpenAPI.Generator.Command.Error) -> IETF.RFC.`8259`.Value {
-            let value = try Self.read(path) { value throws(OpenAPI.Error) in value }
             let root: Path
             do throws(Path.Error) {
                 root = try Path(validating: path)
             } catch {
                 throw .file(path, error)
             }
+            let value = try Self.read(path) { value throws(OpenAPI.Error) in value }
             var bundle = OpenAPI.Generator.Bundle(path: root)
             var wanted = OpenAPI.Generator.Bundle.references(of: value, at: root)
             while let next = wanted.popLast() {

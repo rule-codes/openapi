@@ -158,8 +158,8 @@ extension OpenAPI.Generator.Types {
                 defer { owner = nil }
                 let shape = try schemas.shape(definition)
                 let text: String
-                if shape.properties.isEmpty, shape.isNamed {
-                    text = enumeration(name, (shape.values ?? []).compactMap(\.string).filter { !$0.isEmpty }, shape.deprecations, in: space, encoding)
+                if shape.properties.isEmpty, shape.isNamed, let values = shape.values {
+                    text = enumeration(name, values.compactMap(\.string).filter { !$0.isEmpty }, shape.deprecations, in: space, encoding)
                 } else if shape.properties.isEmpty {
                     let members = try schemas.alternatives(shape).members
                     text = try union(name, members, in: space, encoding, told: shape.discriminator)
@@ -615,16 +615,12 @@ extension OpenAPI.Generator.Types {
 
     private func grouped(_ members: [Member]) -> String {
         var text = "                if case .other(let value) = value { return value }\n"
-        var rest = ArraySlice(members)
-        while !rest.isEmpty {
-            text += "                switch value {\n"
-            for member in rest.prefix(Self.most) {
-                text += "                case .\(Name.escaped(member.name))(let value): return \(written(member))\n"
-            }
-            text += "                default: break\n                }\n"
-            rest = rest.dropFirst(Self.most)
+        let end = "                default: break\n                }\n"
+        for (place, member) in members.enumerated() {
+            if place.isMultiple(of: Self.most) { text += (place == 0 ? "" : end) + "                switch value {\n" }
+            text += "                case .\(Name.escaped(member.name))(let value): return \(written(member))\n"
         }
-        return text + "                throw .unknown\n"
+        return text + end + "                throw .unknown\n"
     }
 
     private func written(_ member: Member) -> String {

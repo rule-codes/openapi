@@ -17,6 +17,7 @@ import Testing
                 {"openapi": "3.1.0", "info": {"title": "", "version": ""}, "paths": {}, "components": {"schemas": {
                   "Item": {"type": "object", "properties": {"note": {"type": "string"}, "state": {"$ref": "#/components/schemas/State"}}},
                   "Order": {"allOf": [{"$ref": "#/components/schemas/Item"}, {"type": "object", "properties": {"count": {"type": "integer"}}}]},
+                  "Pair": {"allOf": [{"type": "object", "properties": {"count": {"type": "integer"}}}, {"type": "object", "properties": {"count": {"type": "integer"}}}, true]},
                   "State": {"type": "string", "enum": ["new", "used"], "x-named": true}}}}
                 """#.utf8.map { Byte($0) }
             )
@@ -30,6 +31,21 @@ import Testing
         #expect(schemas?["Item"]?["properties"]?["note"]?["x-deprecated"] == nil)
         #expect(schemas?["Order"]?["allOf"]?.array?.last?["properties"]?["count"]?["x-deprecated"] == "b")
         #expect(schemas?["State"]?["x-deprecated"] == ["used": "c", "new": "d"])
+    }
+
+    @Test
+    func `a property that several parts state is marked in the first`() throws {
+        let parts = try Self.described(#"{"Pair": {"count": "a"}}"#)["components"]?["schemas"]?["Pair"]?["allOf"]?.array.map(Array.init)
+        #expect(parts?.map { $0["properties"]?["count"]?["x-deprecated"] } == ["a", nil, nil])
+        #expect(parts?.last == true)
+    }
+
+    @Test
+    func `a description without schemas has nothing to mark`() throws {
+        let profile = try OpenAPI.Generator.Profile(["namespace": "Shop", "deprecations": ["Item": ["note": "a"]]])
+        #expect(throws: OpenAPI.Error.missing("schemas", at: .init(["components"]))) {
+            try profile.description(["openapi": "3.1.0", "info": ["title": "", "version": ""], "paths": [:]])
+        }
     }
 
     @Test(arguments: [#"{"Item": {"gone": "a"}}"#, #"{"State": {"gone": "a"}}"#, #"{"Gone": {"a": "a"}}"#])

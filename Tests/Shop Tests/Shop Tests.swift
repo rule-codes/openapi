@@ -680,5 +680,26 @@
                 #expect(parts == ["\(key) \(address)"])
             }
         }
+
+        @Test
+        func `a refused status is written and read, and a failure of the connection has no reply`() throws {
+            var reply = HTTP.Router.Response(status: .ok, content: [])
+            try Shop.Failure.refusal.serialize(.refused(.badGateway), into: &reply)
+            #expect(reply.status == .badGateway)
+            #expect(try Shop.Failure.refusal.parse(&reply) == .refused(.badGateway))
+            #expect(reply.content == nil)
+            for failure in [Shop.Failure.unreachable(HTTP.Router.Error.mismatch), .unreadable(.mismatch)] {
+                #expect(throws: HTTP.Router.Error.unprintable) { try Shop.Failure.refusal.serialize(failure, into: &reply) }
+            }
+            #expect(Shop.Failure.unreachable(HTTP.Router.Error.mismatch) == .unreachable)
+            #expect(Shop.Failure.unreadable(.mismatch) == .unreadable)
+            reply.status = .ok
+            #expect(throws: HTTP.Router.Error.mismatch) { try Shop.Failure.refusal.parse(&reply) }
+        }
+
+        @Test
+        func `the stub answers at its own address alone`() async {
+            await #expect(throws: Shop.Failure.unreachable) { _ = try await Shop.Path.stub(at: "/none").jobs.create(.init(xAccount: "1"), .init(text: "a")) }
+        }
     }
 #endif
