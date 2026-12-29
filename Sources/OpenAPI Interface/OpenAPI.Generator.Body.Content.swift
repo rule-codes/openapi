@@ -71,10 +71,7 @@ extension OpenAPI.Generator.Body.Content {
     }
 
     private static func subtype(_ essence: String) -> String {
-        var name = essence.split(separator: "/").last.map(String.init) ?? essence
-        for prefix in ["x-", "vnd."] where name.hasPrefix(prefix) {
-            name.removeFirst(prefix.count)
-        }
-        return name
+        let name = essence.drop { $0 != "/" }.dropFirst()
+        return String(name.trimmingPrefix("x-").trimmingPrefix("vnd."))
     }
 }

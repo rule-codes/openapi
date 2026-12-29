@@ -7,13 +7,6 @@ extension OpenAPI.Generator.Types {
         return ("XML.Coder(XML.Member(\(tag), \(coder)\(within)))", soap.edition.envelope)
     }
 
-    func root(_ schema: JSON_Schema) throws(OpenAPI.Error) -> (tag: String, outer: String?)? {
-        let markup = try schemas.markup(schema)
-        let target = OpenAPI.Generator.Schemas.reference(schema)
-        guard let name = markup.name ?? target.flatMap({ OpenAPI.Components.name(of: $0, in: \.schemas) }) else { return nil }
-        return (markup.tag(name), markup.outer)
-    }
-
     mutating func coder(_ schema: JSON_Schema, _ type: String, _ encoding: Encoding) throws(OpenAPI.Error) -> String {
         guard type.hasPrefix("[") else {
             guard encoding == .xml, profile.known.contains(where: { $0.type == type }) else {

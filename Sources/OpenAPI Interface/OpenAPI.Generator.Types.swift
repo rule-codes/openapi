@@ -236,7 +236,7 @@ extension OpenAPI.Generator.Types {
     private mutating func waited(_ schema: String, _ type: String, _ encoding: Encoding) -> String {
         reached.insert(schema)
         let isSecond = !encoding.isForm && encodings[schema].map { $0 != encoding } ?? false
-        let suffix = encoding.isForm ? encoding.suffix : isSecond ? (encoding == .xml ? "XML" : "JSON") : ""
+        let suffix = encoding.isForm || isSecond ? encoding.suffix : ""
         let key = encoding.isForm ? "\(schema) (\(suffix))" : isSecond ? "\(schema) (\(encoding))" : schema
         if !encoding.isForm, !isSecond { encodings[schema] = encoding }
         if let type = written[key] { return type }

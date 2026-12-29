@@ -155,8 +155,8 @@ extension OpenAPI.Generator.Route {
             name = given
         } else if isNamed || address.isMarked, let identifier = operation.identifier {
             name = OpenAPI.Generator.Name(identifier).property
-        } else if isAction {
-            name = holds ? "callAsFunction" : OpenAPI.Generator.Name(literals.last ?? "").property
+        } else if isAction, let action = literals.last {
+            name = holds ? "callAsFunction" : OpenAPI.Generator.Name(action).property
         } else if method == .post,
             try Self.updates(words, item, hasParameter: hasParameter, hasChange: below.hasChange, &schemas)
         {
@@ -173,14 +173,15 @@ extension OpenAPI.Generator.Route {
         let server = argument == nil ? (operation.servers ?? item.servers)?.first : nil
         let origin = server?.origin
         let required = Self.headers(parameters, omitting: profile.omitted).filter { $0.required == true }.map(\.name)
-        let mark = streamed?.mark
+        let mark = streamed?.mark.flatMap { $0.isQuery ? $0 : nil }
+        let steps = Self.place(words, profile)
         let replied = try Self.replied(operation, schemas.document)
         self.init(
             method: method,
             path: path,
             address: address,
             argument: argument,
-            fixed: parameters.compactMap(Self.fixed) + (mark?.isQuery == true ? mark?.fixedWhole.map { [$0] } ?? [] : []),
+            fixed: parameters.compactMap(Self.fixed) + [mark?.fixedWhole].compactMap(\.self),
             base: argument == nil ? (operation.servers ?? item.servers ?? schemas.document.servers)?.first?.base ?? OpenAPI.Path([]) : OpenAPI.Path([]),
             origin: origin == schemas.document.servers?.first?.origin ? nil : origin,
             prefix: server?.prefix(before: schemas.document.servers?.first, knowing: required),
@@ -188,10 +189,10 @@ extension OpenAPI.Generator.Route {
                 ? server?.moved(from: schemas.document.servers?.first, knowing: required) : nil,
             signing: server?.extensions["x-signing-name"]?.string,
             words: words,
-            place: Array(Self.place(words, profile).prefix(literals.count - (isAction && !holds ? 1 : 0))),
+            place: isAction && !holds ? steps.dropLast() : steps,
             name: name + word,
             isAction: isAction && !holds,
-            parameters: parameters.filter { Self.fixed($0) == nil && !(mark?.isQuery == true && $0.place == .query && $0.name == mark?.name) },
+            parameters: parameters.filter { Self.fixed($0) == nil && !($0.place == .query && $0.name == mark?.name) },
             body: body?.content ?? [:],
             requiresBody: body?.required == true,
             marks: try Self.marks(address, body, &schemas),
@@ -247,8 +248,10 @@ extension OpenAPI.Generator.Route {
     }
 
     private static func place(_ words: [Word], _ profile: OpenAPI.Generator.Profile) -> [String] {
-        words.indices.compactMap { index in
-            words[index].literal.map { profile.steps[entry(words[...index], profile)] ?? member($0, of: profile.namespace) }
+        var above: [Word] = []
+        return words.compactMap { word in
+            above.append(word)
+            return word.literal.map { profile.steps[entry(above, profile)] ?? member($0, of: profile.namespace) }
         }
     }
 
@@ -260,14 +263,15 @@ extension OpenAPI.Generator.Route {
 
     mutating func yield(beside runs: Set<[String]>) {
         let clashes = OpenAPI.Generator.Name.Clash.areas(besideRun: true)
-        let given = place
-        for index in given.indices where runs.contains(Array(given[..<index])) {
-            if clashes.contains(OpenAPI.Generator.Name(given[index]).property) { place[index] = "\(given[index]) value" }
+        var above: [String] = []
+        place = place.map { word in
+            defer { above.append(word) }
+            return runs.contains(above) && clashes.contains(OpenAPI.Generator.Name(word).property) ? "\(word) value" : word
         }
     }
 
     private static func isAction(_ words: [Word], _ item: OpenAPI.Item, hasParameter: Bool) -> Bool {
-        guard words.count > 1, words[words.endIndex - 1].literal != nil, words[words.endIndex - 2].literal == nil else { return false }
+        guard words.last?.literal != nil, let before = words.dropLast().last, before.literal == nil else { return false }
         return !hasParameter && acting(item) == [.post]
     }
 
@@ -358,12 +362,11 @@ extension OpenAPI.Generator.Route {
     ) throws(OpenAPI.Error) -> [(code: String, response: OpenAPI.Response)] {
         guard let statuses = operation.responses?.statuses else { return [] }
         var successes: [(code: String, response: OpenAPI.Response)] = []
-        let codes = statuses.names.sorted().filter { $0.count == 3 }
-        let successful = codes.filter { $0.hasPrefix("2") }
-        for code in codes where successful.isEmpty ? Status.redirects(code) : code.hasPrefix("2") || Status.redirects(code) {
-            guard let component = statuses[code] else { continue }
+        let coded = statuses.filter { $0.name.count == 3 }.sorted { $0.name < $1.name }
+        let isRedirected = !coded.contains { $0.name.hasPrefix("2") }
+        for (code, component) in coded where code.hasPrefix("2") || Status.redirects(code) {
             let response = try document.resolve(component, in: \.responses)
-            guard successful.isEmpty || code.hasPrefix("2") || response.extensions["x-success"]?.bool == true else { continue }
+            guard isRedirected || code.hasPrefix("2") || response.extensions["x-success"]?.bool == true else { continue }
             successes.append((code, response))
         }
         return successes
@@ -422,7 +425,7 @@ extension OpenAPI.Generator.Route {
             }
             if OpenAPI.Generator.Raw.isXML(type), format != "binary", let schema = media.schema {
                 var schemas = OpenAPI.Generator.Schemas(document)
-                return try schemas.isMarkup(schema) ? .markup(schema) : .other(type)
+                return try schemas.root(schema).map { .markup(schema, root: $0) } ?? .other(type)
             }
             return OpenAPI.Generator.Raw(reply: type, format: format).map(Reply.raw) ?? .other(type)
         }

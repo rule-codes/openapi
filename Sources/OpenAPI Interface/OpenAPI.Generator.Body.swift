@@ -14,7 +14,7 @@ extension OpenAPI.Generator {
 
         case query(Shape)
 
-        case markup(JSON_Schema, media: String, isRequired: Bool)
+        case markup(JSON_Schema, root: String, media: String, isRequired: Bool)
 
         case raw(Raw)
 
@@ -57,8 +57,8 @@ extension OpenAPI.Generator.Body {
                 fallback = fallback ?? .raw(raw)
                 continue
             }
-            if OpenAPI.Generator.Raw.isXML(type), let schema = media.schema, try schemas.isMarkup(schema) {
-                markup = markup ?? .markup(schema, media: type, isRequired: route.requiresBody)
+            if OpenAPI.Generator.Raw.isXML(type), let schema = media.schema, let root = try schemas.root(schema) {
+                markup = markup ?? .markup(schema, root: root, media: type, isRequired: route.requiresBody)
                 continue
             }
             let encoding = Self.encoding(type, media)
@@ -110,7 +110,7 @@ extension OpenAPI.Generator.Body {
 
     func type(in body: OpenAPI.Map<OpenAPI.Media>) -> String? {
         switch self {
-        case .record(_, _, let media), .value(_, let media), .related(_, let media), .markup(_, let media, _): media
+        case .record(_, _, let media), .value(_, let media), .related(_, let media), .markup(_, _, let media, _): media
         case .upload: body.names.first { $0.hasPrefix("multipart/form-data") }
         case .query: body.names.first { $0.contains("urlencoded") }
         case .raw(let raw): body.names.first { OpenAPI.Generator.Raw(body: $0) == raw || OpenAPI.Generator.Raw(lines: $0) == raw }

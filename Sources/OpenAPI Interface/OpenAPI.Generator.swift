@@ -98,7 +98,7 @@ extension OpenAPI.Generator {
         for (field, call) in queries?.calls ?? [:] { record.calls[field] = call }
         let unknown = profile.operations.names.filter { record.operations[$0] == nil }
         var described = try described(document)
-        let entries = Dictionary(described.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+        let entries: [String: Described] = described.reduce(into: [:]) { $0[$1.key] = $1 }
         for call in contracts.calls where call.route.address.header != nil {
             guard let main = call.route.variant, var entry = entries[main] else { continue }
             entry.key = call.route.key

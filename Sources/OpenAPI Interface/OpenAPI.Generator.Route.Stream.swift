@@ -32,8 +32,8 @@ extension OpenAPI.Generator.Route.Stream {
 
     var text: String {
         if kind == .bytes {
-            let names = media.split(separator: "/", maxSplits: 1).map(String.init)
-            return ".init(.bytes(type: \(Name.literal(names.first ?? media)), subtype: \(Name.literal(names.last ?? media))))"
+            let (type, subtype) = (String(media.prefix { $0 != "/" }), String(media.drop { $0 != "/" }.dropFirst()))
+            return ".init(.bytes(type: \(Name.literal(type)), subtype: \(Name.literal(subtype))))"
         }
         let stated = layouts.isEmpty ? "" : "([\(layouts.map(\.text).joined(separator: ", "))])"
         let framing = kind == .messages && layouts.isEmpty ? "messages()" : "\(kind.rawValue)\(stated)"

@@ -42,18 +42,18 @@ extension OpenAPI.Generator.Markup {
     }
 
     func tag(_ name: String) -> String {
-        switch soap?.part {
-        case .envelope?: soap?.edition.envelope ?? ""
-        case .content?: soap?.edition.body ?? ""
-        case .header?, .body?, nil: stated(name)
+        switch soap {
+        case (let edition, .envelope)?: edition.envelope
+        case (let edition, .content)?: edition.body
+        case (_, .header)?, (_, .body)?, nil: stated(name)
         }
     }
 
     var surrounding: String? {
-        switch soap?.part {
-        case .header?: soap?.edition.header
-        case .body?: soap?.edition.body
-        case .envelope?, .content?, nil: nil
+        switch soap {
+        case (let edition, .header)?: edition.header
+        case (let edition, .body)?: edition.body
+        case (_, .envelope)?, (_, .content)?, nil: nil
         }
     }
 

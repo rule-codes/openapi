@@ -54,13 +54,13 @@ extension OpenAPI.Generator.Schemas {
         return schema
     }
 
-    mutating func isMarkup(_ schema: JSON_Schema) throws(OpenAPI.Error) -> Bool {
-        let hasName = try markup(schema).name != nil
+    mutating func root(_ schema: JSON_Schema) throws(OpenAPI.Error) -> String? {
+        let name = try markup(schema).name
         let shape = try shape(schema)
         guard shape.properties.isEmpty, shape.members.isEmpty, shape.kind != .object, shape.kind != .array else {
-            return hasName || Self.reference(schema) != nil
+            return name ?? Self.component(schema)
         }
-        return hasName
+        return name
     }
 
     func isMarkupAlone() throws(OpenAPI.Error) -> Bool {
