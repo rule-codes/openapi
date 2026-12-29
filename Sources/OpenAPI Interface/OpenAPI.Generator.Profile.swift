@@ -64,6 +64,8 @@ extension OpenAPI.Generator {
 
         public var arguments: Bool = false
 
+        public var shared: Bool = false
+
         public var queries: Queries?
 
         public var wsdl: Service?
@@ -130,6 +132,10 @@ extension OpenAPI.Generator.Profile {
             case "arguments":
                 guard let isAsked = member.bool else { throw .unexpected(member, at: place) }
                 profile.arguments = isAsked
+
+            case "shared":
+                guard let isAsked = member.bool else { throw .unexpected(member, at: place) }
+                profile.shared = isAsked
 
             case "corrections":
                 guard member.object != nil else { throw .unexpected(member, at: place) }

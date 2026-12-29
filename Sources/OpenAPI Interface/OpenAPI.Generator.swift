@@ -37,8 +37,10 @@ extension OpenAPI.Generator {
     private func written() throws(OpenAPI.Error) -> (Output, [Refusal]) {
         var queries = profile.queries.flatMap { stated in schema.map { Queries($0, profile, stated, beside: document) } }
         let whole = try queries?.described(document) ?? document
-        let (document, unfit) = Formats(profile).applied(to: whole)
-        var types = Types(document: document, profile: profile, record: record)
+        let (formatted, unfit) = Formats(profile).applied(to: whole)
+        var sharing = Sharing(recorded: record.types.names)
+        let (document, suggested) = profile.shared ? sharing.applied(to: formatted) : (formatted, [:])
+        var types = Types(document: document, profile: profile, record: record, suggested: suggested)
         queries?.name(with: &types)
         var contracts = Contracts(profile)
         try contracts.write(with: &types)

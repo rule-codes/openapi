@@ -10,6 +10,8 @@ extension OpenAPI.Generator {
 
         private var names: [String: String]
 
+        private var suggested: [String: String] = [:]
+
         var cases: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
         private var told: Set<String> = []
@@ -48,7 +50,12 @@ extension OpenAPI.Generator.Types {
     typealias Encoding = OpenAPI.Generator.Encoding
     typealias Shape = OpenAPI.Generator.Shape
 
-    init(document: OpenAPI.Document, profile: OpenAPI.Generator.Profile, record: OpenAPI.Generator.Record) {
+    init(
+        document: OpenAPI.Document,
+        profile: OpenAPI.Generator.Profile,
+        record: OpenAPI.Generator.Record,
+        suggested: [String: String] = [:]
+    ) {
         var names: [String: String] = [:]
         var refusals: [OpenAPI.Generator.Refusal] = []
         let own = document.extensions["x-soap"] == nil ? [] : [Self.fault]
@@ -71,9 +78,9 @@ extension OpenAPI.Generator.Types {
         }
         used.formUnion(record.types.filter { document.components?.schemas?[$0.name] == nil }.map(\.element))
         let reserved = Name.Clash.types(of: profile.namespace).union(own)
-        let spelled = Set(schemas.map { Name($0).type })
+        let spelled = Set(schemas.map { Name(suggested[$0] ?? $0).type })
         for schema in schemas where names[schema] == nil {
-            let type = Name(schema).type
+            let type = Name(suggested[schema] ?? schema).type
             let name = used.contains(type) ? Name.Free(reserved: reserved, taken: used.union(spelled))(type) : type
             used.insert(name)
             names[schema] = name
@@ -86,6 +93,7 @@ extension OpenAPI.Generator.Types {
             refusals: refusals,
             loops: OpenAPI.Generator.Loops()
         )
+        self.suggested = suggested
     }
 
     private init(
@@ -406,7 +414,7 @@ extension OpenAPI.Generator.Types {
     }
 
     func component(_ schema: JSON_Schema) -> String? {
-        OpenAPI.Generator.Schemas.component(schema).map { profile.types[$0] ?? $0 }
+        OpenAPI.Generator.Schemas.component(schema).map { profile.types[$0] ?? suggested[$0] ?? $0 }
     }
 
     mutating func label(

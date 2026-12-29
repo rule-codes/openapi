@@ -307,6 +307,10 @@ Leave the list out (`nil`) to send no filter. Only a list that is itself a param
 
 A list is written once for each value, `tags=a&tags=b`. Where a query parameter, or the `encoding` of a property of a form body, states `"explode": false`, it is `<Namespace>.Joined`, written as one value: `tags=a,b`. A vendor that tells this only in prose is corrected so.
 
+### Shapes the description repeats
+
+Some descriptions write one large object again wherever it is used, and each place then becomes types of its own, which can take a release build hours. With `"shared": true` in the profile, an object, or a choice with an object in it, that stands in more than one place of the JSON bodies becomes one named type in `<Namespace> Types`. Two places hold one shape where they differ only in `description`, `examples` and comments. A request body itself and the members of a choice stay where they are. The type takes the name of the property that holds it, or `<operationId>Reply` for a whole reply, with a number where the name is taken. In the record, and in the profile's `types`, its schema is named by the first place it stands, such as `shared get /v1/orders 200 application/json.lines[]`.
+
 ### Null in a JSON object
 
 A property that may be null and is `nil` is left out. Where the description requires each property of an object that may be null, `nil` is written as `null`, because a vendor may refuse a body without a field it requires. An object that has both kinds leaves out every `nil`.
