@@ -481,7 +481,7 @@ extension `OpenAPI.Generator.Schemas Tests` {
     }
 
     @Test
-    func `a list and a choice of objects in a multipart body are sent as JSON where nothing else is offered`() throws {
+    func `a choice of objects in a multipart body is sent as JSON, and one with a text is a field`() throws {
         let text = try Shop.request(
             #"""
             {"type": "object",
