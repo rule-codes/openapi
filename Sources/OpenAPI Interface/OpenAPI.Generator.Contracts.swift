@@ -256,7 +256,7 @@ extension OpenAPI.Generator.Contracts {
     private static func symbol(_ name: String, _ labels: [String], among names: [(name: String, labels: [String])]) -> String {
         let same = names.filter { $0.name == name }
         guard same.count > 1 else { return Name.capitalized(name) }
-        var alike = same.map { $0.labels[...] }
+        var alike = same.map { ArraySlice($0.labels) }
         var symbol = Name.capitalized(name)
         for label in labels where alike.count > 1 {
             alike = alike.filter { $0.first == label }.map { $0.dropFirst() }
@@ -554,7 +554,7 @@ extension OpenAPI.Generator.Contracts {
     }
 
     private static func names(_ media: String) -> (type: String, subtype: String)? {
-        var names = media.prefix { $0 != ";" }.split(separator: "/").map { $0.filter { !$0.isWhitespace } }[...]
+        var names = ArraySlice(media.prefix { $0 != ";" }.split(separator: "/").map { $0.filter { !$0.isWhitespace } })
         guard let type = names.popFirst(), let subtype = names.popFirst(), names.isEmpty, !type.contains("*"), !subtype.contains("*")
         else { return nil }
         return (type, subtype)
