@@ -1626,4 +1626,13 @@ extension `OpenAPI Interface Tests` {
         #expect(text.contains("for (partName, sent) in postIdInputs { parts[partName] = [sent] }"))
         #expect(!text.contains("parts[\"post.{id}\"]"))
     }
+
+    @Test
+    func `a part with a name of its own is not taken for one of the pattern parts`() throws {
+        let binary = #"{"type": "string", "format": "binary"}"#
+        let schema = #"{"type": "object", "properties": {"index": \#(binary), "post.{id}": \#(binary)}}"#
+        let operation = #"{"requestBody": {"content": {"multipart/form-data": {"schema": \#(schema)}}}, "responses": {}}"#
+        let text = try #require(Self.output(paths: #"{"/runs": {"post": \#(operation)}}"#).contracts["API.Runs"])
+        #expect(text.contains("guard let sent = sent.first, partName != \"index\" else { continue }"))
+    }
 }

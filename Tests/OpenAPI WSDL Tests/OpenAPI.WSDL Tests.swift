@@ -111,6 +111,44 @@
         }
 
         @Test
+        func `an operation whose name another has is read once and named as not read`() throws {
+            let text = Self.document(schema: #"<x:element name="Ask" type="x:int"/>"# + Self.told)
+                .replacing("</portType>", with: #"<operation name="Ask"><input message="t:In"/></operation></portType>"#)
+                .replacing("</binding>", with: #"<operation name="Ask"><s:operation/></operation></binding>"#)
+            #expect(try Self.read(text).unread == [.init("Ask", .overloaded)])
+        }
+
+        @Test
+        func `what is not read is told in words`() {
+            let reasons: [OpenAPI.WSDL.Unread.Reason] = [.encoded, .parts, .overloaded, .notification, .replyHeader("Trace"), .abstract, .mixed]
+            #expect(
+                reasons.map { OpenAPI.WSDL.Unread("Ask", $0).description } == [
+                    "not read: Ask, since its use is encoded and not literal",
+                    "not read: Ask, since its body is not one element",
+                    "not read: Ask, since another operation has its name",
+                    "not read: Ask, since the service sends it unasked",
+                    "not read: Ask, the header Trace of its reply",
+                    "not read: Ask, the types that stand in for it, which a message tells by xsi:type or by another element",
+                    "not read: Ask, the text between its elements",
+                ]
+            )
+        }
+
+        @Test
+        func `an attribute declared on its own in a namespace stands below a prefix`() throws {
+            let types = #"<x:complexType name="A"><x:attribute ref="t:unit" use="required"/></x:complexType><x:attribute name="unit" type="x:string"/>"#
+            #expect(
+                try Self.schemas(types)
+                    == (try Self.json(
+                        """
+                        {"A": {"type": "object", "properties": {"unit": {"type": "string", "xml": {"attribute": true, "prefix": "n1", "namespace": "urn:t"}}},
+                          "required": ["unit"]}}
+                        """
+                    ))
+            )
+        }
+
+        @Test
         func `a sequence, a choice, a group and an extension give the properties in their order`() throws {
             let schemas = try Self.schemas(
                 """

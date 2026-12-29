@@ -97,6 +97,22 @@
                     await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("coverage") }
                 }
             }
+
+            @Test
+            func `what a WSDL file holds and cannot be read is told, and a file that is none is named`() async throws {
+                try await Self.inside { vendor in
+                    try vendor.write(Self.service.replacing("<s:body/>", with: #"<s:body use="encoded"/>"#), to: "service.wsdl")
+                    try vendor.write(Self.types, to: "types.xsd")
+                    try vendor.write(#"{"namespace": "Told", "wsdl": {"file": "\#(vendor.root)/service.wsdl"}}"#, to: "profile.json")
+                    let generated = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) { [root = vendor.root as String] in
+                        try await Vendor(root: root).run("generate")
+                    }
+                    let told = generated.map { String(decoding: $0.standardOutputContent, as: UTF8.self) }
+                    #expect(told?.hasPrefix("not read: Ask, since its use is encoded and not literal\n") == true)
+                    try vendor.write("<definitions", to: "service.wsdl")
+                    #expect(await Self.failure(vendor)?.hasPrefix("\(vendor.root)/service.wsdl: ") == true)
+                }
+            }
         }
     #endif
 
@@ -350,6 +366,24 @@
                 #expect(try vendor.written().contains("struct Orders: "))
                 #expect(try vendor.written().contains("struct Items: "))
                 try await vendor.run("coverage")
+            }
+        }
+
+        @Test
+        func `a description is read with what it takes from a file beside it`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.write(#"{"components": {"schemas": {"Order": {"type": "object", "properties": {"id": {"type": "string"}}}}}}"#, to: "types.json")
+                try vendor.write(
+                    #"""
+                    {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
+                     "paths": {"/orders": {"get": {"responses": {"200": {"description": "", "content": {"application/json": {
+                         "schema": {"$ref": "types.json#/components/schemas/Order"}}}}}}}}}
+                    """#,
+                    to: "openapi.json"
+                )
+                try await vendor.run("generate")
+                #expect(try vendor.written().contains("struct Order"))
             }
         }
 
