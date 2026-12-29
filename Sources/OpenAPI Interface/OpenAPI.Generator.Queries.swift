@@ -10,7 +10,7 @@ extension OpenAPI.Generator {
 
         let stated: Profile.Queries
 
-        private let keys: [String: String]
+        private let taken: Set<String>
 
         private(set) var names: [String: String] = [:]
 
@@ -40,14 +40,13 @@ extension OpenAPI.Generator.Queries {
         self.schema = schema
         self.profile = profile
         self.stated = stated
-        let taken = Set(document.components?.schemas?.names ?? [])
-        keys = schema.types.reduce(into: [:]) { $0[$1.name] = taken.contains($1.name) ? $1.name + "GraphQL" : $1.name }
+        taken = Set(document.components?.schemas?.names ?? [])
         for (scalar, _) in stated.scalars where schema[scalar]?.kind != .scalar {
             refusals.append(.init(kind: .scalar, entry: scalar, reason: .unknown))
         }
     }
 
-    private func key(_ type: String) -> String { keys[type] ?? type }
+    private func key(_ type: String) -> String { taken.contains(type) ? type + "GraphQL" : type }
 
     private static func object(_ members: KeyValuePairs<String, Value>) -> Value {
         .object(IETF.RFC.`8259`.Object(members.map { (key: $0.key, value: $0.value) }))
@@ -97,11 +96,15 @@ extension OpenAPI.Generator.Queries {
         var document = document
         var components = document.components ?? OpenAPI.Components()
         var held = components.schemas ?? [:]
-        for (name, schema) in own.components?.schemas ?? [:] { held[name] = schema }
+        if let given = own.components?.schemas {
+            for (name, schema) in given { held[name] = schema }
+        }
         components.schemas = held
         document.components = components
         var paths = document.paths ?? OpenAPI.Paths([:])
-        for (path, item) in own.paths?.items ?? [:] { paths.items[path] = item }
+        if let given = own.paths?.items {
+            for (path, item) in given { paths.items[path] = item }
+        }
         document.paths = paths
         return document
     }
@@ -195,13 +198,13 @@ extension OpenAPI.Generator.Queries {
             case .input: _ = try self.type(of: .named(type.name), at: type.name, &types)
 
             case .enumeration(let cases):
-                guard let name = names[type.name] else { continue }
-                let text = types.enumeration(name, cases.map(\.name), in: profile.namespace, .json)
-                files["Types.\(name)"] = "extension \(profile.namespace) {\n\(text)}\n" + types.drain()
+                if let name = names[type.name] {
+                    let text = types.enumeration(name, cases.map(\.name), in: profile.namespace, .json)
+                    files["Types.\(name)"] = "extension \(profile.namespace) {\n\(text)}\n" + types.drain()
+                }
 
             case .object, .interface, .union:
-                guard let name = names[type.name] else { continue }
-                files["Types.\(name)"] = try composite(type, name, &types)
+                if let name = names[type.name] { files["Types.\(name)"] = try composite(type, name, &types) }
             }
         }
         let key = OpenAPI.Generator.Route.key(.post, stated.path.description)
@@ -271,7 +274,7 @@ extension OpenAPI.Generator.Queries {
                     object: object,
                     parameters: parameters,
                     result: object == nil ? try self.type(of: field.type, at: field.name, &types) : Self.wrapped("Value", as: field.type),
-                    value: Self.reading(field.type, isElement: true)
+                    value: Self.reading(field.type)
                 )
             )
         }
@@ -284,23 +287,13 @@ extension OpenAPI.Generator.Queries {
     }
 
     private static func wrapped(_ value: String, as type: GraphQL.Reference) -> String {
-        switch type {
-        case .named: "\(value)?"
-        case .list(let element): "[\(wrapped(value, as: element))]?"
-        case .required(.named): value
-        case .required(.list(let element)): "[\(wrapped(value, as: element))]"
-        case .required(.required(let type)): wrapped(value, as: .required(type))
-        }
+        let whole = if case .list(let element) = optional(type) { "[\(wrapped(value, as: element))]" } else { value }
+        return type.isRequired ? whole : "\(whole)?"
     }
 
-    private static func reading(_ type: GraphQL.Reference, isElement: Bool) -> String {
-        switch type {
-        case .named: ".optional"
-        case .list(let element): reading(element, isElement: true) + ".list.optional"
-        case .required(.named): ""
-        case .required(.list(let element)): reading(element, isElement: true) + ".list"
-        case .required(.required(let type)): reading(.required(type), isElement: isElement)
-        }
+    private static func reading(_ type: GraphQL.Reference) -> String {
+        let whole = if case .list(let element) = optional(type) { reading(element) + ".list" } else { "" }
+        return type.isRequired ? whole : "\(whole).optional"
     }
 
     private static func written(_ type: GraphQL.Reference) -> String {
@@ -349,11 +342,12 @@ extension OpenAPI.Generator.Queries {
         if case .object = type.kind {
         } else {
             for possible in schema.possible(type) {
-                guard let object = names[possible.name].map({ "\(profile.namespace).\($0)" }) else { continue }
-                members.append(
-                    "    public func on<Value>(_: \(object).Type, \(Self.choosing(object))) -> GraphQL.Choice<\(full), Value?> {\n"
-                        + "        .init(on: \(Name.literal(possible.name)), choose(.init()))\n    }\n"
-                )
+                if let object = names[possible.name].map({ "\(profile.namespace).\($0)" }) {
+                    members.append(
+                        "    public func on<Value>(_: \(object).Type, \(Self.choosing(object))) -> GraphQL.Choice<\(full), Value?> {\n"
+                            + "        .init(on: \(Name.literal(possible.name)), choose(.init()))\n    }\n"
+                    )
+                }
             }
         }
         let extended = members.isEmpty ? "" : "\nextension GraphQL.Fields<\(full)> {\n\(members.joined(separator: "\n"))}\n"
@@ -377,10 +371,9 @@ extension OpenAPI.Generator.Queries {
         let holder = "\(space).Path.\(Name.capitalized(step))"
         let object = "\(space).\(type)"
         let failure = "\(space).Failure"
-        let body = call.inputs.first.flatMap { input in
-            input.fields.map { fields in
-                "\(input.type)(" + fields.map { "\(Name.argument($0.label)): request.\($0.label)" }.joined(separator: ", ") + ")"
-            }
+        var body = ""
+        if let input = call.inputs.first, let fields = input.fields {
+            body = "\(input.type)(" + fields.map { "\(Name.argument($0.label)): request.\($0.label)" }.joined(separator: ", ") + ")"
         }
         var members: [String] = []
         for field in try fields(of: root, type, &types) {
@@ -390,7 +383,7 @@ extension OpenAPI.Generator.Queries {
             let chosen = "GraphQL.Fields<\(object)>().\(field.name)" + (values.isEmpty ? "" : "(\(values.joined(separator: ", ")))")
             asked["\(kind.rawValue) \(field.field.name)"] = chosen
             let labels = field.parameters.map { "\(Name.argument($0.label)):" }.joined() + (field.object == nil ? "" : "_:")
-            let written = "\(step).\(field.name.replacing("`", with: ""))(\(labels))"
+            let written = "\(step).\(field.name.substituting("`", with: ""))(\(labels))"
             calls["\(kind.rawValue) \(field.field.name)"] = written
             described.append(Entry(kind: kind, call: written, field: field.field))
             members.append(
@@ -412,7 +405,7 @@ extension OpenAPI.Generator.Queries {
             \(members.joined(separator: "\n"))
                 private func asked<Value>(_ choice: GraphQL.Choice<\(object), Value>, named name: String) async throws(\(failure)) -> GraphQL.Reply<Value> {
                     try await choice.send(.\(kind.rawValue), named: name, unwritable: .unreadable(.unprintable), unreadable: .unreadable(.malformed)) { (request: GraphQL.Request) async throws(\(failure)) in
-                        try await \(call.target)(\(body ?? ""))
+                        try await \(call.target)(\(body))
                     }
                 }
             }
