@@ -280,6 +280,19 @@ import Testing
         #expect(counted.first?.files["Routes Tests"]?.contains("Shop.Orders.reply\", expected: 1)") == true)
     }
 
+    @Test(arguments: ["XML.Coder(XML.Member(XML.Tag(\"A\"), Shop.A.markup, within: body))", "XML.Coder(\n            XML.Member(\n                XML.Tag(\"A\"), Shop.A.markup, within: body))"])
+    func `a reply in an envelope has one count, on one line or on several`(coder: String) {
+        let text = """
+            extension Shop.Orders: HTTP.Operation {
+                public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<Shop.A>, Shop.Failure.Refusal> {
+                    .init(HTTP.Reply.XML(\(coder), as: envelope), or: Shop.Failure.refusal)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        #expect(counted.first?.files["Routes Tests"]?.contains("Shop.Orders.reply\", expected: 8)") == true)
+    }
+
     @Test(arguments: [
         (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "merge-patch+json")"#, 3),
         (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "vnd.shop+json")"#, 2),

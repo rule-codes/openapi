@@ -92,7 +92,7 @@ extension OpenAPI.Generator.Output {
                 let count = isMarkup ? coded : reply.contains("HTTP.Reply.Octets(type: ") ? words(reply) : 0
                 if count > 0 { replies.append((owner + ".reply", count)) }
             } else if isReply {
-                reply += line
+                reply += line.drop(while: \.isWhitespace)
             }
         }
         return replies
