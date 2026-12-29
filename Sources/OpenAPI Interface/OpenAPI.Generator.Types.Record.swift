@@ -177,7 +177,7 @@ extension OpenAPI.Generator.Types {
         let name = Self.fresh(Name(key).type, in: full, encoding, &used)
         declare(name, in: full)
         let type = "\(full).\(name)"
-        let given = named([Case(key: text, name: Name(text).property)], of: type, avoiding: Name.Clash.cases(encoding)).first ?? text
+        let given = named(Case(key: text, name: Name(text).property), of: type, avoiding: Name.Clash.cases(encoding))
         let label = Name.escaped(given)
         if value.string != nil {
             let raw = given == text ? "" : " = \(Name.literal(text))"
@@ -214,7 +214,7 @@ extension OpenAPI.Generator.Types {
         let filedNames = Set(files.map(\.name))
         rest.required.removeAll(where: filedNames.contains)
         let values = try record("Values", rest, in: full, encoding, json: json.filter(\.value).mapValues { _ in "\(space).Encoded" })
-        var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files", "partName", "sent"])
+        var labels = Set(values.parameters.map { $0.label.substituting("`", with: "") }).union(["values", "files", "partName", "sent"])
         let parts = files.map { file in
             let name = Name.Free(reserved: labels)(spelled(file.name))
             labels.insert(name)
@@ -327,7 +327,7 @@ extension OpenAPI.Generator.Types {
         let values = try record("Values", exact, in: full, encoding, json: json)
         let wrapped = Set(values.fields.filter { json[$0.key] != nil }.map { Name.escaped($0.name) })
         let own = ["values", "prefixed", "names", "lists", "prefixes"]
-        var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(own)
+        var labels = Set(values.parameters.map { $0.label.substituting("`", with: "") }).union(own)
         let fields = prefixes.map { prefix in
             let family = prefix + "*"
             keys.insert(family)

@@ -182,7 +182,7 @@ extension OpenAPI.Generator.Queries {
             case .object, .interface, .union: names[type.name] = types.claim(key(type.name))
 
             case .enumeration:
-                let name = types.claim(key(type.name))
+                guard let name = types.claim(key(type.name)) else { continue }
                 names[type.name] = name
                 types.schemas.formats.append(
                     OpenAPI.Generator.Format(name: Self.form(type.name), value: "\(profile.namespace).\(name)", modules: nil, isOwn: true)

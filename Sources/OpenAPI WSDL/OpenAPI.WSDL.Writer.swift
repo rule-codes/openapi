@@ -119,7 +119,7 @@
         }
 
         private static func filled(_ value: IETF.RFC.`8259`.Value, _ operation: String) -> IETF.RFC.`8259`.Value {
-            if let text = value.string { return .string(text.replacing("{operation}", with: operation)) }
+            if let text = value.string { return .string(text.split(separator: "{operation}", omittingEmptySubsequences: false).joined(separator: operation)) }
             guard let object = value.object else { return value }
             return .object(Object(object.map { (key: $0.key, value: filled($0.value, operation)) }))
         }

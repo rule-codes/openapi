@@ -14,7 +14,7 @@
         ) throws(Failure) -> [W3C.WSDL.Document] {
             var documents: [W3C.WSDL.Document] = []
             var seen: Set<Path> = [path]
-            var waiting = [path][...]
+            var waiting: ArraySlice<Path> = [path]
             while let next = waiting.popFirst() {
                 let bytes = try read(next)
                 let document: W3C.WSDL.Document

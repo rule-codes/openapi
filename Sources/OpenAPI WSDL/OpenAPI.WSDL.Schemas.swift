@@ -202,7 +202,7 @@
             return schema
         }
 
-        private mutating func type(_ definition: W3C.XML.Schema.`1`.TypeDefinition?, in schema: Int) throws(OpenAPI.WSDL.Error) -> Object {
+        private mutating func type(_ definition: W3C.XML.Schema.`1`.TypeDefinition?, in schema: W3C.XML.Schema.`1`.Schema) throws(OpenAPI.WSDL.Error) -> Object {
             switch definition {
             case nil: Object()
             case .named(let name)?: try type(name)
@@ -246,7 +246,7 @@
 
         private func simple(
             _ type: W3C.XML.Schema.`2`.SimpleType,
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             within seen: Set<QName>
         ) throws(OpenAPI.WSDL.Error) -> Object {
             if let format = type.name.flatMap({ formats[$0] }) { return Self.schema("string", format) }
@@ -278,7 +278,7 @@
 
         private mutating func complex(
             _ type: W3C.XML.Schema.`1`.ComplexType,
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             named name: String
         ) throws(OpenAPI.WSDL.Error) -> Object {
             if type.isMixed { leave(name, .mixed) }
@@ -322,7 +322,7 @@
 
         private mutating func add(
             _ particle: W3C.XML.Schema.`1`.Particle,
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             to fields: inout Fields,
             isOptional: Bool = false,
             isRepeated: Bool = false,
@@ -332,8 +332,8 @@
             case .any: return
 
             case .element(let element, let occurrence):
-                let isQualified = element.form ?? index.schemas[schema].elementForm == .qualified
-                let name = QName(namespace: isQualified ? index.schemas[schema].target : nil, local: element.name)
+                let isQualified = element.form ?? schema.elementForm == .qualified
+                let name = QName(namespace: isQualified ? schema.target : nil, local: element.name)
                 let written = try type(element.type, in: schema)
                 add(written, name, occurrence, to: &fields, isOptional: isOptional || element.isNillable, isRepeated: isRepeated)
 
@@ -394,7 +394,7 @@
 
         private mutating func add(
             _ items: [W3C.XML.Schema.`1`.Attribute.Item],
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             to fields: inout Fields,
             within seen: Set<QName>
         ) throws(OpenAPI.WSDL.Error) {
@@ -405,7 +405,7 @@
                 case .attribute(let attribute):
                     guard attribute.use != .prohibited else { continue }
                     var markup: Object = ["attribute": true]
-                    if attribute.form ?? index.schemas[schema].attributeForm == .qualified, let namespace = index.schemas[schema].target?.value {
+                    if attribute.form ?? schema.attributeForm == .qualified, let namespace = schema.target?.value {
                         markup["prefix"] = .string(prefix(of: namespace))
                         markup["namespace"] = .string(namespace)
                     }
@@ -438,7 +438,7 @@
 
         private mutating func add(
             _ attribute: W3C.XML.Schema.`1`.Attribute,
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             _ markup: Object,
             isRequired: Bool,
             to fields: inout Fields

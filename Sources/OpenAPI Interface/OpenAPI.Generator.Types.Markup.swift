@@ -50,7 +50,7 @@ extension OpenAPI.Generator.Types {
         if let outer = markup.surrounding { return "XML.Member(\(try markup.tag(name)), \(try coder(schema, type, .xml)), within: \(outer))" }
         if markup.isAttribute { return "XML.Member(attribute: \(try markup.tag(name)), \(try coder(schema, type, .xml)))" }
         guard type.hasPrefix("[") else { return "XML.Member(\(try markup.tag(name)), \(try coder(schema, type, .xml)))" }
-        let shape = try schemas.shape(schema)
+        let shape = try schemas.shape(schemas.present(schema))
         if type.hasPrefix("[String: ") {
             guard let entries = markup.entries, entries.name == nil, let value = shape.additional else {
                 return "XML.Member(\(try markup.tag(name)), \(try coder(schema, type, .xml)))"
@@ -60,7 +60,7 @@ extension OpenAPI.Generator.Types {
             let coder = try coder(value, String(type.dropFirst(9).dropLast()), .xml)
             return "XML.Member(entries: \(tag), key: \(Name.literal(entries.key)), value: \(Name.literal(entries.value)), \(coder))"
         }
-        guard let items = shape.items else { return "XML.Member(\(try markup.tag(name)), \(try coder(schema, type, .xml)))" }
+        let items = shape.items ?? .object(JSON_Schema.Object())
         let item = try schemas.markup(items)
         let element = try coder(items, String(type.dropFirst().dropLast()), .xml)
         var each: String?
@@ -77,8 +77,8 @@ extension OpenAPI.Generator.Types {
     mutating func coding(_ fields: [Field], of shape: Shape, _ encoding: Encoding) throws(OpenAPI.Error) -> String {
         var arguments: [String] = []
         var statements: [String: String] = [:]
-        for field in fields where !field.isRest {
-            guard let schema = shape.properties[field.key] else { continue }
+        for field in fields {
+            guard !field.isRest, let schema = shape.properties[field.key] else { continue }
             let label = Name.escaped(field.name)
             let isOptional = field.optional || field.constant != nil && !shape.required.contains(field.key)
             let member: String
@@ -98,8 +98,7 @@ extension OpenAPI.Generator.Types {
             arguments.append("\(Name.argument(label)): \(read)")
         }
         var writes = shape.properties.names.compactMap { statements[$0] }
-        if let rest = fields.first(where: \.isRest), encoding == .xml {
-            let value = shape.additional ?? .boolean(true)
+        if encoding == .xml, let value = shape.additional, let rest = fields.first(where: \.isRest) {
             let coder = "XML.Coder.dictionary(\(try coder(value, String(rest.type.dropFirst(9).dropLast()), .xml)))"
             let label = Name.escaped(rest.name)
             arguments.append("\(Name.argument(label)): try \(coder).read(xml)")
@@ -127,8 +126,7 @@ extension OpenAPI.Generator.Types {
         var reads = ""
         var writes = ""
         let space = "                "
-        let ordered = members.enumerated().sorted { ($1.element.weight, $0.offset) < ($0.element.weight, $1.offset) }.map(\.element)
-        for member in ordered {
+        for member in Member.ranked(members) {
             let label = Name.escaped(member.name)
             if let tag = member.tag {
                 let coder = try self.member(tag, member.schema, member.type)

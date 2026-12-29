@@ -137,24 +137,28 @@ extension OpenAPI.Generator.Types {
             }
             _ = waited(schema, type, encoding)
         }
-        var next = 0
-        while next < waiting.count {
-            let (schema, name, encoding) = waiting[next]
-            next += 1
-            guard let definition = schemas.document.components?.schemas?[schema] else { continue }
-            owner = schema
-            defer { owner = nil }
-            let shape = try schemas.shape(definition)
-            let text: String
-            if shape.properties.isEmpty, shape.isNamed {
-                text = enumeration(name, (shape.values ?? []).compactMap(\.string).filter { !$0.isEmpty }, shape.deprecations, in: space, encoding)
-            } else if shape.properties.isEmpty {
-                let members = try schemas.alternatives(shape).members
-                text = try union(name, members, in: space, encoding, told: shape.discriminator)
-            } else {
-                text = try record(name, shape, in: space, encoding).text
+        while !waiting.isEmpty {
+            let found = waiting
+            waiting = []
+            for (schema, name, encoding) in found {
+                guard let definition = schemas.document.components?.schemas?[schema] else {
+                    refusals.append(.init(kind: .type, entry: schema, reason: .unknown))
+                    continue
+                }
+                owner = schema
+                defer { owner = nil }
+                let shape = try schemas.shape(definition)
+                let text: String
+                if shape.properties.isEmpty, shape.isNamed {
+                    text = enumeration(name, (shape.values ?? []).compactMap(\.string).filter { !$0.isEmpty }, shape.deprecations, in: space, encoding)
+                } else if shape.properties.isEmpty {
+                    let members = try schemas.alternatives(shape).members
+                    text = try union(name, members, in: space, encoding, told: shape.discriminator)
+                } else {
+                    text = try record(name, shape, in: space, encoding).text
+                }
+                files["Types.\(name)"] = "extension \(space) {\n\(text)}\n" + drain()
             }
-            files["Types.\(name)"] = "extension \(space) {\n\(text)}\n" + drain()
         }
         for schema in profile.types.names where !reached.contains(schema) {
             refusals.append(.init(kind: .type, entry: schema, reason: .unknown))
@@ -168,11 +172,10 @@ extension OpenAPI.Generator.Types {
         return files
     }
 
-    mutating func claim(_ schema: String) -> String {
-        let name = names[schema] ?? Name(schema).type
+    mutating func claim(_ schema: String) -> String? {
         reached.insert(schema)
-        written[schema] = name
-        return name
+        written[schema] = names[schema]
+        return names[schema]
     }
 
     static let fault = "Fault"
@@ -213,7 +216,7 @@ extension OpenAPI.Generator.Types {
         guard let target = OpenAPI.Generator.Schemas.reference(schema) else {
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
-        guard let name = OpenAPI.Components.name(of: target, in: \.schemas), try isNamed(shape) else {
+        guard let name = OpenAPI.Components.name(of: target, in: \.schemas), let known = names[name], try isNamed(shape) else {
             guard inlined.insert("\(target)").inserted else { return Self.open(encoding) }
             defer { inlined.remove("\(target)") }
             return try type(shape, named: property, in: holder, encoding, &body, &used)
@@ -221,8 +224,7 @@ extension OpenAPI.Generator.Types {
         if encoding.isForm, shape.properties.isEmpty, try isText(try schemas.alternatives(shape).members) {
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
-        guard let type = names[name] else { throw .unresolved(target) }
-        let reference = "\(space).\(waited(name, type, encoding))"
+        let reference = "\(space).\(waited(name, known, encoding))"
         guard encoding.isForm, shape.properties.isEmpty, try schemas.alternatives(shape).clears else { return reference }
         return "\(space).Change<\(reference)>"
     }
@@ -392,7 +394,9 @@ extension OpenAPI.Generator.Types {
         for ((tag, schema), name) in zip(tags ?? [:], tagged) {
             for member in schemas { held.insert(Held(owner: try self.schemas.resolved(member), key: tag)) }
             let type = try type(schema, named: tag, in: full, encoding, &body, &used)
-            members.append(Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: 0, schema: schema, tag: tag, isSensitive: try self.schemas.isSensitive(schema)))
+            members.append(
+                Member(name: name, type: type, test: "\(space).has(json, [\(Name.literal(tag))])", weight: (0, 0), schema: schema, tag: tag, isSensitive: try self.schemas.isSensitive(schema))
+            )
         }
         let untagged = tags == nil ? schemas : []
         let labels = try labels(of: untagged, told: discriminator)
@@ -427,7 +431,7 @@ extension OpenAPI.Generator.Types {
         let shape = try schemas.shape(schema)
         switch shape.kind {
         case .object:
-            guard let name = component(schema) else { return try labels(of: [schema], told: nil)[0] }
+            guard let name = component(schema) else { return try alone(schema) }
             let constants = try schemas.constants(schema)
             let label = Name(constants["object"]?.string ?? name).property
             return constants["deleted"]?.bool == true ? "deleted" + Name.capitalized(label) : label
@@ -458,7 +462,7 @@ extension OpenAPI.Generator.Types {
     private mutating func test(
         _ schema: JSON_Schema,
         told discriminator: IETF.RFC.`8259`.Value?
-    ) throws(OpenAPI.Error) -> (text: String, weight: Int) {
+    ) throws(OpenAPI.Error) -> (text: String, weight: (fixed: Int, required: Int)) {
         let shape = try schemas.shape(schema)
         switch shape.kind {
         case .object:
@@ -483,17 +487,17 @@ extension OpenAPI.Generator.Types {
             if constants.isEmpty, told.isEmpty, !required.isEmpty {
                 text += " && \(space).has(json, [\(required.map(Name.literal).joined(separator: ", "))])"
             }
-            return (text, (constants.count + told.count) * 100 + required.count)
+            return (text, ((constants.names + told.names).count, required.count))
 
         case .string:
-            guard let values = shape.values, !values.isEmpty else { return ("json.isString", 0) }
+            guard let values = shape.values, !values.isEmpty else { return ("json.isString", (0, 0)) }
             let literals = values.compactMap(\.string).map { ".string(\(Name.literal($0)))" }.joined(separator: ", ")
-            return ("json.isString && [\(literals)].contains(json)", 1)
+            return ("json.isString && [\(literals)].contains(json)", (0, 1))
 
-        case .integer, .number: return ("json.isNumber", 0)
-        case .boolean: return ("json.isBool", 0)
-        case .array: return ("json.isArray", 0)
-        case .null, nil: return (try kinds(of: schema)?.joined(separator: " || ") ?? "true", 0)
+        case .integer, .number: return ("json.isNumber", (0, 0))
+        case .boolean: return ("json.isBool", (0, 0))
+        case .array: return ("json.isArray", (0, 0))
+        case .null, nil: return (try kinds(of: schema)?.joined(separator: " || ") ?? "true", (0, 0))
         }
     }
 
@@ -508,9 +512,8 @@ extension OpenAPI.Generator.Types {
         case .array: return ["json.isArray"]
 
         case .null, nil:
-            guard !shape.members.isEmpty else { return nil }
             var tests: [String] = []
-            for member in shape.members {
+            for member in try schemas.alternatives(shape).members {
                 guard let found = try kinds(of: member, within: within + [schema]) else { return nil }
                 tests += found.filter { !tests.contains($0) }
             }
@@ -548,15 +551,13 @@ extension OpenAPI.Generator.Types {
     }
 
     private func alternatives(_ members: [Member]) -> String {
-        let ordered = members.enumerated()
-            .sorted { ($1.element.weight, $0.offset) < ($0.element.weight, $1.offset) }
-            .map(\.element)
+        var waiting = Member.ranked(members)[...]
         var text = "    public static var coder: \(space).Alternatives<Self> {\n        .init(\n"
         text += "            read: { (json: JSON) throws(JSON.Error) in\n"
-        for (index, member) in ordered.enumerated() {
+        while let member = waiting.popFirst() {
             let coder = Encoding.json.coder(member.type)
             let read = "return .\(Name.escaped(member.name))(try \(coder).parse(json: \(member.tag.map { "json[\(Name.literal($0))]" } ?? "json")))"
-            if ordered[(index + 1)...].contains(where: { $0.test == member.test }) {
+            if waiting.contains(where: { $0.test == member.test }) {
                 text += "                if \(member.test) {\n"
                 text += "                    do throws(JSON.Error) {\n                        \(read)\n                    } catch {}\n"
                 text += "                }\n"

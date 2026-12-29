@@ -14,7 +14,7 @@ extension OpenAPI.Generator.Types {
 
 extension OpenAPI.Generator.Types.Source {
 
-    var names: [String?] { [title, constant, extended, property] }
+    static var levels: [KeyPath<Self, String?>] { [\.title, \.constant, \.extended, \.property] }
 
     var first: String { title ?? constant ?? extended ?? "object" }
 }
@@ -27,62 +27,72 @@ extension OpenAPI.Generator.Types {
     ) throws(OpenAPI.Error) -> [String] {
         var kinds: [JSON_Schema.Kind?] = []
         for member in members { kinds.append(try schemas.kind(member)) }
-        var labels: [String?] = []
-        for (member, kind) in zip(members, kinds) {
-            let isUnnamed = kind == .object && OpenAPI.Generator.Schemas.component(member) == nil
-            labels.append(isUnnamed ? nil : try label(member, isAmbiguous: kinds.count { $0 == kind } > 1))
+        var labels: [Int: String] = [:]
+        for (index, (member, kind)) in zip(members, kinds).enumerated() {
+            if kind == .object, OpenAPI.Generator.Schemas.component(member) == nil { continue }
+            labels[index] = try label(member, isAmbiguous: kinds.count { $0 == kind } > 1)
         }
         let given = labels
         for (index, member) in members.enumerated() {
-            guard let label = given[index], given.count(where: { $0 == label }) > 1 else { continue }
+            guard let label = given[index], given.values.count(where: { $0 == label }) > 1 else { continue }
             let name = component(member).map { Name($0).property } ?? Self.title(member)
-            guard let name, !labels.contains(name) else { continue }
+            guard let name, !labels.values.contains(name) else { continue }
             labels[index] = name
         }
-        let objects = members.indices.filter { kinds[$0] == .object }
-        let sources = try sources(of: objects.map { members[$0] }, told: discriminator)
-        let unnamed = zip(objects, sources).filter { labels[$0.0] == nil }.map { (index: $0.0, names: $0.1.names, first: $0.1.first) }
-        for (index, names, _) in unnamed {
+        let objects = zip(members, kinds).enumerated().filter { $0.element.1 == .object }.map { (index: $0.offset, schema: $0.element.0) }
+        let sources = try sources(of: objects.map(\.schema), told: discriminator)
+        let unnamed = zip(objects, sources).filter { labels[$0.0.index] == nil }.map { (index: $0.0.index, source: $0.1) }
+        let levels = Source.levels.map { level in
+            (path: level, unique: Self.single(unnamed.map { [$0.source[keyPath: level]].compactMap(\.self) }))
+        }
+        for (index, source) in unnamed {
             labels[index] =
-                names.indices.lazy.compactMap { level -> String? in
-                    guard let name = names[level], !labels.contains(name) else { return nil }
-                    return unnamed.count { $0.names[level] == name } == 1 ? name : nil
+                levels.lazy.compactMap { level -> String? in
+                    guard let name = source[keyPath: level.path], level.unique.contains(name), !labels.values.contains(name) else { return nil }
+                    return name
                 }.first
         }
-        for (index, _, first) in unnamed where labels[index] == nil { labels[index] = first }
-        return labels.compactMap(\.self)
+        for (index, source) in unnamed where labels[index] == nil { labels[index] = source.first }
+        return members.indices.compactMap { labels[$0] }
+    }
+
+    mutating func alone(_ object: JSON_Schema) throws(OpenAPI.Error) -> String {
+        Source(
+            title: Self.title(object),
+            constant: try schemas.constants(object).compactMap(\.element.string).first.flatMap(Self.spelled),
+            extended: OpenAPI.Generator.Schemas.extended(object).first.flatMap(Self.spelled),
+            property: nil
+        ).first
     }
 
     private mutating func sources(
         of objects: [JSON_Schema],
         told discriminator: IETF.RFC.`8259`.Value?
     ) throws(OpenAPI.Error) -> [Source] {
-        var shapes: [Shape] = []
-        var texts: [OpenAPI.Map<String>] = []
-        var parents: [[String]] = []
+        var known: [(schema: JSON_Schema, shape: Shape, texts: OpenAPI.Map<String>, parents: [String])] = []
         for object in objects {
-            shapes.append(try schemas.shape(object))
-            texts.append(try schemas.constants(object).reduce(into: [:]) { $0[$1.name] = $1.element.string })
-            parents.append(OpenAPI.Generator.Schemas.extended(object))
+            let texts: OpenAPI.Map<String> = try schemas.constants(object).reduce(into: [:]) { $0[$1.name] = $1.element.string }
+            known.append((object, try schemas.shape(object), texts, OpenAPI.Generator.Schemas.extended(object)))
         }
-        let telling = Self.telling(texts, told: discriminator)
-        let properties = Self.single(shapes.map(\.properties.names))
-        let extended = Self.single(parents)
-        return objects.indices.map { index in
-            let own = objects.count > 1 ? shapes[index].properties.names.filter(properties.contains) : []
+        let telling = Self.telling(known.map(\.texts), told: discriminator)
+        let properties = Self.single(known.map(\.shape.properties.names))
+        let extended = Self.single(known.map(\.parents))
+        return known.map { object in
+            let own = known.count > 1 ? object.shape.properties.names.filter(properties.contains) : []
             return Source(
-                title: Self.title(objects[index]),
-                constant: telling.flatMap { texts[index][$0] }.flatMap(Self.spelled),
-                extended: (parents[index].first(where: extended.contains) ?? parents[index].first).flatMap(Self.spelled),
-                property: (own.first(where: shapes[index].required.contains) ?? own.first).flatMap(Self.spelled)
+                title: Self.title(object.schema),
+                constant: telling.flatMap { object.texts[$0] }.flatMap(Self.spelled),
+                extended: (object.parents.first(where: extended.contains) ?? object.parents.first).flatMap(Self.spelled),
+                property: (own.first(where: object.shape.required.contains) ?? own.first).flatMap(Self.spelled)
             )
         }
     }
 
     private static func single(_ lists: [[String]]) -> Set<String> {
-        var counts: [String: Int] = [:]
-        for name in lists.joined() { counts[name, default: 0] += 1 }
-        return Set(counts.filter { $0.value == 1 }.keys)
+        var seen: Set<String> = []
+        var again: Set<String> = []
+        for name in lists.joined() where !seen.insert(name).inserted { again.insert(name) }
+        return seen.subtracting(again)
     }
 
     private static func telling(_ texts: [OpenAPI.Map<String>], told discriminator: IETF.RFC.`8259`.Value?) -> String? {

@@ -18,29 +18,30 @@ extension OpenAPI.Generator.Types {
         var gaps: [OpenAPI.Generator.Gap] = []
         var seen: Set<JSON_Schema> = []
         var waiting = roots
-        var next = 0
-        while next < waiting.count {
-            let root = waiting[next]
-            next += 1
-            let schema = try schemas.resolved(root.schema)
-            guard seen.insert(schema).inserted, case .object(let object) = schema else { continue }
-            for keyword in object.keywords {
-                switch keyword {
-                case .properties(let members):
-                    for member in members {
-                        if held.contains(Held(owner: schema, key: member.name)) {
-                            waiting.append(root.below(member.schema, ".\(member.name)"))
-                        } else {
-                            gaps.append(.init(operation: root.operation, kind: .property("\(root.place).\(member.name)")))
+        while !waiting.isEmpty {
+            let roots = waiting
+            waiting = []
+            for root in roots {
+                let schema = try schemas.resolved(root.schema)
+                guard seen.insert(schema).inserted, case .object(let object) = schema else { continue }
+                for keyword in object.keywords {
+                    switch keyword {
+                    case .properties(let members):
+                        for member in members {
+                            if held.contains(Held(owner: schema, key: member.name)) {
+                                waiting.append(root.below(member.schema, ".\(member.name)"))
+                            } else {
+                                gaps.append(.init(operation: root.operation, kind: .property("\(root.place).\(member.name)")))
+                            }
                         }
+
+                    case .allOf(let parts), .anyOf(let parts), .oneOf(let parts):
+                        for part in parts { waiting.append(root.below(part, "")) }
+
+                    case .items(let items): waiting.append(root.below(items, "[]"))
+                    case .additionalProperties(let value): waiting.append(root.below(value, "{}"))
+                    default: break
                     }
-
-                case .allOf(let parts), .anyOf(let parts), .oneOf(let parts):
-                    for part in parts { waiting.append(root.below(part, "")) }
-
-                case .items(let items): waiting.append(root.below(items, "[]"))
-                case .additionalProperties(let value): waiting.append(root.below(value, "{}"))
-                default: break
                 }
             }
         }

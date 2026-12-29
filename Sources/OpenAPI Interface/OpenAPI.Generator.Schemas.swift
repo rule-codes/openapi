@@ -28,7 +28,7 @@ extension OpenAPI.Generator.Schemas {
     }
 
     static func named(_ name: String) -> JSON_Schema {
-        let token = name.replacing("~", with: "~0").replacing("/", with: "~1")
+        let token = name.substituting("~", with: "~0").substituting("/", with: "~1")
         return .object(JSON_Schema.Object([.ref(IETF.RFC.`3986`.URI(unchecked: "#/components/schemas/\(token)"))]))
     }
 
@@ -138,7 +138,7 @@ extension OpenAPI.Generator.Schemas {
             guard !variant.properties.isEmpty else { return }
             variants.append(variant)
         }
-        guard try isDiscriminated(variants), try refines(variants, shape.properties) else { return }
+        guard let first = variants.first, try isDiscriminated(variants, by: first.properties.names), try refines(variants, shape.properties) else { return }
         var members: [JSON_Schema] = []
         members.reserveCapacity(variants.count)
         for variant in variants {
@@ -165,8 +165,8 @@ extension OpenAPI.Generator.Schemas {
         shape.one = members
     }
 
-    private mutating func isDiscriminated(_ variants: [OpenAPI.Generator.Shape]) throws(OpenAPI.Error) -> Bool {
-        for (name, _) in variants[0].properties {
+    private mutating func isDiscriminated(_ variants: [OpenAPI.Generator.Shape], by names: [String]) throws(OpenAPI.Error) -> Bool {
+        for name in names {
             var seen: [IETF.RFC.`8259`.Value] = []
             for variant in variants {
                 guard let property = variant.properties[name], let values = try shape(property).values, values.count == 1, !seen.contains(values[0])
@@ -212,8 +212,8 @@ extension OpenAPI.Generator.Schemas {
             var added: OpenAPI.Map<JSON_Schema> = [:]
             var nullable: Set<String> = []
             for object in objects {
+                for (name, schemas) in object.origins { shape.origins[name, default: []] += schemas }
                 for (name, property) in object.properties {
-                    shape.origins[name, default: []] += object.origins[name] ?? []
                     if try self.nullable(property) { nullable.insert(name) }
                     guard shape.properties[name] == nil else { continue }
                     if let held = added[name] {
@@ -387,8 +387,7 @@ extension OpenAPI.Generator.Schemas {
     }
 
     func standard(_ schema: JSON_Schema) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value? {
-        for schema in [schema, try resolved(schema)] {
-            guard case .object(let object) = schema else { continue }
+        for case .object(let object) in [schema, try resolved(schema)] {
             for case .default(let value) in object.keywords { return value }
         }
         return nil

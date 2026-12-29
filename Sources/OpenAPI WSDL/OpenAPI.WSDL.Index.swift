@@ -49,15 +49,14 @@
         }
 
         private mutating func add(_ schema: W3C.XML.Schema.`1`.Schema) {
-            let number = schemas.count
             schemas.append(schema)
             let name = { (local: String) in QName(namespace: schema.target, local: local) }
-            for element in schema.elements { elements[name(element.name)] = Held(element, in: number) }
-            for attribute in schema.attributes { attributes[name(attribute.name)] = Held(attribute, in: number) }
-            for type in schema.simpleTypes { if let local = type.name { simpleTypes[name(local)] = Held(type, in: number) } }
-            for type in schema.complexTypes { if let local = type.name { complexTypes[name(local)] = Held(type, in: number) } }
-            for group in schema.groups { groups[name(group.name)] = Held(group, in: number) }
-            for group in schema.attributeGroups { attributeGroups[name(group.name)] = Held(group, in: number) }
+            for element in schema.elements { elements[name(element.name)] = Held(element, in: schema) }
+            for attribute in schema.attributes { attributes[name(attribute.name)] = Held(attribute, in: schema) }
+            for type in schema.simpleTypes { if let local = type.name { simpleTypes[name(local)] = Held(type, in: schema) } }
+            for type in schema.complexTypes { if let local = type.name { complexTypes[name(local)] = Held(type, in: schema) } }
+            for group in schema.groups { groups[name(group.name)] = Held(group, in: schema) }
+            for group in schema.attributeGroups { attributeGroups[name(group.name)] = Held(group, in: schema) }
         }
     }
 #endif

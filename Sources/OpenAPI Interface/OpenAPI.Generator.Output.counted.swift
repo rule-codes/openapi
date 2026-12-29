@@ -3,7 +3,7 @@ extension OpenAPI.Generator.Output {
     public static func counted(_ modules: [Module]) -> [Module] {
         modules.compactMap { module in
             let calls = module.files.flatMap { file in
-                let lines = file.element.replacing("HTTP::HTTP.", with: "HTTP.").replacing("Form::Form.", with: "Form.").split(separator: "\n")
+                let lines = file.element.substituting("HTTP::HTTP.", with: "HTTP.").substituting("Form::Form.", with: "Form.").split(separator: "\n")
                 return (routes(in: lines) + replies(in: lines)).map { Call(name: $0.name, count: $0.count) } + shapes(in: lines) + boxes(in: lines)
             }
             guard !calls.isEmpty else { return nil }
