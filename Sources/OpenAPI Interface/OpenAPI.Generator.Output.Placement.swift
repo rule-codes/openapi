@@ -20,7 +20,7 @@ extension OpenAPI.Generator.Output.Placement {
 
     init(_ sizes: OpenAPI.Map<Int>, of namespace: String, within limit: Int) {
         space = namespace
-        root = OpenAPI.Generator.Name.bare(namespace).filter { $0 != "." } + "Contracts"
+        root = OpenAPI.Generator.Name.bare(namespace).filter { $0 != "." && $0 != " " } + "Contracts"
         guard let size = sizes["API"] else { return }
         var children: [String: [(name: String, element: Int)]] = [:]
         for area in sizes { if let parent = Self.parent(area.name) { children[parent, default: []].append(area) } }

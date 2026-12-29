@@ -35,6 +35,15 @@ import Testing
     }
 
     @Test
+    func `a namespace with a space in a word names its holders without the space`() {
+        let placement = Output.Placement(["API": 1, "API.Orders": 5], of: "Shop.`Key Vault`", within: 5)
+
+        #expect(placement.holder(0) == "ShopKeyVaultContracts")
+        #expect(placement.holder(1) == "ShopKeyVaultContracts1")
+        #expect(placement.placed("Shop.`Key Vault`.API.Orders").text == "ShopKeyVaultContracts1.Orders")
+    }
+
+    @Test
     func `nothing has no group, and what has no size joins the next`() {
         #expect(Output.grouped([Int](), within: 1) { $0 } == [])
         #expect(Output.grouped([0, 0, 2, 0, 2], within: 1) { $0 } == [[0, 0, 2], [0, 2]])
