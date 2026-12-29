@@ -107,6 +107,16 @@
         }
 
         @Test
+        func `a multipart body without a file is sent with its text field and read back`() throws {
+            let call = Shop.API.Call.labels(.create(.init(title: "spring")))
+            var sent = try Shop.API.router.request(for: call)
+
+            #expect(Self.text(sent).contains(#"name="title""#))
+            #expect(!Self.text(sent).contains("filename="))
+            #expect(try Shop.API.router.parse(&sent) == call)
+        }
+
+        @Test
         func `a request holds an expandable, a value of its own type, a header record and Base64`() throws {
             let first = Shop.Order(id: "1", buyer: .id("7"))
             let request = Shop.API.Orders.Request.Create(
@@ -456,7 +466,7 @@
             #expect(
                 ModelContextProtocol.Server.Tool.tools(of: api).map(\.definition.name) == [
                     "counters_update", "orders_list", "orders_create", "orders_query", "orders_update", "orders_notes_get", "orders_progress_get",
-                    "status_get", "samples_update", "chat_create", "raw_head", "jobs_create",
+                    "status_get", "labels_create", "samples_update", "chat_create", "raw_head", "jobs_create",
                     "gates_update", "gates_delete", "gates_open", "gates_all_create", "gates_spare_delete", "gates_spare_open_create", "imports_create", "receipts_create",
                 ]
             )
@@ -492,7 +502,7 @@
         @Test
         func `the generated contract is offered as subcommands`() async throws {
             let api = Self.shop(replying: #"{"object":"buyer","name":"Ada"}"#, as: "application/json").contract
-            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "samples", "chat", "raw", "jobs", "gates", "imports", "receipts"])
+            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "labels", "samples", "chat", "raw", "jobs", "gates", "imports", "receipts"])
             let arguments = ["chat", "create", "--request", #"{"question":"who"}"#]
             let answer = try await Command.Invocation.parse(arguments, of: api, name: "shop").run()
             #expect(try JSON.parse(answer) == Shop.Buyer(name: "Ada").json)

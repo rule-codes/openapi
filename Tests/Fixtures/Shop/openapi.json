@@ -72,6 +72,12 @@
         "responses": {"200": {"description": ""}}
       }
     },
+    "/labels": {
+      "post": {
+        "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {"type": "object", "required": ["title"], "properties": {"title": {"type": "string"}}}}}},
+        "responses": {"200": {"description": ""}}
+      }
+    },
     "/files": {
       "post": {
         "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object", "required": ["file", "purpose"], "properties": {

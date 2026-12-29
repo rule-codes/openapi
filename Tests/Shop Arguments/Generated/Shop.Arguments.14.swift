@@ -1,19 +1,42 @@
 #if Compiled
     import Coder
-    import Form
-    import Form_JSON
+    import IETF_RFC_9562
     public import JSON
+    import JSON_IETF_RFC_9562
     public import Shop
 
-    extension Shop.API.Imports.Create.Input: JSON.Coded {
+    extension Shop.API.Gates.Update.Input: JSON.Coded {
         public static var coder: some JSON.Coding<Self> {
             Map.Coder(
                 upstream: JSON.Object(
-                    JSON.Member("query", Form.JSON(Shop.API.Imports.Request.CreateQuery.fields), absent: .init()),
-                    JSON.Member("request", JSON.Array(Shop.API.Imports.Request.CreateBody.coder))
+                    JSON.Member("gate_id", Coder::Coder.Text<IETF.RFC.`9562`.UUID>.coder)
                 ),
-                forward: { values throws(JSON.Error) in Self(parameters: (((), values.0), values.1)) },
-                backward: { (value: borrowing Self) throws(JSON.Error) in (value.parameters.0.1, value.parameters.1) }
+                forward: { values throws(JSON.Error) in Self(parameters: ((), values)) },
+                backward: { (value: borrowing Self) throws(JSON.Error) in value.parameters.1 }
+            )
+        }
+    }
+
+    extension Shop.API.Gates.Delete.Input: JSON.Coded {
+        public static var coder: some JSON.Coding<Self> {
+            Map.Coder(
+                upstream: JSON.Object(
+                    JSON.Member("gate_id", Coder::Coder.Text<IETF.RFC.`9562`.UUID>.coder)
+                ),
+                forward: { values throws(JSON.Error) in Self(parameters: ((), values)) },
+                backward: { (value: borrowing Self) throws(JSON.Error) in value.parameters.1 }
+            )
+        }
+    }
+
+    extension Shop.API.Gates.Open.Input: JSON.Coded {
+        public static var coder: some JSON.Coding<Self> {
+            Map.Coder(
+                upstream: JSON.Object(
+                    JSON.Member("gate_id", Coder::Coder.Text<IETF.RFC.`9562`.UUID>.coder)
+                ),
+                forward: { values throws(JSON.Error) in Self(parameters: ((), values)) },
+                backward: { (value: borrowing Self) throws(JSON.Error) in value.parameters.1 }
             )
         }
     }

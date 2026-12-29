@@ -1,23 +1,19 @@
 #if Compiled
-    public import HTTP
-    public import HTTP_Router_Stream
     public import Shop_Types
 
     extension Shop.Path {
-        public struct Chat: Sendable {
+        public struct Grants: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
     extension Shop.Path {
-        public var chat: Shop.Path.Chat { .init(contract: contract) }
+        public var grants: Shop.Path.Grants { .init(contract: contract) }
     }
 
-    extension Shop.Path.Chat {
-        public func create(question: String) async throws(Shop.Failure) -> Shop.Buyer { try await self.contract.chat.create(ShopContracts.API.Chat.Request.Create(question: question)) }
+    extension Shop.Path.Grants {
+        public func get() async throws(Shop.Failure) -> Shop.Grant { try await self.contract.grants.get() }
 
-        public func createStream(question: String) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure> {
-            try await self.contract.chat.createStream(ShopContracts.API.Chat.Request.Create(question: question))
-        }
+        public func replace(_ request: Shop.Grant? = nil) async throws(Shop.Failure) { try await self.contract.grants.replace(request) }
     }
 #endif

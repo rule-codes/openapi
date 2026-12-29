@@ -1,44 +1,48 @@
 #if Compiled
-    public import Coder
-    import Form_IETF_RFC_4122
     public import HTTP
     import HTTP_Router
-    import HTTP_Router_Form
     public import HTTP_Router_Interface
     public import HTTP_Router_Reply
-    public import HTTP_Router_Stream
+    public import HTTP_Router_XML
     import IETF_RFC_9110
-    public import IETF_RFC_9562
     public import Interface
     public import Shop_Types
+    import XML
 
-    extension ShopContracts.API.Samples {
+    extension ShopContracts.API {
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct Changes: Changes.Interface, Sendable {
+        public struct Grants: Grants.Interface, Sendable {
             public protocol Interface {
-                func get(sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) async throws(Shop.Failure) -> HTTP.Stream<Shop.Sample, Shop.Failure>
+                func get() async throws(Shop.Failure) -> Shop.Grant
+                func replace(_ request: Shop.Grant?) async throws(Shop.Failure)
             }
         }
     }
 
-    extension ShopContracts.API.Samples.Changes: HTTP.Interface {}
+    extension ShopContracts.API.Grants: HTTP.Interface {}
 
-    extension ShopContracts.API.Samples.Changes.Get: HTTP.Streaming {
-        public typealias Part = Shop.Sample
-
+    extension ShopContracts.API.Grants.Get: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .get
-            "v1/samples"
-            HTTP.Segment.form(Coder::Coder.Text<IETF.RFC.`9562`.UUID>.self)
-            "changes"
-            HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: "text/event-stream"))
+            "v1/grants"
         }
 
-        public static var stream: HTTP.Reply.Stream { .init(.events) }
+        public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<Shop.Grant>, Shop.Failure.Refusal> {
+            .init(HTTP.Reply.XML(Shop.Grant.markup, as: XML.Tag("Grant", namespace: "http://shop.example/doc/")), or: Shop.Failure.refusal)
+        }
     }
 
-    extension ShopContracts.API.Samples.Changes.Structure {
-        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Samples.Changes>, Interface::Interface.Empty<ShopContracts.API.Samples.Changes>>
+    extension ShopContracts.API.Grants.Replace: HTTP.Acknowledged {
+        @HTTP.Route<Input>.Builder
+        public static var route: HTTP.Route<Input> {
+            .put
+            "v1/grants"
+            HTTP.Body.Optional(HTTP.Body.Coded(HTTP.Body.XML(Shop.Grant.markup, as: XML.Tag("Grant", namespace: "http://shop.example/doc/"))))
+        }
+    }
+
+    extension ShopContracts.API.Grants.Structure {
+        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Grants>, Interface::Interface.Empty<ShopContracts.API.Grants>>
     }
 #endif

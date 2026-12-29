@@ -2,53 +2,37 @@
     public import HTTP
     import HTTP_Router
     public import HTTP_Router_Interface
-    public import HTTP_Router_JSON
     public import HTTP_Router_Reply
     public import HTTP_Router_Stream
-    public import IETF_RFC_3986
     import IETF_RFC_9110
     public import Interface
-    import JSON
     public import Shop_Types
 
     extension ShopContracts.API {
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct Replay: Replay.Interface, Sendable {
+        public struct Tail: Tail.Interface, Sendable {
             public protocol Interface {
-                func getStream(url: IETF.RFC.`3986`.URI) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure>
-                func get(url: IETF.RFC.`3986`.URI) async throws(Shop.Failure) -> Shop.Buyer
+                func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Tail, Shop.Failure>
             }
         }
     }
 
-    extension ShopContracts.API.Replay: HTTP.Interface {}
+    extension ShopContracts.API.Tail: HTTP.Interface {}
 
-    extension ShopContracts.API.Replay.Get: HTTP.Operation {
-        @HTTP.Route<Input>.Builder
-        public static var route: HTTP.Route<Input> {
-            .get
-            HTTP.Target.Address()
-        }
-
-        public static var isAddressed: Bool { true }
-    }
-
-    extension ShopContracts.API.Replay.GetStream: HTTP.Streaming {
-        public typealias Part = Shop.Answer
+    extension ShopContracts.API.Tail.Get: HTTP.Streaming {
+        public typealias Part = Shop.Tail
 
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .get
-            HTTP.Target.Address()
-            HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: "text/event-stream"))
+            "v1/tail"
+            HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: "application/vnd.amazon.eventstream"))
         }
 
-        public static var isAddressed: Bool { true }
-
-        public static var stream: HTTP.Reply.Stream { .init(.events) }
+        public static var stream: HTTP.Reply.Stream { .init(.messages()) }
     }
 
-    extension ShopContracts.API.Replay.Structure {
-        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Replay>, Interface::Interface.Empty<ShopContracts.API.Replay>>
+    extension ShopContracts.API.Tail.Structure {
+        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Tail>, Interface::Interface.Empty<ShopContracts.API.Tail>>
     }
 #endif

@@ -1,149 +1,90 @@
 #if Compiled
-    public import Byte
     import Coder_Macros
     public import Form
-    public import Form_JSON
     public import Form_Macros
     public import HTTP
     public import HTTP_Router
     public import HTTP_Router_Form
     public import HTTP_Router_Interface
-    public import HTTP_Router_Reply
-    public import IETF_RFC_9110
+    public import HTTP_Router_JSON
+    import IETF_RFC_9110
     public import Interface
     public import JSON
     public import JSON_Macros
     public import Shop_Types
 
-    extension ShopContracts.API.Zips {
+    extension ShopContracts.API {
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-        public struct Download: Download.Interface, Sendable {
+        public struct Receipts: Receipts.Interface, Sendable {
             public protocol Interface {
-                func create(
-                    _ headers: ShopContracts.API.Zips.Download.Request.CreateHeaders
-                ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Zips.Download.Reply.CreateHeaders, [Byte]>
+                func create(_ headers: ShopContracts.API.Receipts.Request.CreateHeaders, _ request: ShopContracts.API.Receipts.Request.Create) async throws(Shop.Failure) -> Shop.Answer
             }
         }
     }
 
-    extension ShopContracts.API.Zips.Download: HTTP.Interface {}
+    extension ShopContracts.API.Receipts: HTTP.Interface {}
 
-    extension ShopContracts.API.Zips.Download.Create: HTTP.Operation {
+    extension ShopContracts.API.Receipts.Create: HTTP.Operation {
         @HTTP.Route<Input>.Builder
         public static var route: HTTP.Route<Input> {
             .post
-            "v1/zips/download"
-            HTTP.Header.record(ShopContracts.API.Zips.Download.Request.CreateHeaders.self)
-        }
-
-        public static var reply:
-            HTTP.Reply.Answer<HTTP.Reply.Parts<HTTP.Header.Form<HTTP.Router.Response, ShopContracts.API.Zips.Download.Reply.CreateHeaders>, HTTP.Reply.Octets>, Shop.Failure.Refusal>
-        {
-            .init(HTTP.Reply.Parts(HTTP.Header.reply(ShopContracts.API.Zips.Download.Reply.CreateHeaders.self), HTTP.Reply.Octets()), or: Shop.Failure.refusal)
+            "v1/receipts"
+            HTTP.Header.record(ShopContracts.API.Receipts.Request.CreateHeaders.self)
+            HTTP.Body.json(ShopContracts.API.Receipts.Request.Create.self)
+            HTTP.Header.Exact<HTTP.Router.Request>(.init(unchecked: "x-amz-signing-name"), .init(unchecked: "files"))
+            HTTP.Target.Host("{x-account}.files.{region}.shop.example", from: "api.{region}.shop.example")
         }
     }
 
-    extension ShopContracts.API.Zips.Download {
+    extension ShopContracts.API.Receipts {
         public enum Request {}
     }
 
-    extension ShopContracts.API.Zips.Download.Request {
+    extension ShopContracts.API.Receipts.Request {
         public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
-            public var shopApiArg: Shop.Zip
-            public var shopApiTags: [String]?
+            public var xAccount: String
 
-            public init(shopApiArg: Shop.Zip, shopApiTags: [String]? = nil) {
-                self.shopApiArg = shopApiArg
-                self.shopApiTags = shopApiTags
+            public init(xAccount: String) {
+                self.xAccount = xAccount
             }
         }
     }
 
-    extension ShopContracts.API.Zips.Download {
-        public enum Reply {}
-    }
-
-    extension ShopContracts.API.Zips.Download.Reply {
-        public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
-            public var shopApiResult: Shop.Zip
-            public var shopApiNote: ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote?
-
-            public init(shopApiResult: Shop.Zip, shopApiNote: ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote? = nil) {
-                self.shopApiResult = shopApiResult
-                self.shopApiNote = shopApiNote
-            }
-        }
-    }
-
-    extension ShopContracts.API.Zips.Download.Structure {
-        public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Zips.Download>, Interface::Interface.Empty<ShopContracts.API.Zips.Download>>
-    }
-
-    extension ShopContracts.API.Zips.Download.Request.CreateHeaders {
-        public static var names: [String] { ["Shop-API-Arg", "Shop-API-Tags"] }
-        public static var lists: [String] { [] }
-        public static var prefixes: [String] { [] }
-
-        public init(values: Values, prefixed: [String: [String: String]]) {
-            self.init(shopApiArg: values.shopApiArg.value, shopApiTags: values.shopApiTags?.value)
-        }
-
-        public var values: Values { .init(shopApiArg: .init(shopApiArg), shopApiTags: shopApiTags.map { .init($0) }) }
-
-        public var prefixed: [String: [String: String]] { [:] }
-    }
-
-    extension ShopContracts.API.Zips.Download.Request.CreateHeaders {
-        @Form(keys: .snake, arrays: .repeated)
-        public struct Values: Hashable, Sendable, Form.Coded {
-            @Named("Shop-API-Arg")
-            public var shopApiArg: JSON.Text<Shop.Zip>
-            @Named("Shop-API-Tags")
-            public var shopApiTags: JSON.Text<[String]>?
-
-            public init(shopApiArg: JSON.Text<Shop.Zip>, shopApiTags: JSON.Text<[String]>? = nil) {
-                self.shopApiArg = shopApiArg
-                self.shopApiTags = shopApiTags
-            }
-        }
-    }
-
-    extension ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values {
+    extension ShopContracts.API.Receipts.Request {
         @Coded(keys: .snake, nulls: .omitted)
-        public struct ShopAPINote: Hashable, Sendable, JSON.Coded {
+        public struct Create: Hashable, Sendable, JSON.Coded {
             public var text: String
+            public var done: Bool?
 
-            public init(text: String) {
+            public init(text: String, done: Bool? = nil) {
                 self.text = text
+                self.done = done
             }
         }
     }
 
-    extension ShopContracts.API.Zips.Download.Reply.CreateHeaders {
-        public static var names: [String] { ["Shop-API-Result", "Shop-API-Note"] }
+    extension ShopContracts.API.Receipts.Request.CreateHeaders {
+        public static var names: [String] { ["X-Account"] }
         public static var lists: [String] { [] }
         public static var prefixes: [String] { [] }
 
         public init(values: Values, prefixed: [String: [String: String]]) {
-            self.init(shopApiResult: values.shopApiResult.value, shopApiNote: values.shopApiNote?.value)
+            self.init(xAccount: values.xAccount)
         }
 
-        public var values: Values { .init(shopApiResult: .init(shopApiResult), shopApiNote: shopApiNote.map { .init($0) }) }
+        public var values: Values { .init(xAccount: xAccount) }
 
         public var prefixed: [String: [String: String]] { [:] }
     }
 
-    extension ShopContracts.API.Zips.Download.Reply.CreateHeaders {
+    extension ShopContracts.API.Receipts.Request.CreateHeaders {
         @Form(keys: .snake, arrays: .repeated)
         public struct Values: Hashable, Sendable, Form.Coded {
-            @Named("Shop-API-Result")
-            public var shopApiResult: JSON.Text<Shop.Zip>
-            @Named("Shop-API-Note")
-            public var shopApiNote: JSON.Text<ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote>?
+            @Named("X-Account")
+            public var xAccount: String
 
-            public init(shopApiResult: JSON.Text<Shop.Zip>, shopApiNote: JSON.Text<ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote>? = nil) {
-                self.shopApiResult = shopApiResult
-                self.shopApiNote = shopApiNote
+            public init(xAccount: String) {
+                self.xAccount = xAccount
             }
         }
     }

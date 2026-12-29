@@ -3,7 +3,7 @@
     public import JSON
     public import Shop
 
-    extension Shop.API.Gates.Spare.Open.Create.Input: JSON.Coded {
+    extension Shop.API.Gates.All.Create.Input: JSON.Coded {
         public static var coder: some JSON.Coding<Self> {
             Map.Coder(
                 upstream: JSON.Object(),
