@@ -291,4 +291,64 @@ extension `OpenAPI.Generator.Route Tests` {
         #expect(output.described.isEmpty)
         #expect(output.record.operations.isEmpty)
     }
+
+    @Test
+    func `calls of other paths keep their order beside a path whose calls are told apart`() throws {
+        let header = #"{"name": "X-A", "in": "header", "required": true, "schema": {"type": "string"}}"#
+        let paths = #"{"/box#one": {"get": \#(Self.get())}, "/box#two": {"get": \#(Self.get())}, "/items": {"get": \#(Self.get())}, "/items/{id}": {"get": \#(Self.get(header))}}"#
+        let output = try Shop.output(paths: paths)
+
+        #expect(output.record.operations.map(\.name) == ["GET /box#one", "GET /box#two", "GET /items", "GET /items/{id}"])
+    }
+
+    @Test
+    func `calls of one given name stand beside each other where their arguments differ`() throws {
+        let body = #""requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"a": {"type": "string"}}}}}}, "#
+        let paths = #"{"/items": {"get": {"responses": {}}, "post": {\#(body)"responses": {}}, "put": {"x-address": "url", "responses": {}}}}"#
+        let given: OpenAPI.Map<String> = ["GET /items": "send", "POST /items": "send", "PUT /items": "send"]
+        let output = try Shop.output(paths: paths, profile: .init(namespace: "Shop", operations: given))
+
+        #expect(output.record.operations.map(\.element) == ["items.send()", "items.send(_:)", "items.send(url:)"])
+        #expect(
+            Self.refusals(#"{"/items": {"get": {"responses": {}}, "post": {"responses": {}}}}"#, .init(namespace: "Shop", operations: ["GET /items": "send", "POST /items": "send"]))
+                == ["operations POST /items: the name is already used at its place, by GET /items"]
+        )
+    }
+
+    @Test
+    func `a query type gives way to the body of its own call where both end in the word`() throws {
+        let query = #""parameters": [{"name": "a", "in": "query", "schema": {"type": "string"}}], "#
+        let body = #""requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"b": {"type": "string"}}}}}}, "#
+        let text = Self.text(
+            try Shop.output(paths: #"{"/items": {"post": {\#(query)\#(body)"responses": {}}}}"#, profile: .init(namespace: "Shop", operations: ["POST /items": "findQuery"]))
+        )
+
+        #expect(text.contains("func findQuery(_ query: Shop.API.Items.Request.FindQuery2, _ request: Shop.API.Items.Request.FindQuery) async"))
+    }
+
+    @Test
+    func `a name that @Interface gives a call that is a function is refused beside one, and free elsewhere`() throws {
+        let none = #"{"responses": {}}"#
+        let beside = #"{"/items/{id}/cancel": {"post": \#(none), "options": \#(none)}}"#
+
+        #expect(
+            Self.refusals(beside, .init(namespace: "Shop", operations: ["OPTIONS /items/{id}/cancel": "input"]))
+                == ["operations OPTIONS /items/{id}/cancel: the name is already used at its place"]
+        )
+        let free = try Shop.output(paths: #"{"/items": {"get": \#(none)}}"#, profile: .init(namespace: "Shop", operations: ["GET /items": "input"]))
+        #expect(free.record.operations["GET /items"] == "items.input()")
+    }
+
+    @Test(arguments: [("", "IETF.RFC.`3339`.DateTime"), (#", "x-multi-segment": true"#, "String")])
+    func `a path value that may hold a slash is a text, whatever its format`(more: String, type: String) throws {
+        let value = #"{"name": "at", "in": "path", "required": true, "schema": {"type": "string", "format": "date-time"}\#(more)}"#
+        let text = Self.text(try Shop.output(paths: #"{"/days/{at}": {"get": \#(Self.get(value))}}"#))
+
+        #expect(text.contains("func get(at: \(type)) async") || text.contains("func get(at: Coder::Coder.Text<\(type)>) async"))
+    }
+
+    @Test
+    func `a get without a typed reply is no doubtful list`() throws {
+        #expect(try Shop.output(paths: #"{"/items": {"get": {"responses": {}}}}"#).doubtful.isEmpty)
+    }
 }

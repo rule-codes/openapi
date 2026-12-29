@@ -1,5 +1,6 @@
-import OpenAPI_Interface
 import Testing
+
+@testable import OpenAPI_Interface
 
 @Suite struct `OpenAPI.Generator.Answer Tests` {}
 
@@ -256,5 +257,67 @@ extension `OpenAPI.Generator.Answer Tests` {
         #expect(coverage.replies == ["GET /order Link", "GET /order X-Meta-*"])
         #expect(!coverage.isComplete)
         #expect(coverage.description.hasPrefix("reply header missing: GET /order Link"))
+    }
+
+    @Test
+    func `the coder of a reply reads and writes each status, and any other success by the open one`() {
+        typealias Coded = OpenAPI.Generator.Answer.Coded
+        typealias Status = OpenAPI.Generator.Route.Status
+        let ok = (status: Status(code: "200", reply: .none), body: Coded.json("A") as Coded?)
+        let none = (status: Status(code: "204", reply: .none), body: Coded?.none)
+        let any = (status: Status(code: "2XX", reply: .none), body: Coded.json("B") as Coded?)
+        let written = { (cases: [(status: Status, body: Coded?)]) in
+            Coded.coder("Reply", cases).split(separator: "\n").map { String($0.drop { $0 == " " }) }.filter { $0.hasPrefix("case ") || $0.hasPrefix("default: ") }
+        }
+
+        #expect(
+            written([ok, none]) == [
+                "case 200: .ok(try HTTP.Reply.JSON(A.coder).parse(&reply))",
+                "case 204: .noContent",
+                "default: throw .malformed",
+                "case (.ok(let value), 200): try HTTP.Reply.JSON(A.coder).serialize(value, into: &reply)",
+                "case (.noContent, 204): break",
+                "default: throw .unprintable",
+            ]
+        )
+        #expect(
+            written([ok, any]) == [
+                "case 200: .ok(try HTTP.Reply.JSON(A.coder).parse(&reply))",
+                "default: .success(try HTTP.Reply.JSON(B.coder).parse(&reply))",
+                "case (.ok(let value), 200): try HTTP.Reply.JSON(A.coder).serialize(value, into: &reply)",
+                "case (.success(let value), let code) where ![200].contains(code): try HTTP.Reply.JSON(B.coder).serialize(value, into: &reply)",
+                "default: throw .unprintable",
+            ]
+        )
+    }
+
+    @Test
+    func `the type of a reply with several statuses is recorded`() throws {
+        #expect(try Self.output(Self.status("200", Self.order), Self.status("201", Self.note)).record.nested.contains("Shop.API.Order.Reply.GetReply"))
+    }
+
+    private static func offered(_ content: String...) throws -> String {
+        let headers = #""headers": {"X-A": {"schema": {"type": "string"}}}"#
+        let replies = zip(["200", "201"], content).map { #""\#($0)": {"description": "", \#(headers), "content": {\#($1)}}"# }
+        let output = try `OpenAPI Interface Tests`.output(
+            paths: #"{"/order": {"get": {"responses": {\#(replies.joined(separator: ", "))}}}}"#,
+            profile: .init(namespace: "Shop", arguments: true)
+        )
+        return output.arguments["API.Order"] ?? ""
+    }
+
+    @Test
+    func `the headers and the cases of a reply are offered as JSON only where the whole reply can be`() throws {
+        let (json, number) = (#""application/json": {"schema": {"type": "string"}}"#, #""application/json": {"schema": {"type": "integer"}}"#)
+        let headers = "extension Shop.API.Order.Reply.GetHeaders: JSON.Coded {"
+        let cases = "extension Shop.API.Order.Reply.GetReply: JSON.Coded {"
+
+        #expect(try Self.offered(json).contains(headers))
+        #expect(try Self.offered(#""text/plain": {}"#).contains(headers))
+        #expect(try !Self.offered(#""image/png": {}"#).contains(headers))
+        let both = try Self.offered(json, number)
+        #expect(both.contains(headers) && both.contains(cases))
+        let mixed = try Self.offered(json, #""image/png": {}"#)
+        #expect(!mixed.contains(headers) && !mixed.contains(cases))
     }
 }

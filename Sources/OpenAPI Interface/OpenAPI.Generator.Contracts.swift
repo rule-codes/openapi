@@ -206,6 +206,12 @@ extension OpenAPI.Generator.Contracts {
             let headers = Route.headers(route.parameters, omitting: profile.omitted)
             if !headers.isEmpty { labels.append("headers") }
             if body.isModelled { labels.append("request") }
+            if let argument = route.argument {
+                let label = Name(argument).property
+                let isAddressOnly = route.variables.isEmpty && query == nil && route.fixed.isEmpty
+                if !isAddressOnly || labels.contains(label) { refusals.append(.init(kind: .operation, entry: route.key, reason: .addressed)) }
+                labels.insert(label, at: 0)
+            }
             let isGiven = profile.operations[route.key] != nil
             let isReserved = clashes.contains(route.name)
             var name = isReserved ? route.name + "Value" : route.name
@@ -215,12 +221,6 @@ extension OpenAPI.Generator.Contracts {
                 refusals.append(.init(kind: .operation, entry: route.key, reason: isTaken || isReserved ? .taken : .invalid, holder: holder))
             } else if isTaken {
                 name += Name(route.variables.last ?? route.words.last?.name ?? "").type
-            }
-            if let argument = route.argument {
-                let label = Name(argument).property
-                let isAddressOnly = route.variables.isEmpty && query == nil && route.fixed.isEmpty
-                if !isAddressOnly || labels.contains(label) { refusals.append(.init(kind: .operation, entry: route.key, reason: .addressed)) }
-                labels.insert(label, at: 0)
             }
             gaps += route.untyped.map { .init(operation: route.key, kind: $0) }
             var draft = Draft(route: route, name: name, labels: labels, query: query, headers: headers, body: body)
@@ -255,7 +255,6 @@ extension OpenAPI.Generator.Contracts {
 
     private static func symbol(_ name: String, _ labels: [String], among names: [(name: String, labels: [String])]) -> String {
         let same = names.filter { $0.name == name }
-        guard same.count > 1 else { return Name.capitalized(name) }
         var alike = same.map { ArraySlice($0.labels) }
         var symbol = Name.capitalized(name)
         for label in labels where alike.count > 1 {
@@ -493,7 +492,6 @@ extension OpenAPI.Generator.Contracts {
             let holder = "\(full).\(written.reply)"
             let named = written.name("Headers", of: streamSymbol, isAlone: false)
             written.replies.append(try types.headers(named, route.headers, in: holder, .reply).text)
-            used.insert(named)
             headers = .headers("\(holder).\(named)")
         } else if stream.isAlone, route.statuses.count > 1 {
             headers = .nothing

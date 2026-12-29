@@ -386,8 +386,10 @@ extension `OpenAPI.Generator.Stream Tests` {
         let output = try Self.output(Self.sent(type, Self.question(#"{"type": "boolean"}"#)))
         let text = Self.text(output)
 
-        #expect(text.contains("        \(streamed)\n"))
-        #expect(text.contains("        \(whole)\n"))
+        let lines = text.split(separator: "\n").filter { $0.hasPrefix("        HTTP.Body.") || $0.contains(": HTTP.Operation {") || $0.contains(": HTTP.Streaming {") }
+        let calls = ["extension Shop.API.Chat.Create: HTTP.Operation {", "extension Shop.API.Chat.CreateStream: HTTP.Streaming {"]
+
+        #expect(lines.map(String.init) == [calls[0], "        \(whole)", calls[1], "        \(streamed)"])
         #expect(!text.contains("public var stream"))
         #expect(text.contains("public var question: String?\n"))
         #expect(output.gaps.isEmpty)
@@ -518,5 +520,17 @@ extension `OpenAPI.Generator.Stream Tests` {
         let text = Self.text(try Self.output(#"{"/tail": {"get": {"responses": {"200": {"description": "", "content": {\#(content)}}}}}}"#))
 
         #expect(text.contains(#"HTTP.Reply.Stream { .init(.messages(["a": .init(headers: ["y"])])) }"#))
+    }
+
+    @Test
+    func `a call that is only a stream keeps the path of its server and its fixed query`() throws {
+        let content = Self.media("text/event-stream", Self.part)
+        let server = #""servers": [{"url": "https://shop.example/v1"}]"#
+        let fixed = #""parameters": [{"name": "kind", "in": "query", "required": true, "schema": {"type": "string", "const": "all"}}]"#
+        let output = try Self.output(#"{"/tail": {"get": {\#(server), \#(fixed), "responses": {"200": {"description": "", "content": {\#(content)}}}}}}"#)
+
+        #expect(output.alone == ["GET /tail"])
+        #expect(output.bases["GET /tail"] == "/v1")
+        #expect(output.fixed["GET /tail"] == "?kind=all")
     }
 }

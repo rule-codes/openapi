@@ -83,6 +83,7 @@ extension `OpenAPI.Generator.Body Tests` {
         )
 
         #expect(output.record.operations.map(\.name) == ["POST /items", "POST /items#Content-Type=text/csv"])
+        #expect(output.described == ["POST /items", "POST /items#Content-Type=text/csv"])
     }
 
     @Test
@@ -221,6 +222,7 @@ extension `OpenAPI.Generator.Body Tests` {
 
         #expect(text.contains("func create(_ request: \(type)) async"))
         #expect(text.contains("        HTTP.Body.Coded(HTTP.Body.XML(\(coder), as: \"Item\"))\n"))
+        #expect(text.contains("public struct Create: Hashable, Sendable, XML.Coded {") == (type == "Shop.API.Items.Request.Create"))
     }
 
     @Test(arguments: [
