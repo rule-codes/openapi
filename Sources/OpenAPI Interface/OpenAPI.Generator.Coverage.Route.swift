@@ -102,7 +102,7 @@ extension OpenAPI.Generator.Coverage.Route {
         var ending: String?
         for line in source.split(separator: "\n") {
             if line.hasPrefix("extension ") {
-                holder = String(line.dropFirst("extension ".count).prefix { $0 != " " && $0 != ":" })
+                holder = String(OpenAPI.Generator.Output.extended(in: line))
                 ending = nil
                 continue
             }

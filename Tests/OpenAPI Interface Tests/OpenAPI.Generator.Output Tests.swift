@@ -343,6 +343,27 @@ import Testing
     }
 
     @Test
+    func `a type under a namespace with a space in a word is counted by its whole name`() throws {
+        let text = """
+            extension Shop.`Key Vault` {
+                public struct Indirect<Value: Hashable & Sendable & JSON.Coded>: Hashable, Sendable, JSON.Coded {
+                    private var storage: [Value]
+
+                    public init(_ value: Value) { storage = [value] }
+                }
+            }
+
+            extension Shop.`Key Vault`.Indirect.Codec {
+                public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Shop.`Key Vault`.Indirect<Value> { .init(try Value.coder.parse(&input)) }
+            }
+            """
+        let modules = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Joined": text])])
+        let counted = try #require(modules.first?.files["Routes Tests"])
+        #expect(counted.contains("Benchmark.consume(Shop.`Key Vault`.Indirect<Swift.Int64>(1))"))
+        #expect(counted.contains("Self.record(\"Shop.`Key Vault`.Indirect.Codec.parse(_:)\", expected: 1)"))
+    }
+
+    @Test
     func `fifty calls are counted in one test`() {
         let routes = (1...51).map { "extension Shop.R\($0): HTTP.Operation {\n}\n" }.joined()
         let text = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": routes])])[0].files["Routes Tests"]

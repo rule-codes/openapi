@@ -23,7 +23,7 @@ extension OpenAPI.Generator.Output {
         for line in lines {
             if line.hasPrefix("extension "), answering.contains(where: line.hasSuffix) {
                 if let open { routes.append(open) }
-                open = (line.dropFirst("extension ".count).prefix { $0 != ":" } + ".route", [1])
+                open = (extended(in: line) + ".route", [1])
                 isDotted = false
             } else if line.contains(OpenAPI.Generator.Coverage.Route.opening) {
                 isRoute = line.hasSuffix("{")
@@ -81,7 +81,7 @@ extension OpenAPI.Generator.Output {
         var reply = ""
         for line in lines {
             if line.hasPrefix("extension ") {
-                owner = String(line.dropFirst("extension ".count).prefix { $0 != ":" })
+                owner = String(extended(in: line))
             } else if line.contains(" static var reply:") {
                 isMarkup = line.contains(" static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<")
                 reply = ""
@@ -129,7 +129,7 @@ extension OpenAPI.Generator.Output {
         var type: Substring = ""
         for line in lines {
             if line.hasPrefix("extension ") {
-                space = line.dropFirst("extension ".count).prefix { $0 != " " }
+                space = extended(in: line)
             } else if line.hasPrefix("    public struct ") {
                 type = line.dropFirst("    public struct ".count).prefix { $0 != "<" && $0 != ":" }
             } else if line == "        public init(_ value: Value) { storage = [value] }" {
@@ -211,6 +211,14 @@ extension OpenAPI.Generator.Output {
         let indented = text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()
             .map { $0.isEmpty ? "\n" : "    \($0)\n" }.joined()
         return OpenAPI.Generator.Layout().text("#if (os(macOS) || os(Linux)) && !DEBUG\n" + indented + "#endif\n")
+    }
+
+    static func extended(in line: Substring) -> Substring {
+        var type = line.dropFirst("extension ".count)
+        for end in [": ", " {"] {
+            if let found = type.firstRange(of: end) { type = type[..<found.lowerBound] }
+        }
+        return type.last == ":" ? type.dropLast() : type
     }
 
     static func imported(_ module: String) -> String {
