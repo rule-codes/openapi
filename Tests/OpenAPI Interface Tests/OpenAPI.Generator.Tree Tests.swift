@@ -79,3 +79,69 @@ extension `OpenAPI.Generator.Tree Tests` {
         #expect(text.contains("public struct Refusal: Hashable, Sendable, XML.Coded {"))
     }
 }
+
+extension `OpenAPI.Generator.Tree Tests` {
+
+    static func place(_ name: String) -> String { #"{"name": "\#(name)", "in": "path", "required": true, "schema": {"type": "string"}}"# }
+
+    static func get(_ names: String...) -> String { #"{"get": {"parameters": [\#(names.map(place).joined(separator: ", "))], "responses": {}}}"# }
+
+    static func excepted(_ paths: String, reserved: [String] = []) throws -> [String: String] {
+        let output = try Shop.output(paths: paths, profile: .init(namespace: "Shop", reserved: reserved))
+        let lines = output.contracts.map { (name: $0, lines: $1.split(separator: "\n").filter { $0.contains("HTTP.Segments.Except(") }) }
+        return lines.reduce(into: [:]) { found, file in if !file.lines.isEmpty { found[file.name] = file.lines.map { $0.drop { $0 == " " } }.joined(separator: " ") } }
+    }
+
+    @Test
+    func `a parameter that may hold slashes leaves the longer paths of fixed words to their own calls`() throws {
+        let paths = #"{"/files/{path}": \#(Self.get("path")), "/files/a/b": \#(Self.get()), "/files/{path}/c/d": \#(Self.get("path")), "/notes/a/b": \#(Self.get())}"#
+
+        #expect(try Self.excepted(paths, reserved: ["path"]) == ["API.Files": #"HTTP.Segments.Except("files/a/b")"#])
+    }
+
+    @Test
+    func `a path with an ending yields only what has that ending, and the first difference decides who yields`() throws {
+        let paths = #"""
+            {"/a/{id}.json": \#(Self.get("id")), "/a/x": \#(Self.get()), "/a/y.json": \#(Self.get()), "/b/{id}/all": \#(Self.get("id")), "/b/one/{id}": \#(Self.get("id")),
+             "/c/{id}.json/{of}": \#(Self.get("id", "of")), "/c/{id}.xml/all": \#(Self.get("id"))}
+            """#
+        let output = try Shop.output(paths: paths, profile: .init(namespace: "Shop", spelling: .init(ending: ".json")))
+        let text = output.contracts.map(\.element).joined()
+
+        #expect(text.contains(#"HTTP.Segments.Except("a/y.json")"#))
+        #expect(text.contains(#"HTTP.Segments.Except("b/one/{}")"#))
+        #expect(text.ranges(of: "HTTP.Segments.Except(").count == 2)
+    }
+
+    @Test
+    func `a path that is no path of the description's form is refused or passed over`() throws {
+        #expect(throws: OpenAPI.Generator.Error.self) { try Shop.output(paths: ##"{"/a": {"$ref": "#/components/pathItems/a"}}"##) }
+        #expect(throws: OpenAPI.Generator.Error.description(.unexpected("b", at: JSON_Schema.Location(["paths", "/a", "x-place"])))) {
+            try Shop.output(paths: #"{"/a": {"x-place": "b", "get": \#(Shop.operation())}}"#)
+        }
+        #expect(try Shop.output(paths: #"{"a": {"get": \#(Shop.operation())}, "/b": {"get": \#(Shop.operation())}}"#).record.operations.names == ["GET /b"])
+    }
+}
+
+extension `OpenAPI.Generator.Tree Tests` {
+
+    @Test
+    func `a path yields nothing to one whose word or action differs from its own`() throws {
+        let paths = #"""
+            {"/a/{id}.json": \#(Self.get("id")), "/{of}/x": \#(Self.get("of")), "/b/{id}:pay": \#(Self.get("id")), "/{of}/{id}:void": \#(Self.get("of", "id"))}
+            """#
+        let output = try Shop.output(paths: paths, profile: .init(namespace: "Shop", spelling: .init(ending: ".json", verb: ":")))
+
+        #expect(output.record.operations.names.count == 4)
+        #expect(!output.contracts.map(\.element).joined().contains("HTTP.Segments.Except("))
+    }
+
+    @Test
+    func `a call that no other hides keeps its place beside those that are ordered`() throws {
+        let call = Shop.operation()
+        let output = try Shop.output(paths: #"{"/a": {"get": \#(call)}, "/b?x=1": {"get": \#(call)}, "/b?x=1&y=2": {"get": \#(call)}}"#)
+
+        #expect(output.described.count == 3)
+        #expect(output.record.operations.names == ["GET /b?x=1&y=2", "GET /b?x=1", "GET /a"])
+    }
+}

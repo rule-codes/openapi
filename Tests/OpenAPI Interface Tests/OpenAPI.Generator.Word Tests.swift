@@ -68,3 +68,35 @@ extension `OpenAPI.Generator.Word Tests` {
         #expect(output.record.operations["GET /api/router"] == "api.routerValue.get()")
     }
 }
+
+extension `OpenAPI.Generator.Word Tests` {
+
+    @Test
+    func `a call that is its path's own gives its whole reply under the word reply`() throws {
+        let reply = #"{"200": {"description": "", "headers": {"x-b": {"schema": {"type": "string"}}}, "content": {"application/json": {"schema": {"type": "string"}}}}}"#
+        let id = #""parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}], "#
+        let cancel = #"{"post": {\#(id)"responses": \#(reply)}}"#
+        let output = try `OpenAPI Interface Tests`.output(paths: #"{"/orders/{id}/cancel": \#(cancel), "/orders/{id}/cancel/note": \#(cancel)}"#)
+
+        #expect(output.record.operations["POST /orders/{id}/cancel"] == "orders.cancel.callAsFunction(id:)")
+        #expect(output.contracts.map(\.element).joined().contains("public func reply() async throws(Shop.Failure)"))
+    }
+
+    @Test
+    func `a name given to the steps of two words at one place is taken`() throws {
+        let item = { (name: String) in
+            #"{"get": {"parameters": [{"name": "\#(name)", "in": "path", "required": true, "schema": {"type": "string"}}], "responses": {}}}"#
+        }
+        let error = #expect(throws: OpenAPI.Generator.Error.self) {
+            try `OpenAPI Interface Tests`.output(
+                paths: #"{"/orders/{a}": \#(item("a")), "/bills/{b}": \#(item("b"))}"#,
+                profile: .init(namespace: "Shop", steps: ["/orders/{a}": "paper", "/bills/{b}": "paper"])
+            )
+        }
+        guard case .profile(let refusals)? = error else {
+            Issue.record("the steps were not refused")
+            return
+        }
+        #expect(refusals.map(\.description) == ["steps /orders/{a}", "steps /bills/{b}"].map { "\($0): the name is already used at its place" })
+    }
+}

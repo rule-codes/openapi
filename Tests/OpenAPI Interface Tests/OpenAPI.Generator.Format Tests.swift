@@ -260,3 +260,35 @@ extension `OpenAPI.Generator.Format Tests` {
         #expect(try OpenAPI.Generator.Profile(value).formats == ["Item": ["note": "date-time"]])
     }
 }
+
+extension `OpenAPI.Generator.Format Tests` {
+
+    @Test
+    func `a stated format of a property that holds no text, or that is not there, is refused`() {
+        for (property, reason) in [("count", OpenAPI.Generator.Refusal.Reason.unfit), ("open", .unfit), ("gone", .absent)] {
+            let error = #expect(throws: OpenAPI.Generator.Error.self) {
+                try Shop.output(
+                    paths: ##"{"/a": {"get": \##(Shop.operation(reply: ##"{"$ref": "#/components/schemas/Order"}"##))}}"##,
+                    schemas: #"{"Order": {"allOf": [true, {"type": "object", "properties": {"count": {"type": "integer"}, "open": true}}]}}"#,
+                    profile: .init(namespace: "Shop", formats: ["Order": [property: "date"]])
+                )
+            }
+            guard case .profile(let refusals)? = error else {
+                Issue.record("\(property) was not refused")
+                return
+            }
+            #expect(refusals.map(\.description) == ["formats Order.\(property): \(reason.rawValue)"])
+        }
+    }
+
+    @Test
+    func `a stated format reaches a text that may be null`() throws {
+        let output = try Shop.output(
+            paths: ##"{"/a": {"get": \##(Shop.operation(reply: ##"{"$ref": "#/components/schemas/Order"}"##))}}"##,
+            schemas: #"{"Order": {"type": "object", "properties": {"day": {"type": ["string", "null"]}}}}"#,
+            profile: .init(namespace: "Shop", formats: ["Order": ["day": "date"]])
+        )
+
+        #expect(output.types["Types.Order"]?.contains("public var day: Coder::Coder.Text<IETF.RFC.`3339`.FullDate>?") == true)
+    }
+}

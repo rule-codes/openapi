@@ -209,3 +209,57 @@ extension `OpenAPI.Generator.Coverage Tests` {
         #expect(coverage.description.contains("path not read: GET /shops/Shop.Address.Part()"))
     }
 }
+
+extension `OpenAPI.Generator.Coverage Tests` {
+
+    @Test
+    func `the description says each kind of difference on a line of its own`() throws {
+        let asked = #""parameters": [{"name": "x-a", "in": "header", "required": true, "schema": {"type": "string"}}], "#
+        let reply = #"{"200": {"description": "", "headers": {"x-b": {"required": true, "schema": {"type": "string"}}}}}"#
+        let output = try Shop.output(paths: #"{"/orders": {"get": {\#(asked)"responses": \#(reply)}}, "/items": {"get": \#(Shop.operation())}}"#)
+        let coverage = OpenAPI.Generator.Coverage(
+            output,
+            sources: [Self.route(".get", "\"orders\"", "HTTP.Header.record(Shop.Gone.self)", "HTTP.Header.reply(Shop.Gone.self)"), Self.route(".put", "\"orders\"")]
+        )
+
+        #expect(
+            coverage.description.split(separator: "\n") == [
+                "missing: GET /items", "header missing: GET /orders x-a", "reply header missing: GET /orders x-b", "not in the description: PUT /orders",
+            ]
+        )
+    }
+
+    @Test
+    func `a query that the description fixes joins the one its path has`() throws {
+        let fixed = #""parameters": [{"name": "mode", "in": "query", "required": true, "schema": {"const": "all"}}], "#
+        let output = try Shop.output(paths: #"{"/orders?part=list": {"get": \#(Shop.operation(reply: nil, fixed))}}"#)
+
+        #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).isComplete)
+        #expect(OpenAPI.Generator.Coverage(output, sources: [Self.route(".get", "\"orders\"", "HTTP.Query.Pair(\"part\", \"list\")")]).missing.count == 1)
+    }
+
+    @Test
+    func `a gap says what is missing and where`() {
+        let said = [
+            (OpenAPI.Generator.Gap.Kind.path, "path without words: GET /a"), (.outside, "path outside the profile's root and not named in its outside: GET /a"),
+            (.body("a/b"), "body without a model: GET /a (a/b)"), (.reply("a/b"), "reply without a model: GET /a (a/b)"),
+            (.header("x", media: "a/b"), "header without a type: GET /a x (a/b)"), (.replied("x", media: "a/b"), "reply header without a type: GET /a x (a/b)"),
+            (.stream("a/b"), "stream without a type: GET /a (a/b)"), (.property("b.c"), "property without a type: GET /a b.c"),
+        ]
+        for (kind, text) in said { #expect(OpenAPI.Generator.Gap(operation: "GET /a", kind: kind).description == text) }
+    }
+}
+
+extension `OpenAPI.Generator.Coverage Tests` {
+
+    @Test
+    func `the headers of a reply count where a record declares them`() throws {
+        let reply = #"{"200": {"description": "", "headers": {"x-b": {"required": true, "schema": {"type": "string"}}}}}"#
+        let output = try Shop.output(paths: #"{"/orders": {"get": {"responses": \#(reply)}}}"#)
+        let route = Self.route(".get", "\"orders\"") + "\nlet reply = HTTP.Header.reply(Shop.Told.self)\n"
+        let told = "extension Shop.Told {\n    public static var names: [String] { [\"x-b\"] }\n}"
+
+        #expect(OpenAPI.Generator.Coverage(output, sources: [route]).replies == ["GET /orders x-b"])
+        #expect(OpenAPI.Generator.Coverage(output, sources: [route, told]).isComplete)
+    }
+}

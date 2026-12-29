@@ -118,3 +118,104 @@ extension `OpenAPI.Generator.Queries Tests` {
         #expect(OpenAPI.Generator.Coverage(output, sources: without).missing == ["query b"])
     }
 }
+
+extension `OpenAPI.Generator.Queries Tests` {
+
+    static let whole = #"""
+        "The shop." schema { query: Query mutation: Mutation }
+        "Ways." enum Color { "Deep." RED BLUE @deprecated }
+        input New { color: Color! = RED tags: [String!]! lists: [[Int]] ratio: Float gift: Boolean other: New spot: Place }
+        input Choice @oneOf { id: ID name: String }
+        input Lone @oneOf { id: ID }
+        interface Node { id: ID! }
+        interface Named implements Node { id: ID! name: String }
+        type Item implements Node & Named { id: ID! name: String @deprecated color: Color all: [Item!]! some: [[Item]] one: Item! spot: Place! }
+        type Bill { id: ID! }
+        union Found = Item | Bill
+        scalar Place
+        type Query { found: [Found] items(new: New, choice: Choice, lone: Lone, colors: [Color!]): [Item!]! }
+        type Mutation { add(new: New!): Item }
+        """#
+
+    static let place = #", "scalars": {"Place": {"type": "object", "properties": {"x": {"type": "number"}}}}"#
+
+    @Test
+    func `a field that gives objects is of the lists and the absences its type states`() throws {
+        let text = try #require(try Self.output(Self.whole, graphql: Self.place).types["Types.Item"])
+        let choose = "@GraphQL.Builder<Shop.Item> _ choose: (GraphQL.Fields<Shop.Item>) -> GraphQL.Choice<Shop.Item, Value>"
+        for (name, type, reading) in [("all", "[Value]", ".list"), ("some", "[[Value?]?]?", ".optional.list.optional.list.optional"), ("one", "Value", "")] {
+            #expect(
+                text.contains(
+                    """
+                        public func \(name)<Value>(\(choose)) -> GraphQL.Choice<Shop.Item, \(type)> {
+                            .init("\(name)", choosing: choose(.init())) { $0\(reading) }
+                        }
+
+                    """
+                )
+            )
+        }
+        #expect(text.contains("    @available(*, deprecated, message: \"No longer supported\")\n    public var name: GraphQL.Choice<Shop.Item, String?>"))
+        #expect(text.contains("public var color: GraphQL.Choice<Shop.Item, Shop.Color?>"))
+        #expect(text.contains("public var spot: GraphQL.Choice<Shop.Item, Shop.Place>"))
+    }
+
+    @Test
+    func `a union and an interface are asked for each type they may be`() throws {
+        let types = try Self.output(Self.whole, graphql: Self.place).types
+        let on = { (type: String, holder: String) in
+            "    public func on<Value>(_: Shop.\(type).Type, @GraphQL.Builder<Shop.\(type)> _ choose: (GraphQL.Fields<Shop.\(type)>) -> "
+                + "GraphQL.Choice<Shop.\(type), Value>) -> GraphQL.Choice<Shop.\(holder), Value?> {\n        .init(on: \"\(type)\", choose(.init()))\n    }\n"
+        }
+
+        #expect(types["Types.Found"]?.contains(on("Item", "Found") + "\n" + on("Bill", "Found")) == true)
+        #expect(types["Types.Node"]?.contains(on("Item", "Node")) == true)
+        #expect(types["Types.Item"]?.contains("func on<") == false)
+        #expect(try Self.output("type Query { a: Int } type Empty").types["Types.Empty"] == "extension Shop {\n    public enum Empty {}\n}\n")
+    }
+
+    @Test
+    func `an input is a value of its members, and one that holds exactly one is their union`() throws {
+        let output = try Self.output(Self.whole, graphql: Self.place)
+        let members = [
+            "tags: [String]", "color: Shop.Color?", "lists: [[Int32?]?]?", "ratio: Double?", "gift: Bool?", "other: Shop.Indirect<Shop.New>?", "spot: Shop.Place?",
+        ]
+
+        #expect(output.types["Types.New"]?.contains(members.map { "        public var \($0)\n" }.joined()) == true)
+        #expect(output.types["Types.Choice"]?.contains("        indirect case id(Shop.Choice.Id)\n        indirect case name(Shop.Choice.Name)\n") == true)
+        #expect(output.types["Types.Lone"]?.contains("public struct Lone") == true)
+        #expect(output.types["Types.Color"]?.contains("        case red\n        case blue\n        case other(String)\n") == true)
+        #expect(output.contracts["Path.Mutation"]?.contains("public func add<Value>(new: Shop.New, @GraphQL.Builder<Shop.Item>") == true)
+    }
+
+    @Test
+    func `the documentation says what each type is`() throws {
+        let text = try #require(try Self.output(Self.whole, graphql: Self.place).documentation)
+
+        for said in [
+            "are the vendor's.\n\nThe shop.\n\n## Queries\n", "### `Color`\n\nAn enumeration.\n\nWays.\n\n- `RED`. Deep.\n- `BLUE`. Deprecated.\n",
+            "### `New`\n\nAn input.\n\n- `color`: `Color!`, `RED` where it is left out\n",
+            "### `Lone`\n\nAn input that holds exactly one of these.\n\nDirective: `@oneOf`.\n\n- `id`: `ID`\n", "### `Node`\n\nAn interface.\n",
+            "### `Named`\n\nAn interface that is also `Node`.\n", "### `Item`\n\nA type that is also `Node`, `Named`.\n", "### `Found`\n\nOne of `Item`, `Bill`.\n",
+            "### `Place`\n\nA scalar.\n",
+        ] { #expect(text.contains(said), "\(said)") }
+    }
+
+    @Test
+    func `queries stand alone where the description has neither paths nor schemas`() throws {
+        let output = try OpenAPI.Generator(
+            try OpenAPI.Document(["openapi": "3.1.0", "info": ["title": "Shop", "version": "1"]]),
+            profile: try .init(["namespace": "Shop", "graphql": ["schema": "schema.graphqls", "path": "/graphql"]]),
+            schema: try GraphQL.Schema(try GraphQL.Document("type Query { a: Int }"))
+        ).output()
+
+        #expect(output.record.calls["query a"] == "query.a()")
+    }
+
+    @Test
+    func `a path for queries outside the root of the profile is refused`() throws {
+        let refusals = try Self.refusals { try Self.output("type Query { a: Int }", profile: #", "root": "/v1""#) }
+
+        #expect(refusals == ["graphql POST /graphql: nothing the generator writes has this entry"])
+    }
+}
