@@ -77,7 +77,7 @@ extension OpenAPI.Generator.Record {
         return changes
     }
 
-    private static func last(of type: String) -> String { type.split(separator: ".").last.map(String.init) ?? type }
+    private static func last(of type: String) -> String { String(type.reversed().prefix { $0 != "." }.reversed()) }
 
     private static func changes(from earlier: OpenAPI.Map<String>, to now: OpenAPI.Map<String>) -> [Change] {
         earlier.compactMap { entry, name in

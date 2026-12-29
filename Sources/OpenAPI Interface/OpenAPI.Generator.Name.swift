@@ -44,10 +44,11 @@ extension OpenAPI.Generator.Name {
 
     private static func signed(_ text: String, gap: String) -> String {
         let parts = text.split(separator: "-1", omittingEmptySubsequences: false)
-        var signed = String(parts.first ?? "")
-        for part in parts.dropFirst() {
+        var signed = ""
+        for (index, part) in parts.enumerated() {
             let isJoined = signed.last.map { $0.isLetter || $0.isNumber } == true
-            signed += (isJoined ? "-1" : "\(gap)minus one") + part
+            if index > 0 { signed += isJoined ? "-1" : "\(gap)minus one" }
+            signed += part
         }
         return signed
     }

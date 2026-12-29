@@ -109,8 +109,7 @@ extension OpenAPI.Generator.Profile {
     ) -> IETF.RFC.`8259`.Object {
         var schema = schema
         var parts = IETF.RFC.`8259`.Array()
-        for part in schema["allOf"]?.array ?? [] where part.object?["$ref"]?.string != reference { parts.append(part) }
-        for part in base["allOf"]?.array ?? [] { parts.append(part) }
+        for part in [schema["allOf"], base["allOf"]].compactMap({ $0?.array }).joined() where part.object?["$ref"]?.string != reference { parts.append(part) }
         schema["allOf"] = parts.isEmpty ? .none : .array(parts)
         var properties = schema["properties"]?.object ?? IETF.RFC.`8259`.Object()
         for member in base["properties"]?.object ?? IETF.RFC.`8259`.Object() where properties[member.key] == nil {
@@ -151,29 +150,28 @@ extension OpenAPI.Generator.Profile {
         }
         guard let members = value.object else { return value }
         var object = IETF.RFC.`8259`.Object()
-        let target = reference(wrappedBy: members)
+        let wrapped = reference(wrappedBy: members)
         for member in members {
-            if let target, member.key == "allOf" {
-                object["$ref"] = target
+            if let wrapped, member.key == "allOf" {
+                object["$ref"] = wrapped.target
             } else {
                 object[member.key] = unwrapped(member.value)
             }
         }
-        if target != nil {
-            for part in members["allOf"]?.array ?? [] {
-                for member in part.object ?? [:] where member.key != "$ref" && object[member.key] == nil {
-                    object[member.key] = unwrapped(member.value)
-                }
-            }
+        if let wrapped {
+            for member in wrapped.beside where object[member.key] == nil { object[member.key] = unwrapped(member.value) }
         }
         return .object(object)
     }
 
-    private static func reference(wrappedBy object: IETF.RFC.`8259`.Object) -> IETF.RFC.`8259`.Value? {
+    private static func reference(
+        wrappedBy object: IETF.RFC.`8259`.Object
+    ) -> (target: IETF.RFC.`8259`.Value, beside: [(key: String, value: IETF.RFC.`8259`.Value)])? {
         guard let parts = object["allOf"]?.array,
             object.allSatisfy({ $0.key == "allOf" || besideReference.contains($0.key) || $0.key == "x-state" })
         else { return nil }
         var target: IETF.RFC.`8259`.Value?
+        var beside: [(key: String, value: IETF.RFC.`8259`.Value)] = []
         for part in parts {
             guard let members = part.object else { return nil }
             if members.count == 1, let found = members["$ref"], found.string != nil {
@@ -181,9 +179,10 @@ extension OpenAPI.Generator.Profile {
                 target = found
             } else {
                 guard members.allSatisfy({ besideReference.contains($0.key) }) else { return nil }
+                beside += members.map { (key: $0.key, value: $0.value) }
             }
         }
-        return target
+        return target.map { ($0, beside) }
     }
 
     private static func removing(
@@ -281,11 +280,11 @@ extension OpenAPI.Generator.Profile {
     private static func agree(_ first: IETF.RFC.`8259`.Value, _ other: IETF.RFC.`8259`.Value, areNames: Bool) -> Bool {
         if let first = first.object, let other = other.object {
             let ignored: Set<String> = areNames ? [] : annotations.union(validations)
-            let kept = first.map(\.key).filter { !ignored.contains($0) }
-            guard Set(kept) == Set(other.map(\.key).filter { !ignored.contains($0) }) else { return false }
-            return kept.allSatisfy { key in
-                guard let left = first[key], let right = other[key] else { return false }
-                return agree(left, right, areNames: !areNames && (key == "properties" || key == "patternProperties"))
+            let kept = first.filter { !ignored.contains($0.key) }
+            guard kept.count == other.count(where: { !ignored.contains($0.key) }) else { return false }
+            return kept.allSatisfy { member in
+                let isHolder = !areNames && (member.key == "properties" || member.key == "patternProperties")
+                return other[member.key].map { agree(member.value, $0, areNames: isHolder) } == true
             }
         }
         if let first = first.array, let other = other.array {

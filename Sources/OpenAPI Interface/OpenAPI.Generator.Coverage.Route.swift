@@ -47,9 +47,9 @@ extension OpenAPI.Generator.Coverage.Route {
                 last.replies += halves.after.split(separator: ".self").prefix(1).map(String.init)
                 routes.append(last)
             }
-            if line.contains("extension ") {
+            if let halves = OpenAPI.Generator.Halves(line, at: "extension ") {
                 isStream = line.hasSuffix(": HTTP.Streaming {") || line.hasSuffix(": HTTP.Headed {")
-                operation = line.split(separator: "extension ").last.map { String($0.prefix { $0 != ":" }) } ?? ""
+                operation = String(halves.after.prefix { $0 != ":" })
             }
             guard line.contains(opening), line.hasSuffix("{") else { continue }
             var route = Self()
@@ -174,7 +174,7 @@ extension OpenAPI.Generator.Coverage.Route {
 extension OpenAPI.Generator.Coverage.Route: CustomStringConvertible {
 
     var description: String {
-        "\(method?.rawValue.uppercased() ?? "") \(path.isEmpty ? "/" : path)" + OpenAPI.Generator.Address.suffix(query)
+        [method?.rawValue.uppercased(), path.isEmpty ? "/" : path].compactMap(\.self).joined(separator: " ") + OpenAPI.Generator.Address.suffix(query)
             + (header.map(OpenAPI.Generator.Address.fragment) ?? "") + (isStream ? OpenAPI.Generator.Route.Stream.ending : "")
     }
 }

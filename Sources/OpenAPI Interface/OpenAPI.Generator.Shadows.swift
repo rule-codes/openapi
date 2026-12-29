@@ -36,13 +36,14 @@ extension OpenAPI.Generator.Shadows {
             waiting += node.words.compactMap { node.children[$0] }
         }
         let reads = routes.filter { $0.argument == nil }.map { Self.read($0, profile) }
-        let grouped = Dictionary(grouping: reads, by: \.method)
-        for yielding in reads where yielding.parts.contains(where: \.isValue) {
-            let taken = (grouped[yielding.method] ?? []).lazy
-                .filter { $0.server == yielding.server && $0.marks.isSubset(of: yielding.marks) }
-                .compactMap { Self.path($0.parts, before: yielding.parts) }
-            let unique = Set(taken)
-            if !unique.isEmpty { paths[yielding.key] = unique.sorted() }
+        for group in Dictionary(grouping: reads, by: \.method).values {
+            for yielding in group where yielding.parts.contains(where: \.isValue) {
+                let taken = group.lazy
+                    .filter { $0.server == yielding.server && $0.marks.isSubset(of: yielding.marks) }
+                    .compactMap { Self.path($0.parts, before: yielding.parts) }
+                let unique = Set(taken)
+                if !unique.isEmpty { paths[yielding.key] = unique.sorted() }
+            }
         }
     }
 

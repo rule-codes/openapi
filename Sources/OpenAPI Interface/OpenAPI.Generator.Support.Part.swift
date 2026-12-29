@@ -28,6 +28,8 @@ extension OpenAPI.Generator.Support {
 
 extension OpenAPI.Generator.Support.Part {
 
+    static let joinedType = "Joined"
+
     var type: String? {
         switch self {
         case .expandable: "Expandable"
@@ -35,7 +37,7 @@ extension OpenAPI.Generator.Support.Part {
         case .nested: "Nested"
         case .looped: "Looped"
         case .change: "Change"
-        case .joined: "Joined"
+        case .joined: Self.joinedType
         case .encoded: "Encoded"
         case .alternatives: "Alternatives"
         case .choices: "Choices"

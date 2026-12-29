@@ -29,7 +29,7 @@ extension OpenAPI.Generator.Loops {
     private static func closing(_ schemas: inout OpenAPI.Generator.Schemas) throws(OpenAPI.Error) -> Set<Edge> {
         var closing: Set<Edge> = []
         var done: Set<String> = []
-        for root in schemas.document.components?.schemas?.names ?? [] where !done.contains(root) {
+        for root in [schemas.document.components?.schemas].compactMap(\.self).flatMap(\.names) where !done.contains(root) {
             var stack: [(name: String, targets: [String])] = [(root, try targets(root, &schemas))]
             while var top = stack.popLast() {
                 guard let target = top.targets.popLast() else {
@@ -51,8 +51,11 @@ extension OpenAPI.Generator.Loops {
         _ name: String,
         _ schemas: inout OpenAPI.Generator.Schemas
     ) throws(OpenAPI.Error) -> [String] {
-        guard let schema = schemas.document.components?.schemas?[name] else { return [] }
-        return try stored(try schemas.shape(schema), &schemas).map(\.name).reversed()
+        var targets: [String] = []
+        if let schema = schemas.document.components?.schemas?[name] {
+            targets = try stored(try schemas.shape(schema), &schemas).map(\.name).reversed()
+        }
+        return targets
     }
 
     private static func stored(

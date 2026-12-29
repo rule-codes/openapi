@@ -127,8 +127,8 @@ extension OpenAPI.Generator.Support {
 
     private static func names(_ text: String, _ module: String) -> Bool {
         OpenAPI.Generator.Mention.all(of: "\(module).", in: text).contains { mention in
-            guard let before = mention.before else { return true }
-            return !(before.isLetter || before.isNumber || before == "_")
+            let isWord = mention.before.map { $0.isLetter || $0.isNumber || $0 == "_" }
+            return isWord != true
         }
     }
 
@@ -185,11 +185,10 @@ extension OpenAPI.Generator.Support {
     }
 
     var joined: String {
-        let type = Part.joined.type ?? ""
-        return names[type] ?? type
+        names[Part.joinedType] ?? Part.joinedType
     }
 
-    func text(for sources: [String], types: [String]) -> (types: String, apart: String?) {
+    func text(for sources: [String]) -> (types: String, apart: String?) {
         let space = profile.namespace
         let uses = { (texts: [String], name: String) in texts.contains { $0.contains("\(space).\(name)") } }
         var parts: [(part: Part, text: String)] = []
@@ -199,10 +198,8 @@ extension OpenAPI.Generator.Support {
             parts.insert((part, text), at: 0)
             written.append(text)
         }
-        let others = types + parts.filter { $0.part != .joined }.map(\.text)
-        let isApart = !uses(others, "\(joined)<")
-        let apart = isApart ? parts.first { $0.part == .joined }.map { Self.importing($0.text) } : nil
-        let held = parts.filter { !isApart || $0.part != .joined }.map(\.text)
+        let apart = parts.first { $0.part == .joined }.map { Self.importing($0.text) }
+        let held = parts.filter { $0.part != .joined }.map(\.text)
         return (Self.importing(([named, addressed].filter { !$0.isEmpty } + held).joined(separator: "\n")), apart)
     }
 

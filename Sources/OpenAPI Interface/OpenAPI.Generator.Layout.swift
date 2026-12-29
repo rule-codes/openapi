@@ -117,7 +117,8 @@ extension OpenAPI.Generator.Layout {
         for choice in choices {
             written += written.isEmpty ? lines(list.head + [list.open] + choice, indent) : lines("|| " + choice, indent + Self.step)
         }
-        return written.dropLast() + [(written.last ?? "") + String([list.close] + list.rest)]
+        if let last = written.popLast() { written.append(last + String([list.close] + list.rest)) }
+        return written
     }
 
     private func items(of list: Group, _ indent: String) -> [String] {

@@ -26,6 +26,6 @@ extension OpenAPI.Generator.Chain.Node.Step {
     }
 
     func parameters(after held: [OpenAPI.Generator.Call.Parameter]) -> [OpenAPI.Generator.Call.Parameter] {
-        Array(node.first?.parameters.dropFirst(held.count).prefix(names.count) ?? [])
+        Array([node.first].compactMap(\.self).flatMap(\.parameters).dropFirst(held.count).prefix(names.count))
     }
 }

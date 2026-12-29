@@ -70,7 +70,7 @@ extension OpenAPI.Generator {
         offers.write(renamed: support.renamed)
         for (name, text) in shared { shared[name] = support.renamed(text) }
         for (name, text) in own { own[name] = support.renamed(text) }
-        let helpers = support.text(for: shared.map(\.element) + own.map(\.element), types: shared.map(\.element))
+        let helpers = support.text(for: shared.map(\.element) + own.map(\.element))
         shared["Support"] = helpers.types
         var apart: OpenAPI.Map<String> = [:]
         if let text = helpers.apart { apart[support.joined] = text }

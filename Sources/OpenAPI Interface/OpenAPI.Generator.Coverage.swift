@@ -77,8 +77,8 @@ extension OpenAPI.Generator.Coverage {
         gaps = output.gaps
         let absent = { (declared: OpenAPI.Map<[String]>, held: OpenAPI.Map<[String]>) in
             described.flatMap { pattern, operation -> [String] in
-                guard written[pattern] != nil else { return [] }
-                let names = Set((held[pattern] ?? []).map { $0.lowercased() })
+                guard let held = held[pattern] else { return [] }
+                let names = Set(held.map { $0.lowercased() })
                 return (declared[operation] ?? []).filter { !names.contains($0.lowercased()) }.map { "\(operation) \($0)" }
             }
         }

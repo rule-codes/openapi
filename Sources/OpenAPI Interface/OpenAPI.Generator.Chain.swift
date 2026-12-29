@@ -133,11 +133,11 @@ extension OpenAPI.Generator.Chain {
         let namespace = profile.namespace
         var used = Set(node.words.map { Self.type($0, of: namespace) }).union(Name.Clash.everywhere)
 
-        let offers = node.words.flatMap { node.children[$0]?.steps ?? [] }.compactMap(\.name)
+        let children = node.words.compactMap { word in node.children[word].map { (word: word, node: $0) } }
+        let offers = children.flatMap(\.node.steps).compactMap(\.name)
         let shared = Set(offers.filter { offer in offers.count { $0 == offer } > 1 })
         var named: [Node.Step] = []
-        for word in node.words {
-            guard let child = node.children[word] else { continue }
+        for (word, child) in children {
             let name = Name(word)
             let entry = "public var \(Name.escaped(name.property)): \(full).\(Self.type(word, of: namespace)) { \(value(held)) }"
             let isOwn = { (step: Node.Step) in step.given == nil && step.name.map(shared.contains) ?? true }
