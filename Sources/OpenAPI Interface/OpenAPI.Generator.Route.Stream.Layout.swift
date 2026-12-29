@@ -39,6 +39,7 @@ extension OpenAPI.Generator.Schemas {
             for (key, property) in try shape(schema).properties {
                 guard let place = Self.place(property) else { continue }
                 let name = isMarkup ? try markup(property).name ?? key : key
+                if isMarkup { try OpenAPI.Generator.Markup.check(name) }
                 if place == "header" {
                     headers.append(name)
                 } else {

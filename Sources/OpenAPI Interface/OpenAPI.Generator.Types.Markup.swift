@@ -28,7 +28,10 @@ extension OpenAPI.Generator.Types {
             }
             let (key, name) = (Name.literal(entries.key), Name.literal(entries.value))
             let tag = Name.literal(entries.name ?? "entry")
-            if encoding == .xml { return "XML.Coder.entries(\(tag), key: \(key), value: \(name), \(value))" }
+            if encoding == .xml {
+                for spelled in [entries.name ?? "entry", entries.key, entries.value] { try OpenAPI.Generator.Markup.check(spelled) }
+                return "XML.Coder.entries(\(tag), key: \(key), value: \(name), \(value))"
+            }
             let under = entries.name == nil ? "" : ", under: \(tag)"
             return "Form.Numbered.entries(Form.Entry(key: \(key), value: \(name), \(value))\(under))"
         }
@@ -36,31 +39,39 @@ extension OpenAPI.Generator.Types {
         let element = try coder(items, String(type.dropFirst().dropLast()), encoding)
         let item = try schemas.markup(items)
         let name = item.name ?? markup.name ?? "member"
-        if encoding == .xml { return "XML.Coder.list(\(item.tag(name)), \(element))" }
+        if encoding == .xml { return "XML.Coder.list(\(try item.tag(name)), \(element))" }
         return "Form.Numbered(\(element)\(markup.isWrapped ? ", under: \(Name.literal(name))" : ""))"
     }
 
     private mutating func member(_ key: String, _ schema: JSON_Schema, _ type: String) throws(OpenAPI.Error) -> String {
         let markup = try schemas.markup(schema)
-        let tag = markup.tag(markup.name ?? key)
         if markup.isText { return "XML.Member(text: \(try coder(schema, type, .xml)))" }
-        if let outer = markup.surrounding { return "XML.Member(\(tag), \(try coder(schema, type, .xml)), within: \(outer))" }
-        if markup.isAttribute { return "XML.Member(attribute: \(tag), \(try coder(schema, type, .xml)))" }
-        guard type.hasPrefix("[") else { return "XML.Member(\(tag), \(try coder(schema, type, .xml)))" }
+        let name = markup.name ?? key
+        if let outer = markup.surrounding { return "XML.Member(\(try markup.tag(name)), \(try coder(schema, type, .xml)), within: \(outer))" }
+        if markup.isAttribute { return "XML.Member(attribute: \(try markup.tag(name)), \(try coder(schema, type, .xml)))" }
+        guard type.hasPrefix("[") else { return "XML.Member(\(try markup.tag(name)), \(try coder(schema, type, .xml)))" }
         let shape = try schemas.shape(schema)
         if type.hasPrefix("[String: ") {
             guard let entries = markup.entries, entries.name == nil, let value = shape.additional else {
-                return "XML.Member(\(tag), \(try coder(schema, type, .xml)))"
+                return "XML.Member(\(try markup.tag(name)), \(try coder(schema, type, .xml)))"
             }
+            let tag = try markup.tag(name)
+            for spelled in [entries.key, entries.value] { try OpenAPI.Generator.Markup.check(spelled) }
             let coder = try coder(value, String(type.dropFirst(9).dropLast()), .xml)
             return "XML.Member(entries: \(tag), key: \(Name.literal(entries.key)), value: \(Name.literal(entries.value)), \(coder))"
         }
-        guard let items = shape.items else { return "XML.Member(\(tag), \(try coder(schema, type, .xml)))" }
+        guard let items = shape.items else { return "XML.Member(\(try markup.tag(name)), \(try coder(schema, type, .xml)))" }
         let item = try schemas.markup(items)
         let element = try coder(items, String(type.dropFirst().dropLast()), .xml)
-        let each = item.name.map(item.tag)
-        if markup.isWrapped { return "XML.Member(\(tag), XML.Coder.list(\(each ?? Name.literal(markup.name ?? key)), \(element)))" }
-        return "XML.Member(each: \(each ?? tag), \(element))"
+        var each: String?
+        if let stated = item.name { each = try item.tag(stated) }
+        if markup.isWrapped {
+            let tag = try markup.tag(name)
+            let listed = if let each { each } else { try OpenAPI.Generator.Markup.named(name) }
+            return "XML.Member(\(tag), XML.Coder.list(\(listed), \(element)))"
+        }
+        if let each { return "XML.Member(each: \(each), \(element))" }
+        return "XML.Member(each: \(try markup.tag(name)), \(element))"
     }
 
     mutating func coding(_ fields: [Field], of shape: Shape, _ encoding: Encoding) throws(OpenAPI.Error) -> String {

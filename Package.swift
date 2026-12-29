@@ -110,6 +110,7 @@ let package = Package(
         ),
         .package(url: "https://github.com/rule-codes/w3c-soap", branch: "main"),
         .package(url: "https://github.com/rule-codes/w3c-wsdl", branch: "main"),
+        .package(url: "https://github.com/rule-codes/w3c-xml", branch: "main"),
         .package(url: "https://github.com/rule-codes/w3c-xml-schema-1", branch: "main"),
         .package(url: "https://github.com/rule-codes/w3c-xml-schema-2", branch: "main"),
         .package(url: "https://github.com/rule-codes/http", branch: "main"),
@@ -188,6 +189,7 @@ let package = Package(
                 .product(name: "GraphQL", package: "graphql"),
                 .product(name: "Path", package: "path"),
                 .product(name: "Product Macro", package: "product"),
+                .product(name: "W3C XML", package: "w3c-xml"),
             ]
         ),
         .target(

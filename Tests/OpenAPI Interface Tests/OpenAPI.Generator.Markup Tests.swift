@@ -76,6 +76,45 @@ extension `OpenAPI.Generator.Markup Tests` {
         #expect(Self.text(output).contains(#"XML.Member("Labels", XML.Coder.entries("entry", key: "key", value: "value", String.markup))"#))
     }
 
+    @Test(arguments: [
+        (#""a b": {"type": "string"}"#, "a b"),
+        (#""Id": {"type": "string", "xml": {"name": "1st"}}"#, "1st"),
+        (#""Id": {"type": "string", "xml": {"name": "id", "prefix": "a b"}}"#, "a b:id"),
+        (#""Id": {"type": "string", "xml": {"name": "@id", "attribute": true}}"#, "@id"),
+        (#""Ids": {"type": "array", "items": {"type": "string", "xml": {"name": "i d"}}}"#, "i d"),
+        (#""Ids": {"type": "array", "xml": {"name": "i d", "wrapped": true}, "items": {"type": "string"}}"#, "i d"),
+        (#""L": {"type": "object", "additionalProperties": {"type": "string"}, "xml": {"x-entries": {"name": "entry", "key": "a b"}}}"#, "a b"),
+    ])
+    func `a name that is no XML name is refused`(property: String, name: String) throws {
+        #expect(throws: OpenAPI.Generator.Error.description(.unexpected(.string(name), at: JSON_Schema.Location(["xml", "name"])))) {
+            try Shop.output(
+                paths: #"{"/grant": {"get": \#(Self.operation(reply: Self.grant))}}"#,
+                schemas: #"{"Grant": {"type": "object", "properties": {\#(property)}}}"#
+            )
+        }
+    }
+
+    @Test
+    func `an element around a reply that is no XML name is refused`() throws {
+        let grant = ##"{"$ref": "#/components/schemas/Grant", "xml": {"name": "Grant", "x-within": "a<b"}}"##
+
+        #expect(throws: OpenAPI.Generator.Error.description(.unexpected(.string("a<b"), at: JSON_Schema.Location(["xml", "name"])))) {
+            try Shop.output(paths: #"{"/grant": {"get": \#(Self.operation(reply: grant))}}"#, schemas: Self.schemas)
+        }
+    }
+
+    @Test
+    func `a key that the XML does not spell is not checked`() throws {
+        let text = ##""#text": {"type": "string", "xml": {"nodeType": "text"}}"##
+        let items = #""the ids": {"type": "array", "items": {"type": "string", "xml": {"name": "Id"}}}"#
+        let output = try Shop.output(
+            paths: #"{"/grant": {"get": \#(Self.operation(reply: Self.grant))}}"#,
+            schemas: #"{"Grant": {"type": "object", "properties": {\#(text), \#(items)}}}"#
+        )
+
+        #expect(Self.text(output).contains(#"XML.Member(each: "Id", String.markup)"#))
+    }
+
     @Test
     func `the members are written in the order of the description`() throws {
         let output = try Shop.output(
