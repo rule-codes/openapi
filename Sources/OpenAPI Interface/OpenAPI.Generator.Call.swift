@@ -43,7 +43,7 @@ extension OpenAPI.Generator.Call {
     var step: String { stream?.isAlone == false ? given ?? Route.Stream.name(route.name) : route.name }
 
     var record: String {
-        let labels = parameters.map { $0.label.replacing("`", with: "") + ":" } + inputs.map { _ in "_:" }
+        let labels = parameters.map { $0.label.substituting("`", with: "") + ":" } + inputs.map { _ in "_:" }
         let place = route.place.map { OpenAPI.Generator.Name($0).property }
         return (place + [name]).joined(separator: ".") + "(\(labels.joined()))"
     }

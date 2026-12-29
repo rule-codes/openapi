@@ -77,10 +77,12 @@ extension OpenAPI.Generator.Chain {
         var beside: [String: Set<String>] = [:]
         var named: [(entry: String, parent: String, given: String)] = []
         for call in calls {
-            for index in call.steps.indices {
-                guard let word = call.steps[index].literal else { continue }
-                let entry = OpenAPI.Generator.Route.entry(call.steps[...index], profile)
-                let parent = OpenAPI.Generator.Route.entry(call.steps[..<index], profile)
+            var rest = call.steps[...]
+            while let step = rest.popFirst() {
+                guard let word = step.literal else { continue }
+                let place = call.steps.dropLast(rest.count)
+                let entry = OpenAPI.Generator.Route.entry(place, profile)
+                let parent = OpenAPI.Generator.Route.entry(place.dropLast(), profile)
                 guard let given = profile.steps[entry] else {
                     beside[parent, default: []].insert(Name(word).property)
                     continue
@@ -223,10 +225,10 @@ extension OpenAPI.Generator.Chain {
         var parameters = rest.map { "\(Name.parameter($0.label)): \($0.type)" }
         var arguments =
             held.map { "\(Name.argument($0.label)): self.\(stored($0.label))" } + rest.map { "\(Name.argument($0.label)): \(Name.local($0.label))" }
-        if call.inputs.count == 1, let fields = call.inputs[0].fields {
+        if let input = call.inputs.first, call.inputs.count == 1, let fields = input.fields {
             parameters += fields.map(\.declaration)
             let values = fields.map(\.argument).joined(separator: ", ")
-            arguments.append("\(call.inputs[0].type)(\(values))")
+            arguments.append("\(input.type)(\(values))")
         } else {
             parameters += call.inputs.map { "_ \($0.label): \($0.type)\($0.type.hasSuffix("?") ? " = nil" : "")" }
             arguments += call.inputs.map(\.label)

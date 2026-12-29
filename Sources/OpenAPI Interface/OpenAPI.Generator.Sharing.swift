@@ -21,8 +21,8 @@ extension OpenAPI.Generator {
         init(recorded: [String]) {
             self.recorded = Set(
                 recorded.map { key in
-                    guard key.hasSuffix(")"), let cut = key.lastIndex(of: "(") else { return key }
-                    return String(key[..<key.index(before: cut)])
+                    guard key.hasSuffix(")"), let halves = OpenAPI.Generator.Halves(key, atLast: "(") else { return key }
+                    return String(halves.before.dropLast())
                 }
             )
         }
@@ -118,12 +118,11 @@ extension OpenAPI.Generator.Sharing {
             _ = descended(schema, at: place, hint: hint)
             return schema
         }
-        let found = places[identity] ?? []
-        guard found.count > 1 else { return descended(schema, at: place, hint: hint) }
+        guard let found = places[identity], found.count > 1, let first = found.first else { return descended(schema, at: place, hint: hint) }
         if let key = keys[identity] { return OpenAPI.Generator.Schemas.named(key) }
-        let key = found.first(where: recorded.contains) ?? found[0]
+        let key = found.first(where: recorded.contains) ?? first
         keys[identity] = key
-        suggested[key] = hints[identity] ?? hint
+        suggested[key] = hints[identity]
         components[key] = descended(schema, at: place, hint: hint)
         return OpenAPI.Generator.Schemas.named(key)
     }

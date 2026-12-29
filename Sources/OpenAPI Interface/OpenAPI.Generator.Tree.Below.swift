@@ -18,10 +18,10 @@ extension OpenAPI.Generator.Tree.Below {
             hasChange = hasChange || item.operations[.put] != nil || item.operations[.patch] != nil
         }
         for words in places {
-            for index in words.indices.dropFirst() {
-                let place = Array(words[..<index])
+            var place = words
+            while let word = place.popLast(), !place.isEmpty {
                 any.insert(place)
-                if words[index].literal == nil { parameters.insert(place) }
+                if word.literal == nil { parameters.insert(place) }
             }
         }
     }

@@ -77,7 +77,7 @@ extension OpenAPI.Generator.Tree {
         let groups = Dictionary(grouping: routes, by: \.bare).filter { hides($0.value) }
         guard !groups.isEmpty else { return routes }
         var waiting = groups.mapValues { group in
-            group.enumerated().sorted { ($1.element.demands, $0.offset) < ($0.element.demands, $1.offset) }.map(\.element)[...]
+            ArraySlice(group.enumerated().sorted { ($1.element.demands, $0.offset) < ($0.element.demands, $1.offset) }.map(\.element))
         }
         return routes.map { waiting[$0.bare]?.popFirst() ?? $0 }
     }

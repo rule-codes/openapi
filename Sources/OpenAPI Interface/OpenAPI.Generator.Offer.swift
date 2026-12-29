@@ -74,7 +74,12 @@ extension OpenAPI.Generator.Offer {
         let types = members.map(\.type)
         let value = { (index: Int) in types.count == 1 ? "values" : "values.\(index)" }
         let nested = types.indices.reduce("()") { "(\($0), \(value($1)))" }
-        let read = types.indices.reversed().map { "value.parameters" + String(repeating: ".0", count: $0) + ".1" }
+        var place = "value.parameters"
+        var read: [String] = []
+        for _ in types {
+            read.insert(place + ".1", at: 0)
+            place += ".0"
+        }
         let lines = members.map { member in
             return "                JSON.Member(\(Name.literal(member.key)), \(member.coder)\(member.isOptional ? ", absent: .init()" : ""))"
         }

@@ -29,13 +29,13 @@ extension OpenAPI.Generator {
 extension OpenAPI.Generator.Support {
 
     func renamed(_ text: String) -> String {
-        names.reduce(text) { text, name in text.replacing("\(profile.namespace).\(name.key)<", with: "\(profile.namespace).\(name.value)<") }
+        names.reduce(text) { text, name in text.substituting("\(profile.namespace).\(name.key)<", with: "\(profile.namespace).\(name.value)<") }
     }
 
     private func renamed(part text: String) -> String {
         names.reduce(text) { text, name in
             [("struct ", "<"), ("enum ", "<"), (".", "<"), (".", "."), (".", " "), (".", ":")].reduce(text) { text, ends in
-                text.replacing("\(ends.0)\(name.key)\(ends.1)", with: "\(ends.0)\(name.value)\(ends.1)")
+                text.substituting("\(ends.0)\(name.key)\(ends.1)", with: "\(ends.0)\(name.value)\(ends.1)")
             }
         }
     }
@@ -68,12 +68,12 @@ extension OpenAPI.Generator.Support {
         let hasHeaders = has("HTTP.Header.Record")
         let hasMedia = has("HTTP.Body.Media")
         let declares = { (module: String, text: String) in
-            ["HTTP.Reply.\(module)", "HTTP.Body.\(module)", "HTTP.Header.\(module)", "\"\(module)\""].reduce(text) { $0.replacing($1, with: "") }
+            ["HTTP.Reply.\(module)", "HTTP.Body.\(module)", "HTTP.Header.\(module)", "\"\(module)\""].reduce(text) { $0.substituting($1, with: "") }
                 .split { !($0.isLetter || $0.isNumber || $0 == "_") }.contains(Substring(module))
         }
         let namesJSON = declares("JSON", text)
         let namesXML = ["XML.Coder", "HTTP.Body.XML(", "HTTP.Reply.XML<", "XML.Member("].contains(where: has) || declares("XML", text)
-        let offersXML = has("XML.Coded") || declares("XML", text.replacing("XML.", with: ""))
+        let offersXML = has("XML.Coded") || declares("XML", text.substituting("XML.", with: ""))
         let namesForm =
             names(text, "Form") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has("Joined<\($0)>") || has("JoinedValue<\($0)>") }
             || has("Joined<Coder::Coder.Text<") || has("JoinedValue<Coder::Coder.Text<")
@@ -126,9 +126,8 @@ extension OpenAPI.Generator.Support {
     }
 
     private static func names(_ text: String, _ module: String) -> Bool {
-        text.ranges(of: "\(module).").contains { range in
-            guard range.lowerBound > text.startIndex else { return true }
-            let before = text[text.index(before: range.lowerBound)]
+        OpenAPI.Generator.Mention.all(of: "\(module).", in: text).contains { mention in
+            guard let before = mention.before else { return true }
             return !(before.isLetter || before.isNumber || before == "_")
         }
     }
@@ -165,22 +164,22 @@ extension OpenAPI.Generator.Support {
         var rest = template[...]
         var appended: [String] = []
         var lengths: [String] = []
-        var fixed = 0
+        var fixed = ""
         while !rest.isEmpty {
-            let next = values.lazy.compactMap { value in rest.ranges(of: value.placeholder).first.map { ($0, value.local) } }
-                .min { $0.0.lowerBound < $1.0.lowerBound }
-            let text = String(rest[..<(next?.0.lowerBound ?? rest.endIndex)])
+            let next = values.lazy.compactMap { value in OpenAPI.Generator.Halves(rest, at: value.placeholder).map { ($0, value.local) } }
+                .min { $0.0.before.count < $1.0.before.count }
+            let text = String(next?.0.before ?? rest)
             if !text.isEmpty {
                 appended.append(OpenAPI.Generator.Name.literal(text))
-                fixed += text.utf8.count
+                fixed += text
             }
-            guard let (range, local) = next else { break }
+            guard let (halves, local) = next else { break }
             appended.append(local)
             lengths.append("\(local).utf8.count")
-            rest = rest[range.upperBound...]
+            rest = halves.after
         }
         guard !lengths.isEmpty else { return [OpenAPI.Generator.Name.literal(template)] }
-        return ["var address = \"\"", "address.reserveCapacity(\(([String(fixed)] + lengths).joined(separator: " + ")))"]
+        return ["var address = \"\"", "address.reserveCapacity(\(([String(fixed.utf8.count)] + lengths).joined(separator: " + ")))"]
             + appended.map { "address += \($0)" }
             + ["return address"]
     }

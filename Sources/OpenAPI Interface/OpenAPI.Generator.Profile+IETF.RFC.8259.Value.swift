@@ -10,14 +10,14 @@ extension OpenAPI.Generator.Profile {
         }
         for (index, other) in others.enumerated() {
             var own = other
-            let file = also.indices.contains(index) ? also[index] : nil
+            let file = also.dropFirst(index).first
             if let file, let correction = fileCorrections[file] {
                 own = try Self.corrected(own, by: correction, at: JSON_Schema.Location().appending("fileCorrections").appending(file))
             }
             let names = file.flatMap { renames[$0] }
             let cleaned = Self.removing(corrections, from: names.map { Self.renamed(own, by: $0) } ?? own)
             let added = Self.distinct(cleaned, beside: described, at: index)
-            described = try Self.joined(described, Self.served(added, beside: described), at: JSON_Schema.Location(), depth: 0)
+            described = try Self.joined(described, Self.served(added, beside: described), at: JSON_Schema.Location())
         }
         if !paths.names.isEmpty { described = try placed(described) }
         if parameters != nil || headers != nil { described = try named(described) }
@@ -244,13 +244,13 @@ extension OpenAPI.Generator.Profile {
     private static func joined(
         _ first: IETF.RFC.`8259`.Value,
         _ other: IETF.RFC.`8259`.Value,
-        at location: JSON_Schema.Location,
-        depth: Int
+        at location: JSON_Schema.Location
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         guard var object = first.object, let added = other.object else {
             guard first == other else { throw .unexpected(other, at: location) }
             return first
         }
+        let depth = location.tokens.count
         for member in added {
             let place = location.appending(member.key)
             let descends =
@@ -263,7 +263,7 @@ extension OpenAPI.Generator.Profile {
                 continue
             }
             if descends {
-                object[member.key] = try joined(held, member.value, at: place, depth: depth + 1)
+                object[member.key] = try joined(held, member.value, at: place)
             } else {
                 guard Self.agree(Self.unwrapped(held), Self.unwrapped(member.value), areNames: false)
                 else { throw .unexpected(member.value, at: place) }
@@ -303,7 +303,7 @@ extension OpenAPI.Generator.Profile {
             references["#/components/schemas/\(name)"] = "#/components/schemas/\(new)"
             references["#/definitions/\(name)"] = "#/definitions/\(new)"
         }
-        let described = moved(referring(description, to: references), "schemas", by: Dictionary(uniqueKeysWithValues: names.map { ($0, $1) }))
+        let described = moved(referring(description, to: references), "schemas", by: names.reduce(into: [:]) { $0[$1.name] = $1.element })
         guard var object = described.object else { return described }
         for kind in ["definitions", "paths"] {
             guard let held = object[kind]?.object else { continue }
@@ -345,13 +345,16 @@ extension OpenAPI.Generator.Profile {
             schema[keyword] = .string(word)
             value = .object(schema)
         }
-        let members = Dictionary(grouping: places.filter { !$0.isEmpty }) { $0[$0.startIndex] }
+        var members: [String: [ArraySlice<String>]] = [:]
+        for place in places {
+            if let name = place.first { members[name, default: []].append(place.dropFirst()) }
+        }
         guard !members.isEmpty else { return value }
         if var object = value.object {
             for (name, below) in members {
                 let place = location.appending(name)
                 guard let held = object[name] else { throw .missing(name, at: location) }
-                object[name] = try stating(keyword, word, held, below.map { $0.dropFirst() }, at: place)
+                object[name] = try stating(keyword, word, held, below, at: place)
             }
             return .object(object)
         }
@@ -362,7 +365,7 @@ extension OpenAPI.Generator.Profile {
         var elements = IETF.RFC.`8259`.Array()
         for (index, element) in array.enumerated() {
             let below = members[String(index)] ?? []
-            elements.append(try below.isEmpty ? element : stating(keyword, word, element, below.map { $0.dropFirst() }, at: location.appending(String(index))))
+            elements.append(try below.isEmpty ? element : stating(keyword, word, element, below, at: location.appending(String(index))))
         }
         return .array(elements)
     }

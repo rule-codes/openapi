@@ -29,7 +29,7 @@ extension OpenAPI.Generator.Profile {
         var replaced = text
         let forms = Set(held.flatMap { Self.forms(of: $0.text) })
         for form in forms.sorted(by: { ($0.utf8.count, $0) > ($1.utf8.count, $1) }) {
-            replaced = replaced.replacing(form, with: Self.placeholder)
+            replaced = replaced.substituting(form, with: Self.placeholder)
         }
         var expected = original
         for entry in held { expected = expected.setting(.string(Self.placeholder), at: entry.tokens) }
@@ -83,6 +83,6 @@ extension OpenAPI.Generator.Profile {
     private static func forms(of text: String) -> [String] {
         let encoded = IETF.RFC.`8259`.Encode.encode(.string(text), options: .init())
         let escaped = String(String(decoding: encoded, as: UTF8.self).dropFirst().dropLast())
-        return [text, escaped, escaped.replacing("/", with: "\\/"), text.replacing("'", with: "''")]
+        return [text, escaped, escaped.substituting("/", with: "\\/"), text.substituting("'", with: "''")]
     }
 }

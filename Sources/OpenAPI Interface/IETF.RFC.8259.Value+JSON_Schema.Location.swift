@@ -4,10 +4,7 @@ extension IETF.RFC.`8259`.Value {
         guard let token = tokens.first else { return self }
         let rest = tokens.dropFirst()
         if case .object(let object) = self { return object[token]?.value(at: rest) }
-        if case .array(let array) = self, let index = Int(token), array.indices.contains(index) {
-            return array[index].value(at: rest)
-        }
-        return nil
+        return array?.enumerated().first { String($0.offset) == token }?.element.value(at: rest)
     }
 
     func setting(_ new: Self, at tokens: ArraySlice<String>) -> Self {
@@ -17,11 +14,10 @@ extension IETF.RFC.`8259`.Value {
             object[token] = held.setting(new, at: rest)
             return .object(object)
         }
-        if case .array(var array) = self, let index = Int(token), array.indices.contains(index) {
-            array[index] = array[index].setting(new, at: rest)
-            return .array(array)
-        }
-        return self
+        guard case .array(let array) = self else { return self }
+        return .array(
+            IETF.RFC.`8259`.Array(array.enumerated().map { String($0.offset) == token ? $0.element.setting(new, at: rest) : $0.element })
+        )
     }
 
     func differences(from other: Self, at location: JSON_Schema.Location) -> [JSON_Schema.Location] {
@@ -32,8 +28,8 @@ extension IETF.RFC.`8259`.Value {
             }
         }
         if case .array(let array) = self, case .array(let others) = other, array.count == others.count {
-            return array.indices.flatMap { index in
-                array[index].differences(from: others[index], at: location.appending(String(index)))
+            return zip(array, others).enumerated().flatMap { index, pair in
+                pair.0.differences(from: pair.1, at: location.appending(String(index)))
             }
         }
         return [location]

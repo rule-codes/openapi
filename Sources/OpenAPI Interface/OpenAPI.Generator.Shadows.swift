@@ -72,8 +72,8 @@ extension OpenAPI.Generator.Shadows {
             if case .value(_, true) = part { return nil }
         }
         if let long = yielding.firstIndex(where: \.isLong), taking.count > yielding.count {
-            let added = Array(repeating: Part.value(ending: "", isLong: false), count: taking.count - yielding.count)
-            yielding.insert(contentsOf: added, at: long)
+            let added = taking.dropFirst(yielding.count).map { _ in Part.value(ending: "", isLong: false) }
+            yielding = yielding.prefix(long) + added + yielding.dropFirst(long)
         }
         guard taking.count == yielding.count else { return nil }
         var isFirst: Bool?

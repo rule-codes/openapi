@@ -34,8 +34,7 @@ extension OpenAPI.Generator.Bundle {
         guard !Self.references(of: value, at: path).isEmpty else { return value }
         var taking = Taking(own: value)
         let described = try rewritten(value, in: path, taking: &taking)
-        guard !taking.added.isEmpty else { return described }
-        var object = described.object ?? IETF.RFC.`8259`.Object()
+        guard !taking.added.isEmpty, var object = described.object else { return described }
         var components = object["components"]?.object ?? IETF.RFC.`8259`.Object()
         for entry in taking.added {
             var section = components[entry.section]?.object ?? IETF.RFC.`8259`.Object()
@@ -102,7 +101,7 @@ extension OpenAPI.Generator.Bundle {
             throw .unexpected(.string(reference), at: JSON_Schema.Location())
         }
         var chosen = name
-        if let held = taking.held(section, name), !(try same(held, component, at: key, in: target, taking: taking)) {
+        if let held = taking.held(section, name), !(try same(held, component, at: key, named: name, in: target, taking: taking)) {
             chosen = "\(name)_\(Self.stem(target))"
         }
         taking.names[key] = chosen
@@ -119,11 +118,12 @@ extension OpenAPI.Generator.Bundle {
         _ held: IETF.RFC.`8259`.Value,
         _ component: IETF.RFC.`8259`.Value,
         at key: String,
+        named name: String,
         in file: Path,
         taking: Taking
     ) throws(OpenAPI.Error) -> Bool {
         var trial = taking
-        trial.names[key] = String(key.split(separator: "/").last ?? "")
+        trial.names[key] = name
         return held == (try rewritten(component, in: file, taking: &trial))
     }
 
@@ -142,10 +142,8 @@ extension OpenAPI.Generator.Bundle {
     }
 
     private static func split(_ reference: String) -> (file: String, fragment: String)? {
-        guard let hash = reference.firstIndex(of: "#") else { return nil }
-        let file = String(reference[..<hash])
-        guard !file.contains(":") else { return nil }
-        return (file, String(reference[reference.index(after: hash)...]))
+        guard let halves = OpenAPI.Generator.Halves(reference, at: "#"), !halves.before.contains(":") else { return nil }
+        return (String(halves.before), String(halves.after))
     }
 
     private static func resolved(_ reference: String, beside path: Path) -> Path? {
@@ -168,7 +166,6 @@ extension OpenAPI.Generator.Bundle {
     }
 
     private static func stem(_ path: Path) -> String {
-        let file = path.string.split(separator: "/").last.map(String.init) ?? path.string
-        return file.split(separator: ".").first.map(String.init) ?? file
+        String(path.string.reversed().prefix { $0 != "/" }.reversed().drop { $0 == "." }.prefix { $0 != "." })
     }
 }

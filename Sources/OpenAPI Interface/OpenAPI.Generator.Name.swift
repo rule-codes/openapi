@@ -21,20 +21,20 @@ extension OpenAPI.Generator.Name {
         var words: [String] = []
         var previous: Character?
         let gap = joiningCapitals && text.contains(where: \.isUppercase) ? " " : ""
-        let spelled = Array(signed(text.replacing("+1", with: "\(gap)plus one"), gap: gap))
+        let spelled = Array(signed(text.substituting("+1", with: "\(gap)plus one"), gap: gap))
         let isShouted = joiningCapitals && !text.contains(where: \.isLowercase)
         for (index, character) in spelled.enumerated() {
             defer { previous = character }
             guard character.isASCII, character.isLetter || character.isNumber else { continue }
             let joins =
-                joiningCapitals && previous?.isUppercase == true && !spelled[(index + 1)...].prefix(2).allLowercase
+                joiningCapitals && previous?.isUppercase == true && !spelled.dropFirst(index).dropFirst().prefix(2).allLowercase
                 || isShouted && previous?.isNumber == true
             let continues =
                 previous.map { $0.isASCII && ($0.isLetter || $0.isNumber) } == true
                 && (!character.isUppercase || joins)
                 && !(character.isLetter && words.last?.allSatisfy(\.isNumber) == true)
-            if continues, let last = words.indices.last {
-                words[last] += character.lowercased()
+            if continues, let last = words.popLast() {
+                words.append(last + character.lowercased())
             } else {
                 words.append(character.lowercased())
             }
@@ -43,9 +43,9 @@ extension OpenAPI.Generator.Name {
     }
 
     private static func signed(_ text: String, gap: String) -> String {
-        var parts = text.split(separator: "-1", omittingEmptySubsequences: false)
-        var signed = String(parts.removeFirst())
-        for part in parts {
+        let parts = text.split(separator: "-1", omittingEmptySubsequences: false)
+        var signed = String(parts.first ?? "")
+        for part in parts.dropFirst() {
             let isJoined = signed.last.map { $0.isLetter || $0.isNumber } == true
             signed += (isJoined ? "-1" : "\(gap)minus one") + part
         }
@@ -69,7 +69,7 @@ extension OpenAPI.Generator.Name {
     static func escaped(_ name: String) -> String { keywords.contains(name) ? "`\(name)`" : name }
 
     static func argument(_ label: String) -> String {
-        let bare = label.replacing("`", with: "")
+        let bare = label.substituting("`", with: "")
         return ["inout", "let", "var"].contains(bare) ? label : bare
     }
 
@@ -88,7 +88,7 @@ extension OpenAPI.Generator.Name {
     static func quoted(_ name: String) -> String { name.first?.isNumber == true ? "`\(name)`" : name }
 
     static func literal(_ text: String) -> String {
-        "\"" + text.replacing("\\", with: "\\\\").replacing("\"", with: "\\\"") + "\""
+        "\"" + text.substituting("\\", with: "\\\\").substituting("\"", with: "\\\"") + "\""
     }
 
     static func constant(_ value: IETF.RFC.`8259`.Value) -> String { value.string.map { literal($0) } ?? "\(value.bool == true)" }

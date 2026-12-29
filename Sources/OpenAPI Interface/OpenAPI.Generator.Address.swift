@@ -11,24 +11,18 @@ extension OpenAPI.Generator {
         var mark: String?
 
         init(_ text: String) {
-            var text = text[...]
-            if let mark = text.firstIndex(of: "#"), let equals = text[mark...].firstIndex(of: "=") {
-                header = (String(text[text.index(after: mark)..<equals]), String(text[text.index(after: equals)...]))
-                text = text[..<mark]
+            let marked = OpenAPI.Generator.Halves(text, at: "#")
+            if let marked, let field = OpenAPI.Generator.Halves(marked.after, at: "=") {
+                header = (String(field.before), String(field.after))
+            } else {
+                mark = marked.map { String($0.after) }
             }
-            if let start = text.firstIndex(of: "#") {
-                mark = String(text[text.index(after: start)...])
-                text = text[..<start]
-            }
-            guard let mark = text.firstIndex(of: "?") else {
-                template = Template(description: String(text))
-                query = []
-                return
-            }
-            template = Template(description: String(text[..<mark]))
-            query = text[text.index(after: mark)...].split(separator: "&").map { pair in
-                guard let equals = pair.firstIndex(of: "=") else { return (String(pair), "") }
-                return (String(pair[..<equals]), String(pair[pair.index(after: equals)...]))
+            let address = marked?.before ?? text[...]
+            let asked = OpenAPI.Generator.Halves(address, at: "?")
+            template = Template(description: String(asked?.before ?? address))
+            query = (asked?.after ?? "").split(separator: "&").map { pair in
+                guard let field = OpenAPI.Generator.Halves(pair, at: "=") else { return (String(pair), "") }
+                return (String(field.before), String(field.after))
             }
         }
     }

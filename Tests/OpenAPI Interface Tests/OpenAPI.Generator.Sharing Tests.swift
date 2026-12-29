@@ -54,4 +54,13 @@ extension `OpenAPI.Generator.Sharing Tests` {
 
         #expect(output.record.types.map(\.element) == ["FirstReply"])
     }
+
+    @Test
+    func `a recorded type whose name opens with its bracket names no shape`() throws {
+        var record = OpenAPI.Generator.Record()
+        record.types["(text)"] = "Text"
+        let output = try Shop.output(paths: Self.paths, profile: Self.profile, record: record)
+
+        #expect(output.record.types.map(\.element) == ["FirstReply"])
+    }
 }

@@ -55,11 +55,9 @@ extension OpenAPI.Generator.Profile.Spelling {
     }
 
     private func acted(_ parts: [OpenAPI.Path.Part]) -> (rest: [OpenAPI.Path.Part], name: String)? {
-        guard let verb, case .literal(let text)? = parts.last, let mark = text.lastIndex(of: verb) else { return nil }
-        let name = String(text[text.index(after: mark)...])
-        let before = String(text[..<mark])
-        guard !name.isEmpty else { return nil }
-        return (parts.dropLast() + (before.isEmpty ? [] : [.literal(before)]), name)
+        guard let verb, case .literal(let text)? = parts.last, let halves = OpenAPI.Generator.Halves(text, atLast: verb), !halves.after.isEmpty
+        else { return nil }
+        return (parts.dropLast() + (halves.before.isEmpty ? [] : [.literal(String(halves.before))]), String(halves.after))
     }
 
     func splits(_ segment: OpenAPI.Path.Segment?) -> Bool {

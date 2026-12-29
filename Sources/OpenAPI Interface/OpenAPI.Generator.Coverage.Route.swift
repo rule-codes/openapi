@@ -41,10 +41,11 @@ extension OpenAPI.Generator.Coverage.Route {
         var routes: [Self] = []
         var isStream = false
         var operation = ""
-        var lines = source.replacing("HTTP::HTTP.", with: "HTTP.").split(separator: "\n").makeIterator()
+        var lines = source.substituting("HTTP::HTTP.", with: "HTTP.").split(separator: "\n").makeIterator()
         while let line = lines.next() {
-            if let start = line.firstRange(of: answering), let last = routes.indices.last {
-                routes[last].replies += line[start.upperBound...].split(separator: ".self").prefix(1).map(String.init)
+            if let halves = OpenAPI.Generator.Halves(line, at: answering), var last = routes.popLast() {
+                last.replies += halves.after.split(separator: ".self").prefix(1).map(String.init)
+                routes.append(last)
             }
             if line.contains("extension ") {
                 isStream = line.hasSuffix(": HTTP.Streaming {") || line.hasSuffix(": HTTP.Headed {")
@@ -55,7 +56,7 @@ extension OpenAPI.Generator.Coverage.Route {
             route.isStream = isStream
             route.operation = operation
             while var part = lines.next()?.drop(while: \.isWhitespace), part != "}" {
-                while depth(of: part) > 0, let rest = lines.next() { part += rest.drop(while: \.isWhitespace) }
+                while isOpen(part), let rest = lines.next() { part += rest.drop(while: \.isWhitespace) }
                 route.read(part)
             }
             if route.method != nil { routes.append(route) }
@@ -63,18 +64,9 @@ extension OpenAPI.Generator.Coverage.Route {
         return routes
     }
 
-    private static func depth(of text: Substring) -> Int {
-        var depth = 0
-        var isQuoted = false
-        for character in text {
-            switch character {
-            case "\"": isQuoted.toggle()
-            case "(" where !isQuoted, "{" where !isQuoted: depth += 1
-            case ")" where !isQuoted, "}" where !isQuoted: depth -= 1
-            default: break
-            }
-        }
-        return depth
+    private static func isOpen(_ text: Substring) -> Bool {
+        let code = text.split(separator: "\"", omittingEmptySubsequences: false).enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element).joined()
+        return code.count { $0 == "(" || $0 == "{" } > code.count { $0 == ")" || $0 == "}" }
     }
 
     static func pattern(of text: String) -> String {
@@ -96,7 +88,7 @@ extension OpenAPI.Generator.Coverage.Route {
     }
 
     static func pattern(ofOperation operation: String) -> String {
-        if let root = operation.firstRange(of: ".API.") { return "@" + operation[root.upperBound...] }
+        if let halves = OpenAPI.Generator.Halves(operation, at: ".API.") { return "@" + halves.after }
         return "@" + operation.drop { $0 != "." }.dropFirst()
     }
 
@@ -149,8 +141,8 @@ extension OpenAPI.Generator.Coverage.Route {
         if part.hasPrefix("HTTP.Header.Exact<") {
             let texts = Self.strings(in: part)
             if texts.count == 2, texts[0] != "x-amz-signing-name" { header = (texts[0], texts[1]) }
-        } else if part.hasPrefix("HTTP.Body.form("), let marks = part.firstRange(of: "marks: [") {
-            var texts = Self.strings(in: part[marks.upperBound...])[...]
+        } else if part.hasPrefix("HTTP.Body.form("), let halves = OpenAPI.Generator.Halves(part, at: "marks: [") {
+            var texts = ArraySlice(Self.strings(in: halves.after))
             while let name = texts.popFirst(), let value = texts.popFirst() { query.append((name, value)) }
         } else if part.hasPrefix("HTTP.Query.Pair(") {
             let texts = Self.strings(in: part)
@@ -161,24 +153,22 @@ extension OpenAPI.Generator.Coverage.Route {
             path += "/" + part.dropFirst().dropLast()
         } else if part.hasPrefix("\\.") {
             path += "/{\(part.dropFirst(2))}"
-        } else if let text = Self.argument(of: part, after: "HTTP.Segment(\"") {
+        } else if part.hasPrefix("HTTP.Segment(\""), let text = Self.quoted(part, after: "HTTP.Segment(\"") {
             path += "/" + text
         } else if part.hasPrefix("HTTP.Segment.form(") || part.hasPrefix("HTTP.Segments.Address<") {
             path += "/{}"
         } else if part.hasPrefix("HTTP.Segment.Value<") || part.hasPrefix("HTTP.Segments.Reserved<") {
-            if let literal = part.firstRange(of: "after: \"").flatMap({ Self.quoted(part[$0.upperBound...]) }) { path += "/" + literal }
-            path += "/{}" + (part.firstRange(of: "ending: \"").flatMap { Self.quoted(part[$0.upperBound...]) } ?? "")
+            if let literal = Self.quoted(part, after: "after: \"") { path += "/" + literal }
+            path += "/{}" + (Self.quoted(part, after: "ending: \"") ?? "")
         } else if !Self.pathless.contains(where: part.hasPrefix) {
             isRead = false
             path += "/\(part)"
         }
     }
 
-    private static func argument(of part: Substring, after opening: String) -> Substring? {
-        part.hasPrefix(opening) ? quoted(part.dropFirst(opening.count)) : nil
+    private static func quoted(_ part: Substring, after opening: String) -> Substring? {
+        OpenAPI.Generator.Halves(part, at: opening).flatMap { OpenAPI.Generator.Halves($0.after, at: "\"")?.before }
     }
-
-    private static func quoted(_ text: Substring) -> Substring? { text.firstIndex(of: "\"").map { text[..<$0] } }
 }
 
 extension OpenAPI.Generator.Coverage.Route: CustomStringConvertible {

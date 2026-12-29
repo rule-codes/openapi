@@ -24,21 +24,21 @@ extension OpenAPI.Generator.Chain.Node {
             calls.append(call)
 
         case .literal(let text)?:
-            let word = profile.steps[OpenAPI.Generator.Route.entry(call.steps[...words.startIndex], profile)] ?? text
+            let word = profile.steps[OpenAPI.Generator.Route.entry(call.steps.dropLast(words.dropFirst().count), profile)] ?? text
             if children[word] == nil { self.words.append(word) }
             children[word, default: Self()].insert(call, words.dropFirst(), profile)
 
         case .parameter?:
             let names = words.prefix { $0.literal == nil }.map(\.name)
-            let index =
-                steps.firstIndex { $0.names == names }
-                ?? {
-                    let place = call.steps[..<words.startIndex] + words.prefix(names.count)
-                    let entry = OpenAPI.Generator.Route.entry(place, profile)
-                    steps.append(Step(names: names, entry: entry, given: profile.steps[entry], node: Self()))
-                    return steps.endIndex - 1
-                }()
-            steps[index].node.insert(call, words.dropFirst(names.count), profile)
+            let rest = words.dropFirst(names.count)
+            if let index = steps.firstIndex(where: { $0.names == names }) {
+                steps[index].node.insert(call, rest, profile)
+            } else {
+                let entry = OpenAPI.Generator.Route.entry(call.steps.dropLast(rest.count), profile)
+                var node = Self()
+                node.insert(call, rest, profile)
+                steps.append(Step(names: names, entry: entry, given: profile.steps[entry], node: node))
+            }
         }
     }
 

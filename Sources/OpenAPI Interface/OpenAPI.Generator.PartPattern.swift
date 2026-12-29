@@ -3,31 +3,31 @@ extension OpenAPI.Generator {
         let literals: [String]
 
         init?(_ name: String) {
-            var literals: [String] = [""]
+            var literals: [String] = []
+            var literal = ""
             var inside = false
-            var placeholders = 0
             for character in name {
                 switch character {
                 case "{" where !inside:
                     inside = true
-                    placeholders += 1
-                    literals.append("")
+                    literals.append(literal)
+                    literal = ""
 
                 case "}" where inside:
                     inside = false
 
                 default:
-                    if !inside { literals[literals.endIndex - 1].append(character) }
+                    if !inside { literal.append(character) }
                 }
             }
-            guard placeholders > 0, !inside else { return nil }
-            self.literals = literals
+            guard !literals.isEmpty, !inside else { return nil }
+            self.literals = literals + [literal]
         }
     }
 }
 
 extension OpenAPI.Generator.PartPattern {
-    var weight: Int { literals.reduce(0) { $0 + $1.count } }
+    var weight: Int { literals.joined().count }
 
     func condition(on name: String) -> String {
         var tests: [String] = []

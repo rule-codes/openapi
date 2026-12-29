@@ -31,13 +31,12 @@ extension OpenAPI.Generator.Loops {
         var done: Set<String> = []
         for root in schemas.document.components?.schemas?.names ?? [] where !done.contains(root) {
             var stack: [(name: String, targets: [String])] = [(root, try targets(root, &schemas))]
-            while let top = stack.last {
-                guard let target = top.targets.last else {
+            while var top = stack.popLast() {
+                guard let target = top.targets.popLast() else {
                     done.insert(top.name)
-                    stack.removeLast()
                     continue
                 }
-                stack[stack.endIndex - 1].targets.removeLast()
+                stack.append(top)
                 if stack.contains(where: { $0.name == target }) {
                     closing.insert(Edge(owner: top.name, target: target))
                 } else if !done.contains(target) {
@@ -74,8 +73,7 @@ extension OpenAPI.Generator.Loops {
         _ schemas: inout OpenAPI.Generator.Schemas
     ) throws(OpenAPI.Error) -> [(name: String, whole: Bool)] {
         if shape.properties.isEmpty {
-            let members = try schemas.alternatives(shape).members
-            return members.count == 1 ? try stored(members[0], &schemas) : []
+            return try schemas.alternatives(shape).members.only.map { member throws(OpenAPI.Error) in try stored(member, &schemas) } ?? []
         }
         var targets: [(name: String, whole: Bool)] = []
         for (_, property) in shape.properties {
@@ -87,5 +85,5 @@ extension OpenAPI.Generator.Loops {
 
 extension Array {
 
-    fileprivate var only: Element? { count == 1 ? self[0] : nil }
+    fileprivate var only: Element? { count == 1 ? first : nil }
 }

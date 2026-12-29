@@ -4,9 +4,9 @@ extension OpenAPI.Generator {
 
         // TRACKING: rule-codes/toolchain-issues#187. Swift 6.4.x takes minutes and gigabytes to compile a copy of a value
         // that stores thousands of words inline, so a property that stores more words than this holds them in a box.
-        private static let limit = 256
+        private static let limit: UInt = 256
 
-        private var known: [String: Int] = [:]
+        private var known: [String: UInt] = [:]
     }
 }
 
@@ -35,7 +35,7 @@ extension OpenAPI.Generator.Sizes {
         in owner: String?,
         _ loops: inout OpenAPI.Generator.Loops,
         _ schemas: inout OpenAPI.Generator.Schemas
-    ) throws(OpenAPI.Error) -> Int {
+    ) throws(OpenAPI.Error) -> UInt {
         let shape = try schemas.shape(schema)
         guard !shape.properties.isEmpty else {
             let members = try schemas.alternatives(shape).members
@@ -54,9 +54,10 @@ extension OpenAPI.Generator.Sizes {
         in owner: String?,
         _ loops: inout OpenAPI.Generator.Loops,
         _ schemas: inout OpenAPI.Generator.Schemas
-    ) throws(OpenAPI.Error) -> Int {
-        var total = 0
+    ) throws(OpenAPI.Error) -> UInt {
+        var total: UInt = 0
         for (_, property) in shape.properties {
+            guard total <= Self.limit else { return total }
             if let owner, try loops.closes(property, in: owner, &schemas) {
                 total += 1
             } else {
@@ -67,12 +68,12 @@ extension OpenAPI.Generator.Sizes {
         return total
     }
 
-    private static func word(_ shape: OpenAPI.Generator.Shape, isChoice: Bool) -> Int {
+    private static func word(_ shape: OpenAPI.Generator.Shape, isChoice: Bool) -> UInt {
         isChoice || shape.kind == .string ? 2 : 1
     }
 }
 
 extension OpenAPI.Generator.Sizes {
 
-    private static let frame = 64
+    private static let frame: UInt = 64
 }

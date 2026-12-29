@@ -40,9 +40,9 @@ extension OpenAPI.Generator.Scope {
     static func declared(in text: String) -> Set<String> {
         var declared: Set<String> = []
         for line in text.split(separator: "\n") {
-            let words = line.split(separator: " ")
-            guard let index = words.firstIndex(where: { ["struct", "enum", "protocol", "typealias", "extension"].contains($0) }), index + 1 < words.count else { continue }
-            let name = words[index + 1].prefix { isWord($0) || $0 == "." }.split(separator: ".").last ?? ""
+            let words = line.split(separator: " ").drop { !["struct", "enum", "protocol", "typealias", "extension"].contains($0) }
+            guard let stated = words.dropFirst().first else { continue }
+            let name = stated.prefix { isWord($0) || $0 == "." }.split(separator: ".").last ?? ""
             declared.insert(String(name))
         }
         return declared
@@ -82,7 +82,7 @@ extension OpenAPI.Generator.Scope {
             } else if isText, character == "\\" {
                 isEscaped = true
             } else if character == "\"" {
-                isText.toggle()
+                isText = !isText
             }
         }
         end(before: nil)
