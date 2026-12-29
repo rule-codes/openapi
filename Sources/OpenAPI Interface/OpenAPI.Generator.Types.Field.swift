@@ -9,5 +9,6 @@ extension OpenAPI.Generator.Types {
         var prefix: String?
         var constant: String?
         var isSensitive = false
+        var deprecation: String?
     }
 }

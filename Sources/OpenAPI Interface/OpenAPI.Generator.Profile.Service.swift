@@ -15,6 +15,8 @@ extension OpenAPI.Generator.Profile {
         public var formats: OpenAPI.Map<String> = [:]
 
         public var parameters: [IETF.RFC.`8259`.Value] = []
+
+        public var omitted: [String] = []
     }
 }
 
@@ -42,6 +44,7 @@ extension OpenAPI.Generator.Profile.Service {
                 guard let parameters = member.array else { throw .unexpected(member, at: place) }
                 service.parameters = Swift.Array(parameters)
 
+            case "omitted": service.omitted = try member.texts(at: place)
             default: throw .unexpected(member, at: place)
             }
         }

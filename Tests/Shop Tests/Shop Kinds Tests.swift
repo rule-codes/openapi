@@ -1,6 +1,7 @@
 #if Compiled && !DEBUG
     import Benchmark
     import File_System
+    import Form
     import HTTP
     import HTTP_Router
     import HTTP_Router_Form
@@ -32,6 +33,7 @@
             func ended(path: String) async throws(Shop.Failure)
             func form(id: IETF.RFC.`9562`.UUID) async throws(Shop.Failure)
             func fixed(orderId: String) async throws(Shop.Failure)
+            func deep(orderId: String, lineId: String, noteId: String) async throws(Shop.Failure)
         }
     }
 
@@ -105,6 +107,20 @@
         }
     }
 
+    extension ShopKinds.Deep: HTTP.Acknowledged {
+        @HTTP.Route<Input>.Builder
+        static var route: HTTP.Route<Input> {
+            .get
+            "v1/organizations/shops/orders"
+            \.orderId
+            HTTP.Segment.Value<String>(after: "lines")
+            "drafts/notes"
+            \.noteId
+            "sources"
+            HTTP.Segment("")
+        }
+    }
+
     @Suite(.serialized)
     struct `Shop Kinds Tests` {
 
@@ -116,10 +132,10 @@
             #endif
         }
 
-        static func made<Value>(_ route: () -> HTTP.Route<Value>) -> UInt {
-            Benchmark.consume(route())
+        static func made(_ body: () -> Void) -> UInt {
+            body()
             let idle = count {}
-            return count { Benchmark.consume(route()) } - idle
+            return count(body) - idle
         }
 
         @Test
@@ -129,13 +145,31 @@
             let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": source])])
             let written = try #require(counted.first?.files["Routes Tests"])
             let measured: KeyValuePairs = [
-                "Plain": Self.made { ShopKinds.Plain.route }, "Origin": Self.made { ShopKinds.Origin.route },
-                "Pair": Self.made { ShopKinds.Pair.route }, "Reserved": Self.made { ShopKinds.Reserved.route },
-                "Ended": Self.made { ShopKinds.Ended.route }, "Form": Self.made { ShopKinds.Form.route },
-                "Fixed": Self.made { ShopKinds.Fixed.route },
+                "Plain": Self.made { Benchmark.consume(ShopKinds.Plain.route) }, "Origin": Self.made { Benchmark.consume(ShopKinds.Origin.route) },
+                "Pair": Self.made { Benchmark.consume(ShopKinds.Pair.route) }, "Reserved": Self.made { Benchmark.consume(ShopKinds.Reserved.route) },
+                "Ended": Self.made { Benchmark.consume(ShopKinds.Ended.route) }, "Form": Self.made { Benchmark.consume(ShopKinds.Form.route) },
+                "Fixed": Self.made { Benchmark.consume(ShopKinds.Fixed.route) }, "Deep": Self.made { Benchmark.consume(ShopKinds.Deep.route) },
             ]
             for (kind, count) in measured {
                 #expect(written.contains("Self.record(\"ShopKinds.\(kind).route\", expected: \(count))"), "\(kind) makes \(count) allocations: \(written)")
+            }
+        }
+
+        @Test
+        func `a joined list of another module parses and serializes with as many allocations as the generator writes`() throws {
+            let text = try #require(try `Shop Tests`.text("Shop/Generated/Shop.Joined.swift"))
+            let source = text.split(separator: "\n", omittingEmptySubsequences: false).map { $0.hasPrefix("    ") ? $0.dropFirst(4) : $0 }.joined(separator: "\n")
+            let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Joined": source])])
+            let written = try #require(counted.first?.files["Routes Tests"])
+            var node = Form.Node.value("1,2")
+            var buffer = Form.Node.empty
+            let joined: Shop.Joined<Int64> = [1, 2]
+            let measured: KeyValuePairs = [
+                "parse(_:)": Self.made { do { Benchmark.consume(try Shop.Joined<Int64>.fields.parse(&node)) } catch {} },
+                "serialize(_:into:)": Self.made { do { Benchmark.consume(try Shop.Joined<Int64>.fields.serialize(joined, into: &buffer)) } catch {} },
+            ]
+            for (call, count) in measured {
+                #expect(written.contains("Self.record(\"Shop.Joined.Fields.\(call)\", expected: \(count))"), "\(call) makes \(count) allocations: \(written)")
             }
         }
     }

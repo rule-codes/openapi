@@ -13,9 +13,10 @@ extension OpenAPI.Generator.Types {
     mutating func named(_ entries: [Case], of type: String, avoiding clashes: Set<String>) -> [String] {
         let earlier = record.cases[type] ?? [:]
         var taken = clashes
-        var names = entries.map { entry -> String? in
-            guard let name = earlier[entry.key], Name.isIdentifier(name), taken.insert(name).inserted else { return nil }
-            return name
+        var names: [Int: String] = [:]
+        for (index, entry) in entries.enumerated() {
+            guard let name = earlier[entry.key], Name.isIdentifier(name), taken.insert(name).inserted else { continue }
+            names[index] = name
         }
         let spelled = Set(entries.map(\.name))
         for isSpelledSo in [true, false] {
@@ -26,9 +27,16 @@ extension OpenAPI.Generator.Types {
                 names[index] = name
             }
         }
-        let given = names.compactMap(\.self)
+        let given = entries.indices.compactMap { names[$0] }
         cases[type] = zip(entries, given).reduce(into: [:]) { $0[$1.0.key] = $1.1 }
         return given
+    }
+
+    mutating func named(_ entry: Case, of type: String, avoiding clashes: Set<String>) -> String {
+        let kept = record.cases[type]?[entry.key].flatMap { Name.isIdentifier($0) && !clashes.contains($0) ? $0 : nil }
+        let name = kept ?? Name.Free(reserved: clashes)(entry.name)
+        cases[type] = [entry.key: name]
+        return name
     }
 
     mutating func keys(of members: [JSON_Schema]) throws(OpenAPI.Error) -> [String] {

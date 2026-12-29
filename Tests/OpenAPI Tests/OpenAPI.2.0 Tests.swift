@@ -441,9 +441,15 @@ extension `OpenAPI.2.0 Tests` {
     func `the property that x-ms-text names is the element's text`() throws {
         let document = try OpenAPI.Document([
             "swagger": "2.0", "info": ["title": "Shop", "version": "1"], "paths": [:],
-            "definitions": ["Name": ["type": "object", "properties": ["content": ["type": "string", "xml": ["x-ms-text": true]]]]],
+            "definitions": [
+                "Name": [
+                    "type": "object",
+                    "properties": ["content": ["type": "string", "xml": ["x-ms-text": true]], "id": ["type": "string", "xml": ["name": "Id", "attribute": true]]],
+                ]
+            ],
         ])
         let text = try #require(document.components?.schemas?["Name"]).value
         #expect(text["properties"]?["content"]?["xml"] == ["nodeType": "text"])
+        #expect(text["properties"]?["id"]?["xml"] == ["name": "Id", "attribute": true])
     }
 }

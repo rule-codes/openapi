@@ -52,6 +52,20 @@ extension `OpenAPI.Generator.Queries Tests` {
     }
 
     @Test
+    func `the profile states the format of one field of a type and of an input, and refuses a field the type has not`() throws {
+        let schema = "type Query { a(new: New): Code same: Code } type Code { id: ID! code: ID codes: [ID!]! open: Int } input New { code: ID id: ID }"
+        let type = #", "formatTypes": {"gtin": {"type": "GS1.GTIN", "module": "GS1", "json": "GS1_JSON", "form": "GS1_Form"}}"#
+        let types = try Self.output(schema, profile: type + #", "formats": {"Code": {"code": "gtin", "codes": "gtin"}, "New": {"code": "gtin"}}"#).types
+        #expect(types["Types.Code"]?.contains("public var code: GraphQL.Choice<Shop.Code, Coder::Coder.Text<GS1.GTIN>?>") == true)
+        #expect(types["Types.Code"]?.contains("public var codes: GraphQL.Choice<Shop.Code, [Coder::Coder.Text<GS1.GTIN>]>") == true)
+        #expect(types["Types.Code"]?.contains("public var id: GraphQL.Choice<Shop.Code, String>") == true)
+        #expect(types["Types.Code"]?.contains("import GS1_JSON\n") == true)
+        #expect(types["Types.New"]?.contains("public var code: Coder::Coder.Text<GS1.GTIN>?\n") == true)
+        let refusals = try Self.refusals { try Self.output(schema, profile: type + #", "formats": {"Code": {"none": "gtin", "open": "gtin"}}"#) }
+        #expect(refusals.count == 2)
+    }
+
+    @Test
     func `a scalar the schema has not is refused, as is a member the profile does not know`() throws {
         let schema = "type Query { a: Int }"
         let unknown = try Self.refusals { try Self.output(schema, graphql: #", "scalars": {"Date": {"type": "string"}, "Query": {}}"#) }

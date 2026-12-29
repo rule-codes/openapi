@@ -113,6 +113,19 @@
                     #expect(await Self.failure(vendor)?.hasPrefix("\(vendor.root)/service.wsdl: ") == true)
                 }
             }
+
+            @Test
+            func `a service the WSDL file does not hold, and a type to mark that it does not, are named with the file`() async throws {
+                try await Self.inside { vendor in
+                    try vendor.write(Self.service, to: "service.wsdl")
+                    try vendor.write(Self.types, to: "types.xsd")
+                    let file = "\(vendor.root)/service.wsdl"
+                    try vendor.write(#"{"namespace": "Told", "wsdl": {"file": "\#(file)", "service": "X"}}"#, to: "profile.json")
+                    #expect(await Self.failure(vendor) == "\(file): there is no service X; the description has S")
+                    try vendor.write(#"{"namespace": "Told", "wsdl": {"file": "\#(file)"}, "deprecations": {"Gone": {"a": "b"}}}"#, to: "profile.json")
+                    #expect(await Self.failure(vendor)?.hasPrefix("\(file): missing(\"Gone\"") == true)
+                }
+            }
         }
     #endif
 
@@ -133,6 +146,32 @@
                 try vendor.write("type Query { size: }", to: "schema.graphqls")
                 await #expect(throws: OpenAPI.Generator.Command.Error.self) { try await vendor.run("generate") }
             }
+        }
+
+        @Test
+        func `a GraphQL schema and a description beside it make one package, and what needs an open connection is told`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write("type Query { size: Int! } type Subscription { sold: Int! }", to: "schema.graphqls")
+                let graphql = #""graphql": {"schema": "\#(vendor.root)/schema.graphqls", "path": "/graphql"}"#
+                try vendor.write(#"{"namespace": "Shop", \#(graphql)}"#, to: "profile.json")
+                try vendor.describe("/orders")
+                let generated = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) { [root = vendor.root as String] in
+                    try await Vendor(root: root).run("generate")
+                }
+                let told = generated.map { String(decoding: $0.standardOutputContent, as: UTF8.self) }
+                #expect(told?.contains("left out: subscription sold, since a subscription needs a connection that stays open\n") == true)
+                #expect(try vendor.written().contains("struct Orders: "))
+                #expect(try vendor.written().contains("func size() async throws(Shop.Failure)"))
+                try File(File.Path("\(vendor.root)/openapi.json")).delete()
+                try vendor.write(#"{"namespace": "Shop", \#(graphql), "deprecations": {"Order": {"id": "a"}}}"#, to: "profile.json")
+                #expect(await Self.failure(vendor)?.hasPrefix("\(vendor.root)/openapi.json: missing(\"schemas\"") == true)
+            }
+        }
+
+        @Test
+        func `a trait the package lacks is named with the file that needs it`() {
+            let error = OpenAPI.Generator.Command.Error.trait("WSDL", for: "shop.wsdl")
+            #expect(error.description == "shop.wsdl is read with the trait WSDL of openapi, which this package does not name")
         }
 
         @Test
@@ -384,6 +423,46 @@
                 )
                 try await vendor.run("generate")
                 #expect(try vendor.written().contains("struct Order"))
+            }
+        }
+
+        @Test
+        func `files that point at each other are read once, and one that points at nothing is named`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                func order(_ reference: String) -> String {
+                    #"{"components": {"schemas": {"Order": {"type": "object", "properties": {"line": {"$ref": "\#(reference)"}}}}}}"#
+                }
+                try vendor.write(order("lines.json#/components/schemas/Line"), to: "types.json")
+                try vendor.write(
+                    ##"{"components": {"schemas": {"Line": {"type": "object", "properties": {"order": {"$ref": "types.json#/components/schemas/Order"}}}}}}"##,
+                    to: "lines.json"
+                )
+                try vendor.write(
+                    ##"""
+                    {"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
+                     "paths": {"/orders": {"get": {"responses": {"200": {"description": "", "content": {"application/json": {
+                         "schema": {"$ref": "types.json#/components/schemas/Order"}}}}}}}}}
+                    """##,
+                    to: "openapi.json"
+                )
+                try await vendor.run("generate")
+                #expect(try vendor.written().contains("struct Line"))
+                try vendor.write(order("lines.json#/components/schemas/None"), to: "types.json")
+                #expect(await Self.failure(vendor)?.hasPrefix("\(vendor.root)/openapi.json: unexpected(") == true)
+            }
+        }
+
+        @Test
+        func `a profile and a record that hold something else are named, and so is a place that is none`() async throws {
+            try await Self.inside { vendor in
+                try vendor.describe("/orders")
+                try vendor.write(#"{"namespace": 1}"#, to: "profile.json")
+                #expect(await Self.failure(vendor)?.hasPrefix("\(vendor.root)/profile.json: unexpected(") == true)
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                #expect(await Self.failure(vendor, "generate", ["--description": ""]) == ": Path is empty")
+                try vendor.write(#"{"calls": 1}"#, to: "record.json")
+                #expect(await Self.failure(vendor)?.hasPrefix("\(vendor.root)/record.json: ") == true)
             }
         }
 

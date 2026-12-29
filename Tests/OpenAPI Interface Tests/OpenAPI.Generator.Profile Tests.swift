@@ -377,6 +377,7 @@ extension `OpenAPI.Generator.Profile Tests` {
         (OpenAPI.Generator.Profile(namespace: "Shop", operations: ["GET /orders/{id}": "call"]), "operations", "GET /orders/{id}", "taken"),
         (OpenAPI.Generator.Profile(namespace: "Shop", steps: ["/orders/{order}": "order"]), "steps", "/orders/{order}", "unknown"),
         (OpenAPI.Generator.Profile(namespace: "Shop", steps: ["/orders/{id}": "Order"]), "steps", "/orders/{id}", "invalid"),
+        (OpenAPI.Generator.Profile(namespace: "Shop", prefixes: ["shop_v2.": "shop."]), "prefixes", "shop_v2.", "unknown"),
         (OpenAPI.Generator.Profile(namespace: "Shop", types: ["purchase": "Purchase"]), "types", "purchase", "unknown"),
         (OpenAPI.Generator.Profile(namespace: "Shop", types: ["order": "purchase"]), "types", "order", "invalid"),
         (OpenAPI.Generator.Profile(namespace: "Shop", types: ["order": "Path"]), "types", "order", "taken"),
@@ -398,6 +399,24 @@ extension `OpenAPI.Generator.Profile Tests` {
         #expect(refusals.map(\.entry) == [entry])
         #expect(refusals.map(\.kind.rawValue) == [kind])
         #expect(refusals.map { String(describing: $0.reason) } == [reason])
+    }
+
+    @Test
+    func `the longest beginning of a schema's name takes the one the profile gives, and a type of the profile goes first`() throws {
+        let object = #"{"type": "object", "properties": {"id": {"type": "string"}}}"#
+        let property = { (name: Swift.String) in ##""\##(name)": {"$ref": "#/components/schemas/\##(name)"}"## }
+        let names = ["log_v2.Entry", "log_v2.old.Entry", "log_v2.Page"]
+        let output = try Shop.output(
+            paths: #"{"/log": {"get": \#(Shop.operation(reply: #"{"type": "object", "properties": {\#(names.map(property).joined(separator: ", "))}}"#))}}"#,
+            schemas: "{\(names.map { "\"\($0)\": \(object)" }.joined(separator: ", "))}",
+            profile: OpenAPI.Generator.Profile(
+                try IETF.RFC.`8259`.Decode.parse(
+                    #"{"namespace": "Shop", "types": {"log_v2.Page": "Sheet"}, "prefixes": {"log_v2.": "log.", "log_v2.old.": "past."}}"#.utf8.map { Byte($0) }
+                )
+            )
+        )
+
+        #expect(output.record.types == ["log_v2.Entry": "LogEntry", "log_v2.old.Entry": "PastEntry", "log_v2.Page": "Sheet"])
     }
 
     @Test

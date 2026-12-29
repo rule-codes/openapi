@@ -38,6 +38,12 @@ extension OpenAPI.Generator {
 
         var isSensitive = false
 
+        var isNamed = false
+
+        var deprecation: String?
+
+        var deprecations: [String: String] = [:]
+
         var expands = false
 
         var formats: [OpenAPI.Generator.Format] = OpenAPI.Generator.Format.standard
@@ -72,6 +78,12 @@ extension OpenAPI.Generator.Shape {
             case .additionalProperties(let schema): additional = schema
             case .other("x-expansionResources", _): expands = true
             case .other("x-sensitive", let value): isSensitive = value.bool == true
+            case .other("x-named", let value): isNamed = value.bool == true
+
+            case .other("x-deprecated", let value):
+                deprecation = value.string
+                for member in value.object ?? [:] { deprecations[member.key] = member.value.string }
+
             case .other("x-prefix", let value): prefix = value.string
             case .other("discriminator", let value): discriminator = value
             default: break
@@ -116,6 +128,11 @@ extension OpenAPI.Generator.Shape {
     }
 
     var groups: [[JSON_Schema]] { ([any ?? [], one ?? []] + others).filter { !$0.isEmpty } }
+
+    var isEnumeration: Bool {
+        let values = (values ?? []).compactMap(\.string).filter { !$0.isEmpty }
+        return kind == .string && values.count > 1 && Set(values.map { OpenAPI.Generator.Name($0).type }).count == values.count
+    }
 
     var allowsNull: Bool { nullable || (kinds?.count ?? 0) > 1 && kinds?.contains(.null) == true }
 

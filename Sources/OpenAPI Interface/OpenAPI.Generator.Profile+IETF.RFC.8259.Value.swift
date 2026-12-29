@@ -28,6 +28,7 @@ extension OpenAPI.Generator.Profile {
         if !decimals.isEmpty {
             described = try Self.stating("format", "decimal", described, decimals.map { $0.tokens[...] }, at: JSON_Schema.Location())
         }
+        if !deprecations.names.isEmpty { described = try deprecated(described) }
         described = Self.expanded(described, of: described)
         return Self.unwrapped(Self.inherited(described))
     }
@@ -369,7 +370,7 @@ extension OpenAPI.Generator.Profile {
         return .array(elements)
     }
 
-    private static let besideReference = annotations.union(["default", "deprecated", "readOnly", "summary", "writeOnly", "x-sensitive", "xml"])
+    private static let besideReference = annotations.union(["default", "deprecated", "readOnly", "summary", "writeOnly", "x-deprecated", "x-sensitive", "xml"])
 
     static func corrected(
         _ value: IETF.RFC.`8259`.Value,

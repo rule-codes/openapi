@@ -657,7 +657,7 @@ extension OpenAPI.Generator.Contracts {
             let markup = try types.schemas.markup(schema)
             let type = try types.type(schema, named: name, in: holder, .xml, &written.replies, &used)
             let (coder, outermost) = try types.enveloped(schema, try types.coder(schema, type, .xml), as: markup.tag(root))
-            return .markup(type, coder, as: outermost, within: markup.outer)
+            return .markup(type, coder, as: outermost, within: try markup.outer)
         }
     }
 

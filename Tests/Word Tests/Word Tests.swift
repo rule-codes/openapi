@@ -145,5 +145,21 @@
             #expect(try Self.read(Word.FlowIdForm.self, "12") == .integer(12))
             #expect(try Self.read(Word.FlowIdForm.self, "ci.yml") == .text("ci.yml"))
         }
+
+        @Test
+        func `a refused status is written and read, and a failure of the connection has no reply`() throws {
+            var reply = HTTP.Router.Response(status: .ok, content: [])
+            try Word.Failure.refusal.serialize(.refused(.badGateway), into: &reply)
+            #expect(reply.status == .badGateway)
+            #expect(try Word.Failure.refusal.parse(&reply) == .refused(.badGateway))
+            #expect(reply.content == nil)
+            for failure in [Word.Failure.unreachable(HTTP.Router.Error.mismatch), .unreadable(.mismatch)] {
+                #expect(throws: HTTP.Router.Error.unprintable) { try Word.Failure.refusal.serialize(failure, into: &reply) }
+            }
+            #expect(Word.Failure.unreachable(HTTP.Router.Error.mismatch) == .unreachable)
+            #expect(Word.Failure.unreadable(.mismatch) == .unreadable)
+            reply.status = .ok
+            #expect(throws: HTTP.Router.Error.mismatch) { try Word.Failure.refusal.parse(&reply) }
+        }
     }
 #endif

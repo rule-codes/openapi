@@ -94,3 +94,76 @@ extension `OpenAPI.Generator.Union Tests` {
         #expect(text.contains("public var reason: String"))
     }
 }
+
+extension `OpenAPI.Generator.Union Tests` {
+
+    private static func mode(types: OpenAPI.Map<String> = [:]) throws -> OpenAPI.Generator.Output {
+        let reply = ##"{"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/files.Mode"}}}}}"##
+        let tag = { (words: String) in #"{"type": "object", "required": ["tag"], "properties": {"tag": {"type": "string", \#(words)}}}"# }
+        let schemas = ##"""
+            {"files.Mode": {"oneOf": [
+               {"$ref": "#/components/schemas/files.Mode.add"}, {"$ref": "#/components/schemas/files.Mode.not_found"},
+               {"$ref": "#/components/schemas/Update"}, {"$ref": "#/components/schemas/files.Mode.other"}]},
+             "files.Mode.add": \##(tag(#""enum": ["add"]"#)), "files.Mode.not_found": \##(tag(#""enum": ["not_found"]"#)),
+             "Update": \##(tag(#""enum": ["update"]"#)), "files.Mode.other": \##(tag(#""not": {"enum": ["add", "not_found", "update"]}"#))}
+            """##
+        return try Shop.output(paths: #"{"/mode": {"get": {"responses": \#(reply)}}}"#, schemas: schemas, profile: .init(namespace: "Shop", types: types))
+    }
+
+    @Test
+    func `a member named within its choice gives its case the rest of the name`() throws {
+        let cases = try #require(try Self.mode().record.cases["Shop.FilesMode"])
+
+        #expect(cases["files.Mode.add"] == "add")
+        #expect(cases["files.Mode.not_found"] == "notFound")
+        #expect(cases["Update"] == "update")
+    }
+
+    @Test
+    func `the name the profile gives such a member's type gives its case too`() throws {
+        let cases = try Self.mode(types: ["files.Mode.add": "FilesModeInsert", "files.Mode.not_found": "Missing"]).record.cases["Shop.FilesMode"]
+
+        #expect(cases?["files.Mode.add"] == "insert")
+        #expect(cases?["files.Mode.not_found"] == "missing")
+    }
+
+    @Test
+    func `a member that states only the tags it does not have is what other holds`() throws {
+        let output = try Self.mode()
+
+        #expect(output.record.cases["Shop.FilesMode"]?["files.Mode.other"] == nil)
+        #expect(output.types["Types.FilesModeOther"] == nil)
+        #expect(output.gaps.isEmpty)
+        #expect(output.types["Types.FilesMode"]?.contains("return .other(json)") == true)
+    }
+
+    @Test(arguments: [("files.ModeRequest", "add"), ("files.Modes", "filesModeAdd"), ("files.Choice", "filesModeAdd"), ("files", "filesModeAdd")])
+    func `a choice named after another gives its members the names they have within that one`(choice: String, name: String) throws {
+        let reply = ##"{"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/\##(choice)"}}}}}"##
+        let tag = { (word: String) in #"{"type": "object", "required": ["tag"], "properties": {"tag": {"type": "string", "enum": ["\#(word)"]}}}"# }
+        let schemas = ##"""
+            {"\##(choice)": {"oneOf": [{"$ref": "#/components/schemas/files.Mode.add"}, {"$ref": "#/components/schemas/files.Mode.update"}]},
+             "files.Mode.add": \##(tag("add")), "files.Mode.update": \##(tag("update"))}
+            """##
+        let output = try Shop.output(paths: #"{"/mode": {"get": {"responses": \#(reply)}}}"#, schemas: schemas)
+
+        #expect(output.record.cases.map(\.element).contains { $0["files.Mode.add"] == name })
+    }
+
+    @Test(arguments: [(100, 1, false), (101, 2, true), (250, 3, true)])
+    func `a choice of many members is written in groups, which the compiler can check`(count: Int, groups: Int, isGrouped: Bool) throws {
+        let reply = ##"{"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}}}}"##
+        let events = (0..<count).map { "e\($0)" }
+        let schemas = events.map { ##""Event.\##($0)": {"type": "object", "required": ["tag"], "properties": {"tag": {"type": "string", "enum": ["\##($0)"]}}}"## }
+        let members = events.map { ##"{"$ref": "#/components/schemas/Event.\##($0)"}"## }
+        let output = try Shop.output(
+            paths: #"{"/events": {"get": {"responses": \#(reply)}}}"#,
+            schemas: #"{"Event": {"oneOf": [\#(members.joined(separator: ", "))]}, \#(schemas.joined(separator: ", "))}"#
+        )
+        let text = try #require(output.types["Types.Event"])
+
+        #expect(text.ranges(of: "switch value {").count == groups)
+        #expect(text.contains("throw .unknown") == isGrouped)
+        #expect(text.ranges(of: "(let value): ").count == count + (isGrouped ? 0 : 1))
+    }
+}

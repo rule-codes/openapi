@@ -14,6 +14,10 @@
 
             private let parameters: [IETF.RFC.`8259`.Value]
 
+            private let omitted: Set<String>
+
+            private var heard: Set<String> = []
+
             private var paths = Object()
 
             private var faults = Fields()
@@ -22,10 +26,11 @@
 
             private var left: [Unread] = []
 
-            init(_ endpoint: Endpoint, _ schemas: Schemas, _ parameters: [IETF.RFC.`8259`.Value]) {
+            init(_ endpoint: Endpoint, _ schemas: Schemas, _ parameters: [IETF.RFC.`8259`.Value], omitted: Set<String>) {
                 self.endpoint = endpoint
                 self.schemas = schemas
                 self.parameters = parameters
+                self.omitted = omitted
             }
         }
     }
@@ -62,6 +67,7 @@
                 schemas.add(faults.object, named: name)
                 fault = name
             }
+            if let name = omitted.subtracting(heard).min() { throw .header(name) }
             try schemas.finish()
         }
 
@@ -96,7 +102,10 @@
                 }
             }
             if reply?["additionalProperties"] != nil { reply = nil }
-            for header in operation.output.headers { left.append(.init(operation.name, .replyHeader(header.part))) }
+            for header in operation.output.headers {
+                if let element = try element(of: header), isOmitted(element.local) { continue }
+                left.append(.init(operation.name, .replyHeader(header.part)))
+            }
             for fault in stated.faults { try add(fault) }
             var written = Object()
             written["operationId"] = .string(operation.name)
@@ -110,7 +119,7 @@
         }
 
         private static func filled(_ value: IETF.RFC.`8259`.Value, _ operation: String) -> IETF.RFC.`8259`.Value {
-            if let text = value.string { return .string(text.replacing("{operation}", with: operation)) }
+            if let text = value.string { return .string(text.split(separator: "{operation}", omittingEmptySubsequences: false).joined(separator: operation)) }
             guard let object = value.object else { return value }
             return .object(Object(object.map { (key: $0.key, value: filled($0.value, operation)) }))
         }
@@ -161,15 +170,25 @@
             _ body: Object,
             _ headers: [W3C.WSDL.Binding.Header]
         ) throws(OpenAPI.WSDL.Error) -> Object {
-            guard !headers.isEmpty else { return body }
             var fields = OpenAPI.WSDL.Fields()
             for header in headers {
-                guard let part = try message(header.message).parts.first(where: { $0.name == header.part }) else { throw .unresolved(header.message) }
-                guard case .element(let element) = part.content else { continue }
+                guard let element = try element(of: header), !isOmitted(element.local) else { continue }
                 fields.add(element.local, marked(schemas.rooted(try schemas.element(element), element), "header"), isRequired: false)
             }
+            guard !fields.isEmpty else { return body }
             fields.add("body", body, isRequired: true)
             return marked(fields.object, "envelope")
+        }
+
+        private func element(of header: W3C.WSDL.Binding.Header) throws(OpenAPI.WSDL.Error) -> QName? {
+            guard let part = try message(header.message).parts.first(where: { $0.name == header.part }) else { throw .unresolved(header.message) }
+            return if case .element(let element) = part.content { element } else { nil }
+        }
+
+        private mutating func isOmitted(_ name: String) -> Bool {
+            guard omitted.contains(name) else { return false }
+            heard.insert(name)
+            return true
         }
 
         private mutating func add(_ fault: W3C.WSDL.PortType.Direction) throws(OpenAPI.WSDL.Error) {

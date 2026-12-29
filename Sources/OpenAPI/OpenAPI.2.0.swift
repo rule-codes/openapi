@@ -95,12 +95,11 @@ extension OpenAPI.`2.0` {
 
     private static func address(_ text: String) -> String {
         guard !text.contains("#") else { return text }
-        let parts = text.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
-        let path = parts[0].hasPrefix("/") ? String(parts[0]) : "/" + parts[0]
-        guard parts.count == 2 else { return path }
+        let start = text.prefix { $0 != "?" }
+        let path = start.hasPrefix("/") ? String(start) : "/" + start
         var sent: [Substring] = []
         var mark: Substring?
-        for pair in parts[1].split(separator: "&") {
+        for pair in text.dropFirst(start.count).dropFirst().split(separator: "&") {
             if pair.hasPrefix("_overload=") {
                 mark = pair.dropFirst("_overload=".count)
             } else if !pair.contains("=") {
@@ -218,7 +217,7 @@ extension OpenAPI.`2.0` {
     }
 
     private static func moved(_ target: String, from section: String, to component: String) -> String {
-        target.replacing(section, with: component)
+        target.split(separator: section, omittingEmptySubsequences: false).joined(separator: component)
     }
 
     private func reference(

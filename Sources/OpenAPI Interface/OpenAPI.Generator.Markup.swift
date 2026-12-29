@@ -1,3 +1,5 @@
+internal import W3C_XML
+
 extension OpenAPI.Generator {
 
     struct Markup {
@@ -41,11 +43,11 @@ extension OpenAPI.Generator.Markup {
         }
     }
 
-    func tag(_ name: String) -> String {
+    func tag(_ name: String) throws(OpenAPI.Error) -> String {
         switch soap {
         case (let edition, .envelope)?: edition.envelope
         case (let edition, .content)?: edition.body
-        case (_, .header)?, (_, .body)?, nil: stated(name)
+        case (_, .header)?, (_, .body)?, nil: try stated(name)
         }
     }
 
@@ -57,11 +59,32 @@ extension OpenAPI.Generator.Markup {
         }
     }
 
-    private func stated(_ name: String) -> String { Self.tag(name, prefix: prefix, namespace: within == nil ? namespace : nil) }
+    private func stated(_ name: String) throws(OpenAPI.Error) -> String {
+        try Self.tag(name, prefix: prefix, namespace: within == nil ? namespace : nil)
+    }
 
-    var outer: String? { within.map { Self.tag($0, prefix: nil, namespace: namespace) } }
+    var outer: String? {
+        get throws(OpenAPI.Error) {
+            guard let within else { return nil }
+            return try Self.tag(within, prefix: nil, namespace: namespace)
+        }
+    }
 
-    private static func tag(_ name: String, prefix: String?, namespace: String?) -> String {
+    static func named(_ name: String) throws(OpenAPI.Error) -> String {
+        try check(name)
+        return OpenAPI.Generator.Name.literal(name)
+    }
+
+    static func check(_ name: String) throws(OpenAPI.Error) {
+        do throws(W3C.XML.Name.Error) {
+            _ = try W3C.XML.Name(name)
+        } catch {
+            throw .unexpected(.string(name), at: JSON_Schema.Location(["xml", "name"]))
+        }
+    }
+
+    private static func tag(_ name: String, prefix: String?, namespace: String?) throws(OpenAPI.Error) -> String {
+        try check(prefix.map { "\($0):\(name)" } ?? name)
         let literal = OpenAPI.Generator.Name.literal
         guard prefix != nil || namespace != nil else { return literal(name) }
         let parts = [literal(name)] + [prefix.map { "prefix: \(literal($0))" }, namespace.map { "namespace: \(literal($0))" }].compactMap { $0 }

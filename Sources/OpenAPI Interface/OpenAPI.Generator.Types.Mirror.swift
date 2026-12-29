@@ -14,7 +14,7 @@ extension OpenAPI.Generator.Types {
                 } else {
                     Self.hidden
                 }
-            return "                \(Name.literal(parameter.label.replacing("`", with: ""))): \(shown)"
+            return "                \(Name.literal(parameter.label.substituting("`", with: ""))): \(shown)"
         }
         let list = children.joined(separator: ",\n") + (children.count > 1 ? ",\n" : "\n")
         mirror(type, "        Swift.Mirror(\n            self,\n            children: [\n\(list)            ],\n            displayStyle: .struct\n        )\n")

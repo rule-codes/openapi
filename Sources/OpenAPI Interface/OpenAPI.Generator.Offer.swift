@@ -71,6 +71,12 @@ extension OpenAPI.Generator.Offer {
     }
 
     func text() -> String {
+        guard !members.isEmpty else {
+            return """
+                extension \(type).Input: JSON.Coded {}
+
+                """
+        }
         let types = members.map(\.type)
         let value = { (index: Int) in types.count == 1 ? "values" : "values.\(index)" }
         let nested = types.indices.reduce("()") { "(\($0), \(value($1)))" }
@@ -83,15 +89,15 @@ extension OpenAPI.Generator.Offer {
         let lines = members.map { member in
             return "                JSON.Member(\(Name.literal(member.key)), \(member.coder)\(member.isOptional ? ", absent: .init()" : ""))"
         }
-        let given = types.isEmpty ? "(_: Void)" : "values"
-        let taken = types.isEmpty ? "_: borrowing Self" : "value: borrowing Self"
         return """
             extension \(type).Input: JSON.Coded {
                 public static var coder: some JSON.Coding<Self> {
                     Map.Coder(
-                        upstream: JSON.Object(\(lines.isEmpty ? "" : "\n" + lines.joined(separator: ",\n") + "\n            ")),
-                        forward: { \(given) throws(JSON.Error) in Self(parameters: \(nested)) },
-                        backward: { (\(taken)) throws(JSON.Error) in \(read.count == 1 ? read[0] : "(\(read.joined(separator: ", ")))") }
+                        upstream: JSON.Object(
+            \(lines.joined(separator: ",\n"))
+                        ),
+                        forward: { values throws(JSON.Error) in Self(parameters: \(nested)) },
+                        backward: { (value: borrowing Self) throws(JSON.Error) in \(read.count == 1 ? read[0] : "(\(read.joined(separator: ", ")))") }
                     )
                 }
             }

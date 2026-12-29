@@ -280,6 +280,52 @@ import Testing
         #expect(counted.first?.files["Routes Tests"]?.contains("Shop.Orders.reply\", expected: 1)") == true)
     }
 
+    @Test(arguments: ["XML.Coder(XML.Member(XML.Tag(\"A\"), Shop.A.markup, within: body))", "XML.Coder(\n            XML.Member(\n                XML.Tag(\"A\"), Shop.A.markup, within: body))"])
+    func `a reply in an envelope has one count, on one line or on several`(coder: String) {
+        let text = """
+            extension Shop.Orders: HTTP.Operation {
+                public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<Shop.A>, Shop.Failure.Refusal> {
+                    .init(HTTP.Reply.XML(\(coder), as: envelope), or: Shop.Failure.refusal)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        #expect(counted.first?.files["Routes Tests"]?.contains("Shop.Orders.reply\", expected: 8)") == true)
+    }
+
+    @Test(arguments: [
+        ("XML.Coder(XML.Member(XML.Tag(\"A\"), Shop.A.markup)", "Self.record(\"Shop.Orders.reply\", expected: 5)"),
+        ("Shop.A.coder, within: body", "Self.record(\"Shop.Orders.reply\", expected: 5)"),
+        ("Shop.A.coder", nil),
+    ])
+    func `a reply in XML counts its envelope and its coder, and one that states neither allocates nothing`(coder: String, expected: String?) throws {
+        let text = """
+            extension Shop.Orders: HTTP.Operation {
+                public static var reply: HTTP.Reply.Answer<HTTP.Reply.XML<Shop.A>, Shop.Failure.Refusal> {
+                    .init(HTTP.Reply.XML(\(coder), as: envelope), or: Shop.Failure.refusal)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        let written = try #require(counted.first?.files["Routes Tests"])
+        if let expected { #expect(written.contains(expected)) } else { #expect(!written.contains("Shop.Orders.reply")) }
+    }
+
+    @Test
+    func `a type whose conformances stand on the next lines is counted by its name`() {
+        let text = """
+            extension Shop.Orders:
+                HTTP.Operation, Sendable
+            {
+                public static var reply: HTTP.Reply.Answer<HTTP.Reply.Octets, Shop.Failure.Refusal> {
+                    .init(HTTP.Reply.Octets(type: "application", subtype: "vnd.apache.arrow.stream"), or: Shop.Failure.refusal)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        #expect(counted.first?.files["Routes Tests"]?.contains("Self.record(\"Shop.Orders.reply\", expected: 1)") == true)
+    }
+
     @Test(arguments: [
         (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "merge-patch+json")"#, 3),
         (#"HTTP.Body.json(Shop.Order.self, type: "application", subtype: "vnd.shop+json")"#, 2),
@@ -340,6 +386,27 @@ import Testing
         #expect(counted.contains("Self.record(\"Shop.Indirect.Codec.parse(_:)\", expected: 1)"))
         #expect(counted.contains("let joined: Shop.Joined<Swift.Int64> = [1, 2]"))
         #expect(counted.contains("Self.record(\"Shop.Joined.Fields.serialize(_:into:)\", expected: 0)"))
+    }
+
+    @Test
+    func `a type under a namespace with a space in a word is counted by its whole name`() throws {
+        let text = """
+            extension Shop.`Key Vault` {
+                public struct Indirect<Value: Hashable & Sendable & JSON.Coded>: Hashable, Sendable, JSON.Coded {
+                    private var storage: [Value]
+
+                    public init(_ value: Value) { storage = [value] }
+                }
+            }
+
+            extension Shop.`Key Vault`.Indirect.Codec {
+                public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Shop.`Key Vault`.Indirect<Value> { .init(try Value.coder.parse(&input)) }
+            }
+            """
+        let modules = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Joined": text])])
+        let counted = try #require(modules.first?.files["Routes Tests"])
+        #expect(counted.contains("Benchmark.consume(Shop.`Key Vault`.Indirect<Swift.Int64>(1))"))
+        #expect(counted.contains("Self.record(\"Shop.`Key Vault`.Indirect.Codec.parse(_:)\", expected: 1)"))
     }
 
     @Test

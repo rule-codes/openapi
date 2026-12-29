@@ -44,5 +44,28 @@
             }
             #expect(try Self.text("Fixtures/Library/graphql.md") == output.documentation)
         }
+
+        @Test
+        func `a refused status is written and read, and a failure of the connection has no reply`() throws {
+            var reply = HTTP.Router.Response(status: .ok, content: [])
+            try Library.Failure.refusal.serialize(.refused(.badGateway), into: &reply)
+            #expect(reply.status == .badGateway)
+            #expect(try Library.Failure.refusal.parse(&reply) == .refused(.badGateway))
+            #expect(reply.content == nil)
+            for failure in [Library.Failure.unreachable(HTTP.Router.Error.mismatch), .unreadable(.mismatch)] {
+                #expect(throws: HTTP.Router.Error.unprintable) { try Library.Failure.refusal.serialize(failure, into: &reply) }
+            }
+            #expect(Library.Failure.unreachable(HTTP.Router.Error.mismatch) == .unreachable)
+            #expect(Library.Failure.unreadable(.mismatch) == .unreadable)
+            reply.status = .ok
+            #expect(throws: HTTP.Router.Error.mismatch) { try Library.Failure.refusal.parse(&reply) }
+        }
+
+        @Test
+        func `the stub reads a body that is JSON, and no other`() throws {
+            #expect(try Library.Path.body(of: [Byte](utf8: "[1]")) == [1])
+            #expect(throws: Library.Failure.unreachable) { try Library.Path.body(of: [Byte](utf8: "[")) }
+            #expect(throws: Library.Failure.unreachable) { try Library.Path.body(of: nil) }
+        }
     }
 #endif

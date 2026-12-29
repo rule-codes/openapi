@@ -68,7 +68,8 @@ extension OpenAPI.Generator.Queries {
                 schemas.append((key(type.name), schema.value))
 
             case .input(let inputs): schemas.append((key(type.name), input(type, inputs)))
-            case .object, .interface, .union, .enumeration: schemas.append((key(type.name), Self.object([:])))
+            case .object, .interface: schemas.append((key(type.name), plain(type)))
+            case .union, .enumeration: schemas.append((key(type.name), Self.object([:])))
             }
         }
         let request = Self.object([
@@ -127,6 +128,16 @@ extension OpenAPI.Generator.Queries {
         return Self.object(["oneOf": Self.list(members)])
     }
 
+    private func plain(_ type: GraphQL.Definition.Named) -> Value {
+        let named = profile.formats[key(type.name)]?.names ?? []
+        let fields = type.fields.filter { named.contains($0.name) && !isComposite($0.type) }
+        guard !fields.isEmpty else { return Self.object([:]) }
+        return Self.object([
+            "type": "object",
+            "properties": .object(IETF.RFC.`8259`.Object(fields.map { (key: $0.name, value: value(whole: $0.type)) })),
+        ])
+    }
+
     private func record(_ inputs: [GraphQL.Definition.Input]) -> Value {
         Self.object([
             "type": "object",
@@ -182,11 +193,12 @@ extension OpenAPI.Generator.Queries {
             case .object, .interface, .union: names[type.name] = types.claim(key(type.name))
 
             case .enumeration:
-                let name = types.claim(key(type.name))
-                names[type.name] = name
-                types.schemas.formats.append(
-                    OpenAPI.Generator.Format(name: Self.form(type.name), value: "\(profile.namespace).\(name)", modules: nil, isOwn: true)
-                )
+                if let name = types.claim(key(type.name)) {
+                    names[type.name] = name
+                    types.schemas.formats.append(
+                        OpenAPI.Generator.Format(name: Self.form(type.name), value: "\(profile.namespace).\(name)", modules: nil, isOwn: true)
+                    )
+                }
             }
         }
     }
@@ -199,7 +211,7 @@ extension OpenAPI.Generator.Queries {
 
             case .enumeration(let cases):
                 if let name = names[type.name] {
-                    let text = types.enumeration(name, cases.map(\.name), in: profile.namespace, .json)
+                    let text = types.enumeration(name, cases.map(\.name), [:], in: profile.namespace, .json)
                     files["Types.\(name)"] = "extension \(profile.namespace) {\n\(text)}\n" + types.drain()
                 }
 
@@ -219,9 +231,17 @@ extension OpenAPI.Generator.Queries {
     }
 
     private func type(of reference: GraphQL.Reference, at name: String, _ types: inout Types) throws(OpenAPI.Error) -> String {
+        try type(of: reference, as: try JSON_Schema(value(whole: reference), at: JSON_Schema.Location([name])), at: name, &types)
+    }
+
+    private func type(
+        of reference: GraphQL.Reference,
+        as schema: JSON_Schema,
+        at name: String,
+        _ types: inout Types
+    ) throws(OpenAPI.Error) -> String {
         var body: [String] = []
         var used: Set<String> = []
-        let schema = try JSON_Schema(value(whole: reference), at: JSON_Schema.Location([name]))
         let type = try types.type(schema, named: name, in: profile.namespace, .json, &body, &used)
         return reference.isRequired ? type : "\(type)?"
     }
@@ -245,6 +265,18 @@ extension OpenAPI.Generator.Queries {
     }
 
     private func isComposite(_ type: GraphQL.Reference) -> Bool { schema[type.name]?.isComposite == true }
+
+    private func result(
+        _ field: GraphQL.Definition.Field,
+        of type: GraphQL.Definition.Named,
+        _ types: inout Types
+    ) throws(OpenAPI.Error) -> String {
+        guard profile.formats[key(type.name)]?[field.name] != nil,
+            let holder = types.schemas.document.components?.schemas?[key(type.name)],
+            let schema = OpenAPI.Generator.Shape(holder).properties[field.name]
+        else { return try self.type(of: field.type, at: field.name, &types) }
+        return try self.type(of: field.type, as: schema, at: field.name, &types)
+    }
 
     private mutating func fields(of type: GraphQL.Definition.Named, _ name: String, _ types: inout Types) throws(OpenAPI.Error) -> [Field] {
         let cases = type.fields.map { Types.Case(key: $0.name, name: types.spelled($0.name)) }
@@ -273,7 +305,7 @@ extension OpenAPI.Generator.Queries {
                     name: Name.escaped(given),
                     object: object,
                     parameters: parameters,
-                    result: object == nil ? try self.type(of: field.type, at: field.name, &types) : Self.wrapped("Value", as: field.type),
+                    result: object == nil ? try self.result(field, of: type, &types) : Self.wrapped("Value", as: field.type),
                     value: Self.reading(field.type)
                 )
             )

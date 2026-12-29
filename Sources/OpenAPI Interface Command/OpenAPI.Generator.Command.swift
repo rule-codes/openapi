@@ -27,7 +27,7 @@
                     profile: a JSON object with the namespace of the package and, where wanted, the root of the paths it takes (with outside, the beginnings of further paths it takes under all their words), \
                     the spelling of its paths (the separator that splits a path word, as in chat.postMessage, and the ending \
                     that is dropped, as in .json), other names for operations (by method and path), steps (by the path up to \
-                    their parameter) and types (by the vendor's name of the schema), and values: by schema and property, the \
+                    their parameter) and types (by the vendor's name of the schema), prefixes (another beginning for the names of the schemas that share one), and values: by schema and property, the \
                     values that tell a member of a union where the description does not say them; formats: by schema and property, \
                     the format of a property the description states only in prose, or text where the format it states is wrong; further descriptions whose \
                     paths and components are joined to the first (also); corrections merged into the description, where \

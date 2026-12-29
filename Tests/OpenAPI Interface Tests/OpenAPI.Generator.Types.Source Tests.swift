@@ -114,6 +114,51 @@ extension `OpenAPI.Generator.Types.Source Tests` {
     }
 
     @Test
+    func `a title without a letter names nothing`() throws {
+        #expect(try Self.names([Self.object(#""a": {"type": "string"}"#, title: "!!!"), Self.object(#""b": {"type": "string"}"#)]) == ["a", "b"])
+    }
+
+    @Test
+    func `the fixed value with the most words tells members apart, unless the discriminator names another`() throws {
+        let members = [("a", "p"), ("b", "q"), ("c", "q")].map { kind, group in
+            Self.object(#""group": {"type": "string", "enum": ["\#(group)"]}, "kind": {"type": "string", "enum": ["\#(kind)"]}"#, required: ["kind"])
+        }
+        #expect(try Self.names(members) == ["a", "b", "c"])
+        let output = try Shop.output(
+            paths: ##"{"/items": {"get": \##(Shop.operation(reply: ##"{"$ref": "#/components/schemas/Item"}"##))}}"##,
+            schemas: #"{"Item": {"oneOf": [\#(members.joined(separator: ", "))], "discriminator": {"propertyName": "group"}}}"#
+        )
+        #expect((output.record.cases["Shop.Item"] ?? [:]).map(\.element) == ["p", "q", "q2"])
+    }
+
+    @Test
+    func `the schema that only one member extends names it, else the first it extends`() throws {
+        let rule = ##"{"$ref": "#/components/schemas/Rule"}"##
+        let limit = ##"{"$ref": "#/components/schemas/Limit"}"##
+        let members = [
+            #"{"allOf": [\#(rule), \#(limit), \#(Self.object(#""a": {"type": "string"}"#))]}"#, #"{"allOf": [\#(rule), \#(Self.object(#""b": {"type": "string"}"#))]}"#,
+        ]
+        #expect(try Self.names(members) == ["limit", "rule"])
+    }
+
+    @Test
+    func `a member does not take the name that another has`() throws {
+        let members = [
+            ##"{"$ref": "#/components/schemas/Rule"}"##, Self.object(#""b": {"type": "string"}"#, title: "rule"),
+            Self.object(#""b": {"type": "string"}, "c": {"type": "string"}"#, title: "Limit"),
+        ]
+        #expect(try Self.names(members) == ["rule", "rule2", "limit"])
+    }
+
+    @Test
+    func `of plain values that are alike only those with a title are named by it`() throws {
+        let members = [
+            #"{"type": "string", "title": "Name"}"#, #"{"type": "string"}"#, #"{"type": "string", "maxLength": 2}"#, #"{"type": "string", "title": "Name", "maxLength": 3}"#,
+        ]
+        #expect(try Self.names(members) == ["name", "text", "text2", "text3"])
+    }
+
+    @Test
     func `a member added at the end changes no other name`() throws {
         let unions = [
             [Self.fixed("a", title: "Open"), Self.fixed("b")],

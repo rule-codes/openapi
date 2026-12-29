@@ -35,9 +35,10 @@
         mutating func add(attribute name: String, _ schema: Object, isRequired: Bool) {
             guard holds(name) else { return add(name, schema, isRequired: isRequired) }
             var schema = schema
-            var markup = schema["xml"]?.object ?? Object()
-            if markup["name"] == nil { markup["name"] = .string(name) }
-            schema["xml"] = .object(markup)
+            if var markup = schema["xml"]?.object {
+                markup["name"] = .string(name)
+                schema["xml"] = .object(markup)
+            }
             add(name + "Attribute", schema, isRequired: isRequired)
         }
 

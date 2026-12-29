@@ -5,10 +5,16 @@
     "service": "DepotService",
     "port": "DepotSoap",
     "formats": {"BarcodeType": "gtin"},
+    "omitted": ["Trace"],
     "parameters": [
       {"name": "X-Depot-Site", "in": "header", "required": true, "schema": {"type": "string"}},
       {"name": "call", "in": "query", "required": true, "schema": {"type": "string", "const": "{operation}"}}
     ]
+  },
+  "deprecations": {
+    "ItemType": {"Kept": "Use Part."},
+    "ConditionType": {"Used": "Removed on 1 March 2030."},
+    "AddItemRequestType": {"Item": "Use the batch call."}
   },
   "formatTypes": {
     "gtin": {

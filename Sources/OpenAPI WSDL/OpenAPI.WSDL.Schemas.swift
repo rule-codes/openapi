@@ -21,9 +21,19 @@
 
             private(set) var unread: [Unread] = []
 
-            private var waiting: [Component] = []
+            private var waiting: [(name: String, definition: Definition)] = []
 
             private var reached: Set<Component> = []
+        }
+    }
+
+    extension OpenAPI.WSDL.Schemas {
+
+        private enum Definition {
+
+            case simple(OpenAPI.WSDL.Index.Held<W3C.XML.Schema.`2`.SimpleType>, within: QName)
+
+            case complex(W3C.XML.Schema.`1`.ComplexType, in: W3C.XML.Schema.`1`.Schema)
         }
     }
 
@@ -54,6 +64,9 @@
             }
             for schema in index.schemas {
                 for type in schema.complexTypes {
+                    if let name = type.name { give(.type(QName(namespace: schema.target, local: name)), name) }
+                }
+                for type in schema.simpleTypes where !type.enumeration.isEmpty {
                     if let name = type.name { give(.type(QName(namespace: schema.target, local: name)), name) }
                 }
             }
@@ -141,29 +154,33 @@
         mutating func element(_ name: QName) throws(OpenAPI.WSDL.Error) -> Object {
             guard let held = index.elements[name] else { throw .unresolved(name) }
             if held.component.isAbstract { leave(name.local, .abstract) }
-            if case .complex? = held.component.type { return reference(.element(name)) }
+            if case .complex(let type)? = held.component.type, let given = names[.element(name)] {
+                return reference(.element(name), given, .complex(type, in: held.schema))
+            }
             return try type(held.component.type, in: held.schema)
         }
 
         mutating func type(_ name: QName) throws(OpenAPI.WSDL.Error) -> Object {
             if let datatype = W3C.XML.Schema.`2`.Datatype(name) { return Self.schema(datatype) }
-            if let held = index.simpleTypes[name] { return try simple(held.component, in: held.schema, within: [name]) }
-            guard let held = index.complexTypes[name] else { throw .unresolved(name) }
-            if held.component.isAbstract { leave(name.local, .abstract) }
-            return reference(.type(name))
+            if let held = index.simpleTypes[name] {
+                let written = try simple(held.component, in: held.schema, within: [name])
+                guard written["enum"] != nil, let given = names[.type(name)] else { return written }
+                return reference(.type(name), given, .simple(held, within: name))
+            }
+            let written = try reference(complex: name)
+            if index.complexTypes[name]?.component.isAbstract == true { leave(name.local, .abstract) }
+            return written
         }
 
         mutating func finish() throws(OpenAPI.WSDL.Error) {
             while let next = waiting.popLast() {
-                guard let name = names[next] else { continue }
-                switch next {
-                case .type(let qualified):
-                    guard let held = index.complexTypes[qualified] else { throw .unresolved(qualified) }
-                    written[name] = .object(try complex(held.component, in: held.schema, named: name))
+                switch next.definition {
+                case .simple(let held, let name):
+                    var schema = try simple(held.component, in: held.schema, within: [name])
+                    schema["x-named"] = true
+                    written[next.name] = .object(schema)
 
-                case .element(let qualified):
-                    guard let held = index.elements[qualified], case .complex(let type)? = held.component.type else { throw .unresolved(qualified) }
-                    written[name] = .object(try complex(type, in: held.schema, named: name))
+                case .complex(let type, let schema): written[next.name] = .object(try complex(type, in: schema, named: next.name))
                 }
             }
             for (type, _) in formats where !index.simpleTypes.keys.contains(where: { $0.local == type }) { throw .format(type) }
@@ -183,14 +200,19 @@
             if !unread.contains(left) { unread.append(left) }
         }
 
-        private mutating func reference(_ component: Component) -> Object {
-            if reached.insert(component).inserted { waiting.append(component) }
+        private mutating func reference(complex name: QName) throws(OpenAPI.WSDL.Error) -> Object {
+            guard let held = index.complexTypes[name], let given = names[.type(name)] else { throw .unresolved(name) }
+            return reference(.type(name), given, .complex(held.component, in: held.schema))
+        }
+
+        private mutating func reference(_ component: Component, _ name: String, _ definition: Definition) -> Object {
+            if reached.insert(component).inserted { waiting.append((name, definition)) }
             var schema = Object()
-            schema["$ref"] = .string("#/components/schemas/\(names[component] ?? "")")
+            schema["$ref"] = .string("#/components/schemas/\(name)")
             return schema
         }
 
-        private mutating func type(_ definition: W3C.XML.Schema.`1`.TypeDefinition?, in schema: Int) throws(OpenAPI.WSDL.Error) -> Object {
+        private mutating func type(_ definition: W3C.XML.Schema.`1`.TypeDefinition?, in schema: W3C.XML.Schema.`1`.Schema) throws(OpenAPI.WSDL.Error) -> Object {
             switch definition {
             case nil: Object()
             case .named(let name)?: try type(name)
@@ -234,7 +256,7 @@
 
         private func simple(
             _ type: W3C.XML.Schema.`2`.SimpleType,
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             within seen: Set<QName>
         ) throws(OpenAPI.WSDL.Error) -> Object {
             if let format = type.name.flatMap({ formats[$0] }) { return Self.schema("string", format) }
@@ -266,7 +288,7 @@
 
         private mutating func complex(
             _ type: W3C.XML.Schema.`1`.ComplexType,
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             named name: String
         ) throws(OpenAPI.WSDL.Error) -> Object {
             if type.isMixed { leave(name, .mixed) }
@@ -293,8 +315,7 @@
             }
             try add(type.attributes, in: schema, to: &fields, within: [])
             guard let base else { return fields.object }
-            guard index.complexTypes[base] != nil else { throw .unresolved(base) }
-            var parts: [IETF.RFC.`8259`.Value] = [.object(reference(.type(base)))]
+            var parts: [IETF.RFC.`8259`.Value] = [.object(try reference(complex: base))]
             if !fields.isEmpty { parts.append(.object(fields.object)) }
             var written = Object()
             written["allOf"] = .array(.init(parts))
@@ -310,7 +331,7 @@
 
         private mutating func add(
             _ particle: W3C.XML.Schema.`1`.Particle,
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             to fields: inout Fields,
             isOptional: Bool = false,
             isRepeated: Bool = false,
@@ -320,8 +341,8 @@
             case .any: return
 
             case .element(let element, let occurrence):
-                let isQualified = element.form ?? index.schemas[schema].elementForm == .qualified
-                let name = QName(namespace: isQualified ? index.schemas[schema].target : nil, local: element.name)
+                let isQualified = element.form ?? schema.elementForm == .qualified
+                let name = QName(namespace: isQualified ? schema.target : nil, local: element.name)
                 let written = try type(element.type, in: schema)
                 add(written, name, occurrence, to: &fields, isOptional: isOptional || element.isNillable, isRepeated: isRepeated)
 
@@ -366,8 +387,8 @@
         ) {
             if occurrence.maximum == 0 { return }
             var schema = schema
-            if let prefixes, let namespace = name.namespace?.value {
-                schema["xml"] = ["prefix": .string(prefixes[namespace] ?? "n0"), "namespace": .string(namespace)]
+            if let namespace = name.namespace?.value, let prefix = prefixes?[namespace] {
+                schema["xml"] = ["prefix": .string(prefix), "namespace": .string(namespace)]
             }
             let isList = isRepeated || occurrence.isRepeated
             fields.add(name.local, isList ? Fields.list(schema) : schema, isRequired: !isOptional && !occurrence.isOptional)
@@ -382,7 +403,7 @@
 
         private mutating func add(
             _ items: [W3C.XML.Schema.`1`.Attribute.Item],
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             to fields: inout Fields,
             within seen: Set<QName>
         ) throws(OpenAPI.WSDL.Error) {
@@ -393,7 +414,7 @@
                 case .attribute(let attribute):
                     guard attribute.use != .prohibited else { continue }
                     var markup: Object = ["attribute": true]
-                    if attribute.form ?? index.schemas[schema].attributeForm == .qualified, let namespace = index.schemas[schema].target?.value {
+                    if attribute.form ?? schema.attributeForm == .qualified, let namespace = schema.target?.value {
                         markup["prefix"] = .string(prefix(of: namespace))
                         markup["namespace"] = .string(namespace)
                     }
@@ -426,7 +447,7 @@
 
         private mutating func add(
             _ attribute: W3C.XML.Schema.`1`.Attribute,
-            in schema: Int,
+            in schema: W3C.XML.Schema.`1`.Schema,
             _ markup: Object,
             isRequired: Bool,
             to fields: inout Fields

@@ -20,6 +20,24 @@ extension `OpenAPI Interface Tests` {
         return try OpenAPI.Generator(document, profile: profile, record: record).output()
     }
 
+    static func item(_ schemas: String, as media: String = "application/json") throws -> String {
+        let content = ##"{"\##(media)": {"schema": {"$ref": "#/components/schemas/Item"}}}"##
+        let paths = #"{"/item": {"get": {"responses": {"200": {"description": "", "content": \#(content)}}}}}"#
+        return try #require(try output(paths: paths, schemas: schemas).types["Types.Item"])
+    }
+
+    static func request(
+        _ schema: String,
+        as media: String = "application/x-www-form-urlencoded",
+        style: String? = nil,
+        schemas: String = "{}"
+    ) throws -> String {
+        let stated = style.map { #", "x-style": "\#($0)""# } ?? ""
+        let content = #"{"\#(media)": {"schema": \#(schema)\#(stated)}}"#
+        let paths = #"{"/item": {"post": {"requestBody": {"required": true, "content": \#(content)}, "responses": {}}}}"#
+        return try #require(try output(paths: paths, schemas: schemas).contracts["API.Item"])
+    }
+
     static func operation(reply schema: String? = nil, _ rest: String = "") -> String {
         let content = schema.map { ", \"content\": {\"application/json\": {\"schema\": \($0)}}" } ?? ""
         return "{\(rest)\"responses\": {\"200\": {\"description\": \"\"\(content)}}}"

@@ -125,6 +125,20 @@ extension `OpenAPI.Generator.Offer Tests` {
 extension `OpenAPI.Generator.Offer Tests` {
 
     @Test
+    func `the arguments of a call without parameters take the coder their module has`() throws {
+        let output = try Shop.output(paths: #"{"/notes": {"delete": {"responses": {}}}}"#, profile: .init(namespace: "Shop", arguments: true))
+        let text = try #require(output.modules().last { $0.name == "Shop Arguments" }).files.map(\.element).joined()
+
+        #expect(text.contains("\nextension Shop.API.Notes.Delete.Input: JSON.Coded {}\n"), "\(text)")
+        #expect(!text.contains("JSON.Object("), "\(text)")
+        #expect(
+            text.split(separator: "\n").filter { $0.contains("import ") && !$0.hasPrefix("@") }
+                == ["import HTTP_Router_Arguments", "public import JSON", "public import Shop"],
+            "\(text)"
+        )
+    }
+
+    @Test
     func `a number of a call's address imports no module, for Swift has its type`() throws {
         let get = #"{"parameters": [\#(Self.required("id", in: "path", #"{"type": "integer", "format": "int64"}"#))], "responses": {}}"#
         let output = try Shop.output(paths: #"{"/notes/{id}": {"get": \#(get)}}"#, profile: .init(namespace: "Shop", arguments: true))

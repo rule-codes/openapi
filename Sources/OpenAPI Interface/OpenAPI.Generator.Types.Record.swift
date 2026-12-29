@@ -39,6 +39,7 @@ extension OpenAPI.Generator.Types {
             if !encoding.isWritten, let constant = field.constant, !shape.required.contains(field.key) {
                 text += "        @Absent(\(field.type).\(constant))\n"
             }
+            if encoding.isWritten, let reason = field.deprecation { text += "        \(Self.mark(reason))\n" }
             let binding = field.constant == nil ? "var" : "let"
             text += "        public \(binding) \(Name.escaped(field.name)): \(field.type)\(field.optional ? "?" : "")\n"
         }
@@ -50,20 +51,25 @@ extension OpenAPI.Generator.Types {
                 isSensitive: field.isSensitive
             )
         }
-        text += try initializer(parameters, of: shape)
+        text += try initializer(parameters, of: shape, isDeprecated: encoding.isWritten && fields.contains { $0.deprecation != nil })
         for field in fields {
             if let constant = field.constant { text += "            self.\(Name.escaped(field.name)) = .\(constant)\n" }
         }
         text += "        }\n"
-        if fields.contains(where: { $0.constant != nil }) { text += Self.reading(fields) }
+        if fields.contains(where: { $0.constant != nil }) { text += Self.reading(fields, encoding) }
         text += "    }\n"
         hoist((encoding.isWritten ? [try coding(fields, of: shape, encoding)] : []) + body, into: full)
         conceal(parameters, in: full)
         return Record(text: text, parameters: parameters, fields: fields)
     }
 
-    private mutating func initializer(_ parameters: [Parameter], of shape: Shape) throws(OpenAPI.Error) -> String {
+    static let silence = "@diagnose(DeprecatedDeclaration, as: ignored)"
+
+    private static func mark(_ reason: String) -> String { "@available(*, deprecated, message: \(Name.literal(reason)))" }
+
+    private mutating func initializer(_ parameters: [Parameter], of shape: Shape, isDeprecated: Bool = false) throws(OpenAPI.Error) -> String {
         var text = try sizes.isLarge(shape, in: owner, &loops, &schemas) ? "\n        @inline(never)\n" : "\n"
+        if isDeprecated { text += "        \(Self.silence)\n" }
         text += "        public init(" + parameters.map(\.declaration).joined(separator: ", ") + ") {\n"
         for parameter in parameters { text += "            \(parameter.assignment)\n" }
         return text
@@ -113,7 +119,16 @@ extension OpenAPI.Generator.Types {
             }
             let nullable = try schemas.nullable(schema)
             let optional = nullable || !shape.required.contains(key)
-            fields.append(Field(key: key, name: name, type: type, optional: optional, isSensitive: shape.isSensitive || isSensitive))
+            fields.append(
+                Field(
+                    key: key,
+                    name: name,
+                    type: type,
+                    optional: optional,
+                    isSensitive: shape.isSensitive || isSensitive,
+                    deprecation: Shape(schema).deprecation
+                )
+            )
         }
         let keepsRest = encoding == .xml ? try holdsRest(shape) : !encoding.isWritten
         if keepsRest, let value = shape.additional, value != .boolean(false) {
@@ -141,9 +156,10 @@ extension OpenAPI.Generator.Types {
 
     func spelled(_ key: String) -> String { profile.properties[key] ?? Name(key).property }
 
-    private static func reading(_ fields: [OpenAPI.Generator.Types.Field]) -> String {
+    private static func reading(_ fields: [OpenAPI.Generator.Types.Field], _ encoding: Encoding) -> String {
         let parameters = fields.map { Parameter(label: Name.escaped($0.name), type: $0.type + ($0.optional ? "?" : "")) }
-        var text = "\n        private init(\(parameters.map(\.declaration).joined(separator: ", "))) {\n"
+        let silence = encoding.isWritten && fields.contains { $0.deprecation != nil } ? "        \(Self.silence)\n" : ""
+        var text = "\n\(silence)        private init(\(parameters.map(\.declaration).joined(separator: ", "))) {\n"
         for parameter in parameters { text += "            \(parameter.assignment)\n" }
         return text + "        }\n"
     }
@@ -161,7 +177,7 @@ extension OpenAPI.Generator.Types {
         let name = Self.fresh(Name(key).type, in: full, encoding, &used)
         declare(name, in: full)
         let type = "\(full).\(name)"
-        let given = named([Case(key: text, name: Name(text).property)], of: type, avoiding: Name.Clash.cases(encoding)).first ?? text
+        let given = named(Case(key: text, name: Name(text).property), of: type, avoiding: Name.Clash.cases(encoding))
         let label = Name.escaped(given)
         if value.string != nil {
             let raw = given == text ? "" : " = \(Name.literal(text))"
@@ -198,7 +214,7 @@ extension OpenAPI.Generator.Types {
         let filedNames = Set(files.map(\.name))
         rest.required.removeAll(where: filedNames.contains)
         let values = try record("Values", rest, in: full, encoding, json: json.filter(\.value).mapValues { _ in "\(space).Encoded" })
-        var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(["values", "files", "partName", "sent"])
+        var labels = Set(values.parameters.map { $0.label.substituting("`", with: "") }).union(["values", "files", "partName", "sent"])
         let parts = files.map { file in
             let name = Name.Free(reserved: labels)(spelled(file.name))
             labels.insert(name)
@@ -311,7 +327,7 @@ extension OpenAPI.Generator.Types {
         let values = try record("Values", exact, in: full, encoding, json: json)
         let wrapped = Set(values.fields.filter { json[$0.key] != nil }.map { Name.escaped($0.name) })
         let own = ["values", "prefixed", "names", "lists", "prefixes"]
-        var labels = Set(values.parameters.map { $0.label.replacing("`", with: "") }).union(own)
+        var labels = Set(values.parameters.map { $0.label.substituting("`", with: "") }).union(own)
         let fields = prefixes.map { prefix in
             let family = prefix + "*"
             keys.insert(family)
@@ -367,7 +383,13 @@ extension OpenAPI.Generator.Types {
         }
     }
 
-    mutating func enumeration(_ name: String, _ values: [String], in holder: String, _ encoding: Encoding) -> String {
+    mutating func enumeration(
+        _ name: String,
+        _ values: [String],
+        _ deprecations: [String: String],
+        in holder: String,
+        _ encoding: Encoding
+    ) -> String {
         declare(name, in: holder)
         let full = "\(holder).\(name)"
         let keepsOther = encoding.keepsOther && record.cases[full]?.contains { $0.element == "other" } == false
@@ -383,13 +405,18 @@ extension OpenAPI.Generator.Types {
         }
         let other = Name.Free(reserved: Set(names))("other")
         var text = "    public enum \(name): \(encoding.conformances), RawRepresentable, CustomStringConvertible {\n"
-        for (name, _) in cases { text += "        case \(Name.escaped(name))\n" }
+        let marks = encoding.isWritten ? deprecations : [:]
+        for (name, value) in cases {
+            if let reason = marks[value] { text += "        \(Self.mark(reason))\n" }
+            text += "        case \(Name.escaped(name))\n"
+        }
+        let silence = values.contains { marks[$0] != nil } ? "    \(Self.silence)\n" : ""
         text += "        case \(other)(String)\n    }\n"
-        var members = "    public init(rawValue: String) {\n        self =\n            switch rawValue {\n"
+        var members = silence + "    public init(rawValue: String) {\n        self =\n            switch rawValue {\n"
         for (name, value) in cases { members += "            case \(Name.literal(value)): .\(Name.escaped(name))\n" }
         members += "            default: .\(other)(rawValue)\n            }\n    }\n\n"
         members += "    public var rawValue: String { description }\n\n"
-        members += "    public var description: String {\n        switch self {\n"
+        members += silence + "    public var description: String {\n        switch self {\n"
         for (name, value) in cases { members += "        case .\(Name.escaped(name)): \(Name.literal(value))\n" }
         members += "        case .\(other)(let value): value\n        }\n    }\n"
         hoist([members], into: full)
