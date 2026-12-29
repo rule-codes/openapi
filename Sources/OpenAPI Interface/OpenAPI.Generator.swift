@@ -181,3 +181,6 @@ extension OpenAPI.Generator {
         return described
     }
 }
+
+extension OpenAPI.Generator: Swift.Equatable {}
+extension OpenAPI.Generator: Swift.Hashable {}

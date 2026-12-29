@@ -71,4 +71,7 @@
             }
         }
     }
+
+    extension OpenAPI.Generator.Command: Swift.Equatable {}
+    extension OpenAPI.Generator.Command: Swift.Hashable {}
 #endif
