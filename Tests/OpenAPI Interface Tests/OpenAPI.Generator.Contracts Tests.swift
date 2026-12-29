@@ -38,6 +38,22 @@ extension `OpenAPI.Generator.Contracts Tests` {
         #expect(text.contains(#".minimum(1, "ids") { $0.ids?.count }"#))
     }
 
+    @Test(arguments: [
+        (#""schema": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "explode": false"#, "$0.ids?.elements.count"),
+        (#""content": {"application/json": {"schema": {"type": "array", "minItems": 1, "items": {"type": "string"}}}}"#, "$0.ids?.value.count"),
+        (#""required": true, "schema": {"type": "array", "minItems": 1, "items": {"type": "string"}}"#, "$0.ids.count"),
+    ])
+    func `the minimum of a query list is asked where its type holds the items`(rest: String, count: String) throws {
+        let text = try Self.call("get", "/posts", [#"{"name": "ids", "in": "query", \#(rest)}"#])
+
+        #expect(text.contains(#".minimum(1, "ids") { \#(count) }"#))
+    }
+
+    @Test(arguments: [#"{"type": "object", "additionalProperties": {"type": "string"}}"#, #"{"type": "string"}"#])
+    func `a query value that is no list has no minimum`(schema: String) throws {
+        #expect(try !Self.call("delete", "/posts", [Self.asked("ids", schema)]).contains(".minimum("))
+    }
+
     @Test(arguments: ["get", "post"])
     func `a query list without a minimum may be empty on another call`(method: String) throws {
         let text = try Self.call(method, "/posts", [Self.asked("ids", Self.list)])

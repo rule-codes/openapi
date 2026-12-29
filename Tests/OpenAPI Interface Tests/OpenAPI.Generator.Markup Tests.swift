@@ -66,6 +66,17 @@ extension `OpenAPI.Generator.Markup Tests` {
     }
 
     @Test
+    func `entries without stated names are named key and value`() throws {
+        let labels = #"{"type": "object", "additionalProperties": {"type": "string"}, "xml": {"x-entries": {"name": "entry"}}}"#
+        let output = try Shop.output(
+            paths: #"{"/grant": {"get": \#(Self.operation(reply: Self.grant))}}"#,
+            schemas: #"{"Grant": {"type": "object", "properties": {"Labels": \#(labels)}}}"#
+        )
+
+        #expect(Self.text(output).contains(#"XML.Member("Labels", XML.Coder.entries("entry", key: "key", value: "value", String.markup))"#))
+    }
+
+    @Test
     func `the members are written in the order of the description`() throws {
         let output = try Shop.output(
             paths: #"{"/grant": {"get": \#(Self.operation(reply: Self.grant))}}"#,

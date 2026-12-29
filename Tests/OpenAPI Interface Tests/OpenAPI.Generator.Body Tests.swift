@@ -108,6 +108,15 @@ extension `OpenAPI.Generator.Body Tests` {
     }
 
     @Test
+    func `beside a body that takes files, a body that states nothing is a call of its own that takes any JSON`() throws {
+        let upload = #"{"type": "object", "properties": {"file": \#(`OpenAPI.Generator.Union Tests`.file)}}"#
+        let output = try Self.output(Self.call(Self.media("multipart/form-data", upload), Self.media("application/json")))
+
+        #expect(output.record.operations["POST /items#Content-Type=application/json"] == "items.createJSON(_:)")
+        #expect(Self.text(output).contains("func createJSON(_ request: JSON) async"))
+    }
+
+    @Test
     func `a second format of a call that is a function takes the name of the format alone`() throws {
         let call = Self.call(Self.media("application/json", Self.named), Self.media("text/csv"))
         let output = try Shop.output(paths: #"{"/items/{id}/cancel": \#(call), "/items/{id}/cancel/note": \#(call)}"#)

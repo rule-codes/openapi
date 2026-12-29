@@ -175,6 +175,54 @@ extension `OpenAPI.Generator.Property Tests` {
         #expect(!coverage.isComplete)
     }
 
+    private static func held(_ word: String) -> String {
+        #"{"schema": {"type": "object", "properties": {"labels": {"type": "string", "properties": {"\#(word)": {"type": "string"}}}}}}"#
+    }
+
+    private static func gaps(_ call: String) throws -> [String] { try Shop.output(paths: #"{"/items": \#(call)}"#).gaps.map(\.description) }
+
+    @Test
+    func `a property without a type is named by its place in the call`() throws {
+        let parameters = #"{"name": "a", "in": "query", "content": {"application/json": \#(Self.held("q"))}}, {"name": "X-A", "in": "header", "content": {"application/json": \#(Self.held("h"))}}"#
+        let replies = """
+            "200": {"description": "", "headers": {"X-B": {"content": {"application/json": \(Self.held("r"))}}},
+                    "content": {"text/event-stream": \(Self.held("s")), "application/json": \(Self.held("one"))}},
+            "201": {"description": "", "content": {"application/json": \(Self.held("two"))}},
+            "202": {"description": "", "content": {"application/json": \(Self.held("one"))}}
+            """
+        let places = [
+            "query.a.labels.q", "header.X-A.labels.h", "reply header.X-B.labels.r", "reply.labels.one", "stream.labels.s", "reply 201.labels.two",
+        ]
+
+        #expect(
+            try Self.gaps(#"{"get": {"parameters": [\#(parameters)], "responses": {\#(replies)}}}"#)
+                == places.map { "property without a type: GET /items \($0)" }
+        )
+    }
+
+    @Test(arguments: [
+        ("application/json", ""), ("application/x-www-form-urlencoded", ""), ("application/x-www-form-urlencoded", #", "x-style": "dotted""#),
+        ("multipart/form-data", ""), ("application/xml", ""),
+    ])
+    func `a property of a body without a type is named in each format`(type: String, style: String) throws {
+        let schema = Self.held("de").replacing(#"{"type": "object""#, with: #"{"xml": {"name": "Item"}, "type": "object""#)
+        let body = #"{"required": true, "content": {"\#(type)": {\#(schema.dropFirst().dropLast())\#(style)}}}"#
+
+        #expect(try Self.gaps(#"{"post": {"requestBody": \#(body), "responses": {}}}"#) == ["property without a type: POST /items request.labels.de"])
+    }
+
+    @Test(arguments: [
+        ("application/json", #"{"type": "array", "items": \#(object)}"#, "request[].labels.de"),
+        ("multipart/related", #"{"type": "object", "properties": {"meta": \#(object), "media": {"type": "string", "format": "binary"}}}"#, "request.labels.de"),
+    ])
+    func `a property of a value or of a root part without a type is named`(type: String, schema: String, place: String) throws {
+        let body = #"{"required": true, "content": {"\#(type)": {"schema": \#(schema)}}}"#
+
+        #expect(try Self.gaps(#"{"post": {"requestBody": \#(body), "responses": {}}}"#) == ["property without a type: POST /items \(place)"])
+    }
+
+    private static let object = #"{"type": "object", "properties": {"labels": {"type": "string", "properties": {"de": {"type": "string"}}}}}"#
+
     @Test
     func `a required property that wraps one schema which may be null is optional`() throws {
         let body = ##"{"type": "object", "required": ["decision"], "properties": {"decision": {"deprecated": true, "allOf": [{"$ref": "#/components/schemas/Decision"}]}}}"##

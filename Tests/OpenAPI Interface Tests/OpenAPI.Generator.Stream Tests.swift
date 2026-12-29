@@ -497,4 +497,14 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(output.record.operations["GET /chat"] == "chat.updateStream()")
         #expect(output.record.operations["POST /chat (stream)"] == "chat.updateStreamValue()")
     }
+
+    @Test
+    func `a property of a message whose schema is only true stays in its value`() throws {
+        let event =
+            #"{"type": "object", "required": ["a"], "additionalProperties": false, "properties": {"a": {"type": "object", "properties": {"x": true, "y": {"type": "string", "x-event": "header"}}}}}"#
+        let content = Self.media("application/vnd.amazon.eventstream", #"{"oneOf": [\#(event)]}"#)
+        let text = Self.text(try Self.output(#"{"/tail": {"get": {"responses": {"200": {"description": "", "content": {\#(content)}}}}}}"#))
+
+        #expect(text.contains(#"HTTP.Reply.Stream { .init(.messages(["a": .init(headers: ["y"])])) }"#))
+    }
 }

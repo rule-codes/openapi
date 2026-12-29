@@ -249,13 +249,15 @@ extension `OpenAPI.Generator.Route Tests` {
         let paths = """
             {"/items?a=1": {"get": \(Self.get())}, "/items?a=1&b=2": {"get": \(Self.get())},
              "/box#one": {"get": \(Self.get())}, "/box#two": {"get": \(Self.get(asked("c", "query")))},
+             "/bag?a=1": {"get": \(Self.get())}, "/bag?a=1#X-A=1": {"get": \(Self.get())}, "/bag?a=1&b=2": {"get": \(Self.get())},
              "/pic#one": {"get": \(Self.get())}, "/pic#two": {"get": {"responses": {"200": {"description": "", "content": {"image/png": {}}}}}}}
             """
         let output = try Shop.output(paths: paths)
 
         #expect(
             output.record.operations.map(\.name) == [
-                "GET /items?a=1&b=2", "GET /items?a=1", "GET /box#two", "GET /box#one", "GET /pic#two", "GET /pic#one",
+                "GET /items?a=1&b=2", "GET /items?a=1", "GET /bag?a=1&b=2", "GET /bag?a=1#X-A=1", "GET /bag?a=1",
+                "GET /box#two", "GET /box#one", "GET /pic#two", "GET /pic#one",
             ]
         )
     }
@@ -270,6 +272,14 @@ extension `OpenAPI.Generator.Route Tests` {
             return
         }
         #expect("\(target)" == "#/components/parameters/None")
+    }
+
+    @Test
+    func `a path that cannot be read is described under its text, and is no call`() throws {
+        let output = try Shop.output(paths: #"{"/items/{id": {"get": {"responses": {}}}, "/items": {"get": {"responses": {}}}}"#)
+
+        #expect(output.described == ["GET /items/{id", "GET /items"])
+        #expect(output.record.operations.map(\.name) == ["GET /items"])
     }
 
     @Test
