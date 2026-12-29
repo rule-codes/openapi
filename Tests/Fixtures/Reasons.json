@@ -103,5 +103,12 @@
     "claim": "safe",
     "reason": "replacing(_:with:) of the standard library takes every pattern and every replacement and has no precondition; the four callers hand over fixed texts that are not empty.",
     "writer": 10090
+  },
+  {
+    "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Shadows.swift OpenAPI.Generator.Shadows.Part.isValue result",
+    "digest": "5f2c27a2bb1af77c",
+    "claim": "unnoticeable",
+    "reason": "Only `init(_:_:)` asks it, to pass over a path without a parameter before it is compared with every other. `path(_:before:)` gives nothing for such a path anyway, since `isFirst` becomes true only at a `.value` of the yielding path: the result is the same for every input, and only the time differs.",
+    "writer": 10140
   }
 ]

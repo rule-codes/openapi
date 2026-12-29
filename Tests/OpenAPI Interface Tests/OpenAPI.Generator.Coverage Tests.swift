@@ -278,6 +278,7 @@ extension `OpenAPI.Generator.Coverage Tests` {
 
         #expect(OpenAPI.Generator.Coverage(output, sources: Shop.all(output)).isComplete)
         #expect(headers(names + prefixes).isEmpty)
+        #expect(headers(names + "    public static var prefixes: [String] { [\"x-m-\"] }\n").isEmpty)
         #expect(headers(names) == ["GET /orders x-m-*"])
         #expect(headers(prefixes) == ["GET /orders x-a"])
         #expect(headers(prefixes + "    public static var names: [String] { [] }\n    public static var lists: [String] { [\"x-a\"] }\n") == ["GET /orders x-a"])

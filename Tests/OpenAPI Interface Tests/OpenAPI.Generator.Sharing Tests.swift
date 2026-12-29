@@ -191,6 +191,9 @@ extension `OpenAPI.Generator.Sharing Tests` {
     @Test
     func `a value that may be anything is no shape`() throws {
         #expect(try Self.names(Self.reply(Self.object(#""a": true"#)), Self.reply(Self.object(#""a": true, "b": {"type": "string"}"#))).isEmpty)
+
+        let any = #""a": {"anyOf": [true, {"type": "array", "items": {"type": "string"}}, {"type": "string"}]}"#
+        #expect(try Self.names(Self.reply(Self.object(any)), Self.reply(Self.object(any + #", "b": {"type": "string"}"#))).isEmpty)
     }
 
     @Test
