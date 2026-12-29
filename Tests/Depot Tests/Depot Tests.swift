@@ -183,6 +183,9 @@
             #expect(reply.status == .internalServerError)
             #expect(try Depot.Failure.refusal.parse(&reply) == fault)
             #expect(try Depot.Failure.refusal.parse(&reply) == .refused(.internalServerError))
+            #expect(throws: HTTP.Router.Error.unprintable) {
+                try Depot.Failure.refusal.serialize(.fault(.init(code: "\u{1}", reason: "No")), into: &reply)
+            }
             reply.content = [Byte](utf8: Self.envelope("<Other/>"))
             #expect(try Depot.Failure.refusal.parse(&reply) == .refused(.internalServerError))
         }

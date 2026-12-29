@@ -390,8 +390,8 @@
             if let namespace = name.namespace?.value, let prefix = prefixes?[namespace] {
                 schema["xml"] = ["prefix": .string(prefix), "namespace": .string(namespace)]
             }
-            let isList = isRepeated || occurrence.isRepeated
-            fields.add(name.local, isList ? Fields.list(schema) : schema, isRequired: !isOptional && !occurrence.isOptional)
+            if isRepeated || occurrence.isRepeated { schema = Fields.list(schema) }
+            fields.add(name.local, schema, isRequired: !isOptional && !occurrence.isOptional)
         }
 
         private mutating func inherit(_ name: QName, to fields: inout Fields, within seen: Set<QName>) throws(OpenAPI.WSDL.Error) {
