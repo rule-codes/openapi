@@ -312,6 +312,22 @@ import Testing
     }
 
     @Test
+    func `a reply in JSON allocates nothing when it is made`() throws {
+        let text = """
+            extension Shop.Orders: HTTP.Operation {
+                @HTTP.Route<Shop.Orders> static var route { "orders" }
+
+                public static var reply: HTTP.Reply.Answer<HTTP.Reply.Coded<Shop.A>, Shop.Failure.Refusal> {
+                    .init(HTTP.Reply.json(Shop.A.self), or: Shop.Failure.refusal)
+                }
+            }
+            """
+        let counted = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        #expect(try #require(counted.first?.files["Routes Tests"]).contains("Shop.Orders.route"))
+        #expect(counted.first?.files["Routes Tests"]?.contains("Shop.Orders.reply") == false)
+    }
+
+    @Test
     func `a type whose conformances stand on the next lines is counted by its name`() {
         let text = """
             extension Shop.Orders:
