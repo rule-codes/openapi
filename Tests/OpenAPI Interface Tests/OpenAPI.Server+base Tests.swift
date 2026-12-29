@@ -35,6 +35,13 @@ extension `OpenAPI.Server+base Tests` {
         #expect(account.prefix(before: nil, knowing: ["account"]) == nil)
     }
 
+    @Test(arguments: ["https://{}.shop.example", "https://{account.shop.example", "https://{{account}}.shop.example"])
+    func `a host whose braces hold no name is no prefix`(url: String) throws {
+        let own = try Self.server("https://shop.example")
+
+        #expect(try Self.server(url).prefix(before: own, knowing: ["account"]) == nil)
+    }
+
     @Test
     func `a host moves to another that shares a variable, where it needs no other`() throws {
         let from = try Self.server("https://{region}.shop.example")
