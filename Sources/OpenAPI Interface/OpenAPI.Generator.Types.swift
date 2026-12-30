@@ -520,7 +520,11 @@ extension OpenAPI.Generator.Types {
             var told = try told(schema, shape)
             if let (name, values) = Self.mapped(schema, by: discriminator), told[name] == nil { told[name] = values }
             for (name, values) in told {
-                let tests = values.map { "json[\(Name.literal(name))] == .string(\(Name.literal($0)))" }
+                let isWhole = try shape.properties[name].map { property throws(OpenAPI.Error) in try schemas.shape(property).kind == .integer } ?? false
+                let tests = values.map { value in
+                    let literal = isWhole ? Int(value).map { ".number(\($0))" } : nil
+                    return "json[\(Name.literal(name))] == \(literal ?? ".string(\(Name.literal(value)))")"
+                }
                 text += tests.count == 1 ? " && \(tests[0])" : " && (\(tests.joined(separator: " || ")))"
             }
             for (name, value) in constants where told[name] == nil {

@@ -105,13 +105,15 @@ extension OpenAPI.Generator.Bundle {
         guard target != path else { return "#\(fragment)" }
         guard files[target] != nil else { return reference }
         let parts = fragment.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard let (section, name) = Self.place(parts) else { throw .unexpected(.string(reference), at: JSON_Schema.Location()) }
+        guard let place = Self.place(parts) else { throw .unexpected(.string(reference), at: JSON_Schema.Location()) }
+        let name = place.name
         let key = "\(target)#\(fragment)"
-        if let known = taking.names[key] { return "#/components/\(section)/\(known)" }
         let whole = files[target]?.object
-        guard let component = parts.count == 2 ? whole?[name] : whole?["components"]?.object?[section]?.object?[name] else {
+        guard let component = parts.count == 2 ? whole?[name] : whole?["components"]?.object?[place.section]?.object?[name] else {
             throw .unexpected(.string(reference), at: JSON_Schema.Location())
         }
+        let section = parts.count == 2 && Self.isParameter(component) ? "parameters" : place.section
+        if let known = taking.names[key] { return "#/components/\(section)/\(known)" }
         let stated = section == "schemas" ? renames[target.string]?[name] ?? name : name
         var chosen = stated
         for suffix in Self.suffixes(target) {
@@ -135,6 +137,11 @@ extension OpenAPI.Generator.Bundle {
         if parts.count == 2, !parts[1].isEmpty { return ("schemas", parts[1]) }
         guard parts.count == 4, parts[1] == "components" else { return nil }
         return (parts[2], parts[3])
+    }
+
+    private static func isParameter(_ component: IETF.RFC.`8259`.Value) -> Bool {
+        guard let object = component.object, object["name"]?.string != nil, let place = object["in"]?.string else { return false }
+        return ["path", "query", "header", "cookie"].contains(place)
     }
 
     private func same(

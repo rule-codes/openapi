@@ -45,6 +45,23 @@ extension `OpenAPI.Generator.Bundle Tests` {
     }
 
     @Test
+    func `what stands at the root of a file is a parameter where it says so, and else a schema`() throws {
+        let files: [Path: String] = ["api/common.json": ##"{"X-Trace": {"name": "X-Trace", "in": "header", "schema": {"$ref": "#/Trace"}}, "Trace": {"type": "string"}}"##]
+        let value = try Read.value(##"{"a": [{"$ref": "common.json#/X-Trace"}, {"$ref": "common.json#/X-Trace"}]}"##)
+
+        #expect(
+            try Self.bundle(files).joined(value)
+                == (try Read.value(
+                    ##"""
+                    {"a": [{"$ref": "#/components/parameters/X-Trace"}, {"$ref": "#/components/parameters/X-Trace"}],
+                     "components": {"schemas": {"Trace": {"type": "string"}},
+                                    "parameters": {"X-Trace": {"name": "X-Trace", "in": "header", "schema": {"$ref": "#/components/schemas/Trace"}}}}}
+                    """##
+                ))
+        )
+    }
+
+    @Test
     func `a component that the description has the same is that one`() throws {
         let value = try Read.value(
             ##"{"a": {"$ref": "common.json#/components/schemas/Item"}, "components": {"schemas": {"Item": {"type": "string"}}}}"##

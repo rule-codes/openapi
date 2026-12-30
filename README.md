@@ -74,7 +74,7 @@ It is written into the description as `x-deprecated`, beside the property or on 
 
 Within a contract, the operations whose path has a word after a parameter, such as `/topics/{id}:publish`, come first: a router tries them in this order, and `/topics/{id}` would take the word as part of the id.
 
-A schema that states a `discriminator` with a `mapping`, and whose every mapped schema takes it in with `allOf`, is their union: each of them holds the base's properties as its own. TypeSpec writes its unions this way.
+A schema that states a `discriminator` with a `mapping`, and whose every mapped schema takes it in with `allOf`, is their union: each of them holds the base's properties as its own. TypeSpec writes its unions this way. Where the property that tells the members of a choice apart is a whole number, the words of the `mapping` are read as numbers.
 
 ### How a vendor's package is made from its description
 
@@ -115,7 +115,7 @@ Where the reference is a web address, `"copies"` gives the file of the package t
 {"copies": {"https://shop.example/models/problem.yaml": "Tests/Fixtures/models/problem.yaml"}}
 ```
 
-A file that holds its schemas at its root, without `components`, is referred to as `problem.yaml#/Problem`, and each is a schema of that name.
+A file that holds its schemas at its root, without `components`, is referred to as `problem.yaml#/Problem`, and each is a schema of that name, or a parameter where it states `name` and `in`.
 
 A further description keeps its own servers: where they differ from the first's, they stand on each of its paths that has none of its own and that no earlier description has.
 

@@ -87,4 +87,23 @@ extension `OpenAPI.Generator.Constant Tests` {
         #expect(text.contains(#"json["role"] == .string("user")"#))
         #expect(text.contains(#"json["role"] == .string("tool")"#))
     }
+
+    @Test
+    func `a whole number in the discriminator's mapping is compared as a number`() throws {
+        let body = ##"""
+            {"oneOf": [{"$ref": "#/components/schemas/Done"}, {"$ref": "#/components/schemas/Failed"}],
+             "discriminator": {"propertyName": "code", "mapping": {
+                "200": "#/components/schemas/Done", "404": "#/components/schemas/Failed", "500": "#/components/schemas/Failed", "later": "#/components/schemas/Done"}}}
+            """##
+        let text = try Self.output(
+            body: #"{"type": "object", "properties": {"result": \#(body)}}"#,
+            schemas: #"""
+                {"Done": {"type": "object", "required": ["code"], "properties": {"code": {"type": "integer"}}},
+                 "Failed": {"type": "object", "required": ["code"], "properties": {"code": {"type": "integer"}}}}
+                """#
+        )
+
+        #expect(text.contains(#"(json["code"] == .number(200) || json["code"] == .string("later"))"#))
+        #expect(text.contains(#"(json["code"] == .number(404) || json["code"] == .number(500))"#))
+    }
 }
