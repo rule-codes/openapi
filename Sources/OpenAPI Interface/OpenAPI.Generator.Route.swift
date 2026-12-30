@@ -197,7 +197,7 @@ extension OpenAPI.Generator.Route {
             requiresBody: body?.required == true,
             marks: try Self.marks(address, body, &schemas),
             reply: reply,
-            versioned: try Self.versioned(operation, schemas.document),
+            versioned: try Self.versioned(operation, schemas.document, accepting: profile.accepts),
             statuses: statuses,
             headers: Self.kept(replied, omitting: profile.omitted),
             untyped: Self.declared(Self.asked(parameters), omitting: profile.omitted).compactMap { header in
@@ -346,12 +346,15 @@ extension OpenAPI.Generator.Route {
 
     private static func versioned(
         _ operation: OpenAPI.Operation,
-        _ document: OpenAPI.Document
+        _ document: OpenAPI.Document,
+        accepting also: String?
     ) throws(OpenAPI.Error) -> String? {
         for (_, response) in try successes(operation, document) {
             guard let type = response.content?.lazy.map(\.name).first(where: { $0.contains("json") }) else { continue }
             let essence = type.prefix { $0 != ";" }
-            return essence.contains("/vnd.") ? String(essence) : nil
+            guard let also else { return essence.contains("/vnd.") ? String(essence) : nil }
+            guard essence.contains("."), essence.hasSuffix("+json") else { return nil }
+            return "\(essence), \(also)"
         }
         return nil
     }

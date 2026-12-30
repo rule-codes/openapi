@@ -69,6 +69,8 @@ extension OpenAPI.Generator {
 
         public var streams: OpenAPI.Map<Stream> = [:]
 
+        public var accepts: String?
+
         public var arguments: Bool = false
 
         public var shared: Bool = false
@@ -158,6 +160,7 @@ extension OpenAPI.Generator.Profile {
                 guard member.object != nil else { throw .unexpected(member, at: place) }
                 profile.corrections = member
 
+            case "accepts": profile.accepts = try member.text(at: place)
             case "integers": profile.integers = try Self.places(member, at: place)
             case "decimals": profile.decimals = try Self.places(member, at: place)
 

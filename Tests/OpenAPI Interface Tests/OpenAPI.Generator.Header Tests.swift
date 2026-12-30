@@ -131,6 +131,28 @@ extension `OpenAPI.Generator.Header Tests` {
         #expect(Self.text(output).contains(header) == asked)
     }
 
+    @Test(arguments: [
+        ("application/shop.order-v5+json", "application/shop.order-v5+json, application/json"),
+        ("application/vnd.shop.v2+json", "application/vnd.shop.v2+json, application/json"),
+        ("application/json", nil),
+        ("application/problem+json", nil),
+    ])
+    func `a profile that states what it accepts asks for a dotted type by name`(type: String, sent: String?) throws {
+        let profile = try OpenAPI.Generator.Profile(
+            `OpenAPI.Generator.Profile Tests`.value(#"{"namespace": "Shop", "accepts": "application/json"}"#)
+        )
+        let output = try `OpenAPI Interface Tests`.output(
+            paths: #"{"/orders": {"get": {"responses": {"200": {"description": "", "content": {"\#(type)": {}}}}}}}"#,
+            profile: profile
+        )
+
+        if let sent {
+            #expect(Self.text(output).contains(#"(.accept, .init(unchecked: "\#(sent)"))"#))
+        } else {
+            #expect(!Self.text(output).contains("(.accept,"))
+        }
+    }
+
     @Test
     func `a profile leaves a header out by its name`() throws {
         let parameters = [Self.header("Notion-Version", required: true), Self.header("CF-RAY")]
