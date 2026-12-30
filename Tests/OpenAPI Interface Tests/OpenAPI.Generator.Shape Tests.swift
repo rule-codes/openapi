@@ -22,6 +22,21 @@ extension `OpenAPI.Generator.Shape Tests` {
     }
 
     @Test
+    func `a value written alone in an allOf keeps its cases and its format`() throws {
+        let text = try Shop.item(
+            #"""
+            {"Item": {"type": "object", "properties": {
+              "state": {"allOf": [{"type": "string", "enum": ["open", "shut"], "title": "State"}], "description": "d"},
+              "made": {"allOf": [{"type": "string", "format": "uuid"}], "description": "d"}}}}
+            """#
+        )
+
+        #expect(text.contains("public var state: Shop.Item.State?"))
+        #expect(text.contains("case shut"))
+        #expect(text.contains("public var made: Coder::Coder.Text<IETF.RFC.`9562`.UUID>?"))
+    }
+
+    @Test
     func `a later part that only describes a choice leaves it`() throws {
         let text = try Shop.item(
             #"""

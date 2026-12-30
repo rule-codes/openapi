@@ -229,6 +229,6 @@ extension `OpenAPI.Generator.Property Tests` {
         let schemas = #"{"Decision": {"type": "string", "nullable": true, "enum": ["yes", "no", null]}}"#
         let text = Shop.all(try Shop.output(paths: Self.post(body), schemas: schemas)).joined()
 
-        #expect(text.contains("public var decision: String?"))
+        #expect(text.contains("public var decision: Shop.API.Notifications.Request.Create.Decision?"))
     }
 }

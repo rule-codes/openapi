@@ -154,6 +154,9 @@ extension OpenAPI.Generator.Shape {
         if members.isEmpty, let first = groups.popFirst() { any = first }
         others += groups
         if let kinds = part.kinds, kinds != [.object] { self.kinds = kinds }
+        values = values ?? part.values
+        format = format ?? part.format
+        encoding = encoding ?? part.encoding
         if additional == nil { additional = part.additional }
         if let part = part.items { items = items.map { Self.restated($0, by: part) } ?? part }
     }

@@ -177,7 +177,7 @@ A `$ref` that points inside a component, such as `#/components/schemas/Order/all
 
 Where a correction gives other content to a schema that is a `$ref`, the content takes the place of the reference. Wording beside a reference (`description`, `title`, `x-sensitive`, `xml` and the like) leaves the reference in place, and `nullable` alone beside one is refused, since only the schema it refers to can say that.
 
-A schema that is nothing but an `allOf` of one `$ref`, beside wording, is that reference: so a description can say something about a field without its type being copied there, and a type that holds others of its own kind is written once.
+A schema that is nothing but an `allOf` of one `$ref`, beside wording, is that reference: so a description can say something about a field without its type being copied there, and a type that holds others of its own kind is written once. An `allOf` of one schema written in place keeps that schema's enumerated values and its format in the same way.
 
 ### Addresses
 
