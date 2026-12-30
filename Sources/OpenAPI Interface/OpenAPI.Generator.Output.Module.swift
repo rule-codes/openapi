@@ -26,13 +26,14 @@ extension OpenAPI.Generator.Output {
         let steps = Steps(contracts, of: module, within: calls)
         let root = placement.count
         let names = (0..<root).map { area($0 + 1) } + steps.names
+        let exporters = declarer == nil ? (names.prefix(root) + [steps.root]).map(Self.imported) : []
         var placed: [String: [Declaration]] = [:]
         for (name, text) in contracts {
             let number = placement.modules[name] ?? 0
             let place = number == 0 ? steps.step(name) : area(number)
             var declaration = declaration(name, text, sizes.names, areas: areas, placement, layers, root: steps.root, in: place == steps.root)
             for step in steps.above(name) where step != steps.step(name) { declaration.imports[Self.imported(step)] = true }
-            declaration.exporter = declarer == nil ? Self.imported(steps.root) : nil
+            declaration.exported = lower.last.map { (module: $0, by: exporters) }
             placed[place, default: []].append(declaration)
         }
         var held: [String: OpenAPI.Map<String>] = [:]
@@ -255,7 +256,7 @@ extension OpenAPI.Generator.Output {
 
         var space: String?
 
-        var exporter: String?
+        var exported: (module: String, by: [String])?
     }
 
     private static func packed(
@@ -292,9 +293,9 @@ extension OpenAPI.Generator.Output {
             imports.merge(declaration.imports) { $0 || $1 }
         }
         for declaration in file {
-            guard let space = declaration.space, declaration.exporter.map({ imports[$0] != true }) ?? true else { continue }
-            imports[space] = true
+            if let space = declaration.space { imports[space] = true }
         }
+        for case let (module, exporters)? in file.map(\.exported) where exporters.contains(where: { imports[$0] == true }) { imports[module] = nil }
         let lines = imports.sorted { $0.key < $1.key }
             .map { "\($0.value ? "public " : "")import \($0.key)\n" }
             .joined()

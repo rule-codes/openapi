@@ -111,7 +111,7 @@ import Testing
         let text = try #require(modules.last?.files["Contracts.1"])
         #expect(
             text.split(separator: "\n").filter { $0.contains("import ") }.map { String($0) } == [
-                "public import Shop_Contracts_1", "import Shop_Contracts_2", "public import Shop_Types", below,
+                "public import Shop_Contracts_1", "import Shop_Contracts_2", below,
             ]
         )
         #expect(text.contains("    public var orders: ShopContracts1.Orders { ShopContracts2.Items(Shop.A.self) }\n"))

@@ -1008,6 +1008,18 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a call that gives the headers of its reply takes the namespace from the module of its contract`() throws {
+        let headers = #"{"X-Shard": {"schema": {"type": "string"}}}"#
+        let reply = #"{"responses": {"200": {"description": "", "headers": \#(headers), "content": {"application/json": {"schema": {"type": "string"}}}}}}"#
+        let paths = #"{"/orders": {"get": \#(reply)}, "/items": {"get": \#(reply)}}"#
+        let modules = try Self.output(paths: paths).modules(files: 60, types: 1_000_000, contracts: 2_000)
+        let texts = modules.flatMap { $0.files.map(\.element) }
+        let calls = texts.filter { $0.contains("Reply(") && $0.contains("extension Shop.Path") }
+        #expect(!calls.isEmpty)
+        #expect(calls.allSatisfy { $0.contains("public import Shop_Contracts_") && !$0.contains("import Shop_Types\n") })
+    }
+
+    @Test
     func `a contract whose request types stand in another module imports only what it still names`() throws {
         let body = #"{"content": {"application/x-www-form-urlencoded": {"x-style": "dotted", "schema": {"type": "object", "properties": {"note": {"type": "string"}}}}}}"#
         let paths = #"{"/orders": {"post": {"requestBody": \#(body), "responses": {"204": {"description": ""}}}}}"#
