@@ -20,7 +20,7 @@ extension OpenAPI.Generator.Name.Clash {
         [encoding == .json ? "coder" : encoding == .xml ? "markup" : "fields"]
     }
 
-    private static func first(of name: String) -> [String] { name.split(separator: ".").prefix(1).map(String.init) }
+    static func first(of name: String) -> [String] { name.split(separator: ".").prefix(1).map(String.init) }
 }
 
 extension OpenAPI.Generator.Name.Clash {

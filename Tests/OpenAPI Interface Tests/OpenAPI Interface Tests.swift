@@ -1297,6 +1297,20 @@ extension `OpenAPI Interface Tests` {
     }
 
     @Test
+    func `a step named as the namespace does not hide the namespace`() throws {
+        let one = #"{"get": \#(Self.operation()), "delete": \#(Self.operation())}"#
+        let output = try Self.output(
+            paths: #"{"/models/shop": {"post": \#(Self.operation())}, "/models/shop/{id}": \#(one)}"#,
+            profile: .init(namespace: "Shop", steps: ["/models/shop/{id}": "shop"])
+        )
+        let chain = output.modules().flatMap { $0.files.map(\.element) }.joined()
+
+        #expect(output.record.calls["DELETE /models/shop/{id}"] == "models.shop(_:).delete")
+        #expect(chain.contains("public func shop(_ id: String) -> Shop.Path.Models.ShopStep2 {"))
+        #expect(!chain.contains("struct Shop:"))
+    }
+
+    @Test
     func `a long route reads each literal segment with the value after it, and a short one apart`() throws {
         let long = "/v1/a/{a}/b/{b}/c/{c}/d/{d}/e/{e}/f"
         let output = try Self.output(

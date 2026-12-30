@@ -131,7 +131,7 @@ extension OpenAPI.Generator.Chain {
         var lines: [String] = []
         var links: [Link] = []
         let namespace = profile.namespace
-        var used = Set(node.words.map { Self.type($0, of: namespace) }).union(Name.Clash.everywhere)
+        var used = Set(node.words.map { Self.type($0, of: namespace) }).union(Name.Clash.everywhere).union(Name.Clash.first(of: namespace))
 
         let children = node.words.compactMap { word in node.children[word].map { (word: word, node: $0) } }
         let offers = children.flatMap(\.node.steps).compactMap(\.name)
