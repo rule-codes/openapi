@@ -196,7 +196,8 @@ extension OpenAPI.`2.0` {
             if status.hasPrefix("x-") {
                 responses[status] = response
             } else {
-                responses[status] = try self.response(response, produces: produced, at: location.appending(status))
+                let bodiless = status == "204" || status == "205"
+                responses[status] = try self.response(response, produces: produced, bodiless: bodiless, at: location.appending(status))
             }
         }
         result["responses"] = .object(responses.members)
@@ -253,6 +254,7 @@ extension OpenAPI.`2.0` {
     private func response(
         _ value: IETF.RFC.`8259`.Value,
         produces: [String],
+        bodiless: Bool = false,
         at location: JSON_Schema.Location
     ) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
         if let target = value["$ref"]?.string {
@@ -281,7 +283,7 @@ extension OpenAPI.`2.0` {
                 content[type] = .object(media.members)
             }
         }
-        for (type, example) in examples.members where content[type] == nil {
+        for (type, example) in examples.members where content[type] == nil && !bodiless {
             content[type] = ["example": example]
         }
         result.put("content", content)

@@ -453,3 +453,17 @@ extension `OpenAPI.2.0 Tests` {
         #expect(text["properties"]?["id"]?["xml"] == ["name": "Id", "attribute": true])
     }
 }
+
+extension `OpenAPI.2.0 Tests` {
+    @Test(arguments: ["204", "205"])
+    func `a status that carries no content has none though an example stands there`(status: String) throws {
+        var swagger = try #require(Self.swagger.object)
+        swagger["paths"] = [
+            "/notes": ["put": ["responses": [status: ["description": "", "examples": ["application/json": [:]]]]]]
+        ]
+        let document = try OpenAPI.Document(.object(swagger))
+        let replace = try #require(document.paths?.items["/notes"]?.operations[.put])
+        let response = try #require(replace.responses?.statuses[status])
+        #expect((try document.resolve(response, in: \.responses).content?.names ?? []) == [])
+    }
+}
