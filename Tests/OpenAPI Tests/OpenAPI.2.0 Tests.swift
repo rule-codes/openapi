@@ -438,6 +438,19 @@ extension `OpenAPI.2.0 Tests` {
     }
 
     @Test
+    func `a parameter that a correction gives a content has no schema beside it`() throws {
+        let filter: IETF.RFC.`8259`.Value = ["application/json": ["schema": ["type": "array", "items": ["type": "string"]]]]
+        let operation: IETF.RFC.`8259`.Value = [
+            "parameters": [["name": "filter", "in": "query", "content": filter]], "responses": ["200": ["description": ""]],
+        ]
+        let document = try OpenAPI.Document(["swagger": "2.0", "info": ["title": "", "version": ""], "paths": ["/orders": ["get": operation]]])
+        let parameter = try document.resolve(try #require(document.paths?.items["/orders"]?.operations[.get]?.parameters?.first), in: \.parameters)
+
+        #expect(parameter.content?["application/json"]?.schema != nil)
+        #expect(parameter.schema == nil)
+    }
+
+    @Test
     func `the property that x-ms-text names is the element's text`() throws {
         let document = try OpenAPI.Document([
             "swagger": "2.0", "info": ["title": "Shop", "version": "1"], "paths": [:],

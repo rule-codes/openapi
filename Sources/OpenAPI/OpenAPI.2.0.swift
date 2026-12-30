@@ -321,7 +321,7 @@ extension OpenAPI.`2.0` {
                 result["x-collectionFormat"] = .string(other)
             }
         }
-        result["schema"] = schema(taking: &parameter)
+        if parameter["content"] == nil { result["schema"] = schema(taking: &parameter) }
         for (name, member) in parameter.members { result[name] = member }
         return .object(result.members)
     }
