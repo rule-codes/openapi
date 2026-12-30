@@ -87,7 +87,19 @@ extension OpenAPI.Generator.Output {
             modules.append(Module(name: name, files: files))
         }
         if !arguments.isEmpty { modules.append(argued(limit, scope)) }
-        return modules
+        return modules.map(Self.withoutItself)
+    }
+
+    private static func withoutItself(_ module: OpenAPI.Generator.Output.Module) -> OpenAPI.Generator.Output.Module {
+        let own = imported(module.name)
+        var module = module
+        for (name, text) in module.files {
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            let kept = lines.filter { $0 != "import \(own)" && $0 != "public import \(own)" }
+            guard kept.count != lines.count else { continue }
+            module.files[name] = kept.drop(while: \.isEmpty).joined(separator: "\n")
+        }
+        return module
     }
 
     private func area(_ number: Int) -> String { "\(module) Contracts \(number)" }

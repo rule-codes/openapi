@@ -176,6 +176,45 @@ import Testing
     }
 
     @Test
+    func `a format whose type codes itself is that type, not the text of it`() throws {
+        var itself = Self.identifier
+        itself.isItself = true
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", formatTypes: ["did": itself])
+        let text = try Self.text(#"{"type": "string", "format": "did"}"#, profile: profile)
+        #expect(text.contains("public var one: W3C.DID\n"))
+        #expect(text.contains("public var many: [W3C.DID]?\n"))
+        #expect(!text.contains("Coder::Coder.Text<W3C.DID>"))
+        #expect(text.contains("public import W3C_DID\n"))
+        #expect(text.contains("import W3C_DID_JSON\n"))
+    }
+
+    @Test
+    func `a module does not import itself for a type that it declares`() throws {
+        var own = Self.identifier
+        own.module = "Shop_Types"
+        own.json = "Shop_Types"
+        own.isItself = true
+        let profile = OpenAPI.Generator.Profile(namespace: "Shop", formatTypes: ["did": own])
+        let output = try Shop.output(
+            paths: #"""
+                {"/items": {"get": {"responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Item"}}}}}}}}
+                """#,
+            schemas: #"{"Item": {"type": "object", "properties": {"one": {"type": "string", "format": "did"}}}}"#,
+            profile: profile
+        )
+        let types = output.modules().filter { $0.name == "Shop Types" }.flatMap { $0.files.map(\.element) }
+        #expect(types.contains { $0.contains("public var one: W3C.DID?") })
+        #expect(!types.contains { $0.contains("import Shop_Types\n") })
+    }
+
+    @Test
+    func `a profile reads that the type of a format codes itself`() throws {
+        let text = #"{"namespace": "Shop", "formatTypes": {"did": {"type": "A", "module": "B", "json": "C", "form": "D", "itself": true}}}"#
+        let value = try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) })
+        #expect(try OpenAPI.Generator.Profile(value).formatTypes["did"]?.isItself == true)
+    }
+
+    @Test
     func `a profile reads the type of a format from its JSON`() throws {
         let text = #"{"namespace": "Shop", "formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}"#
         let value = try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) })

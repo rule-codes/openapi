@@ -546,7 +546,7 @@ An integer is of the type its format states: `uint64` is `UInt64`, `uint` is `UI
 
 A property or a case of an enumeration is the vendor's word in Swift form, with a run of capitals as one word: `ARN` is `arn`, `TLSInfo` is `tlsInfo`, `ContainerID` is `containerId`, `PENDING` is `pending`, `IN_PROGRESS` is `inProgress`. The text sent and read stays the vendor's. Where two words would give one name, the recorded case keeps it, then the word that is spelled so, and the others get a number.
 
-A profile's `formatTypes` gives a format of its own a type, with the module that declares it and the modules that code it as JSON and as a form value; the value is `Coder.Text` of it: `{"formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}`. The type conforms to `JSON.Coded` and `Form.Coded`.
+A profile's `formatTypes` gives a format of its own a type, with the module that declares it and the modules that code it as JSON and as a form value; the value is `Coder.Text` of it: `{"formatTypes": {"did": {"type": "W3C.DID", "module": "W3C_DID", "json": "W3C_DID_JSON", "form": "W3C_DID_Form"}}}`. The type conforms to `JSON.Coded` and `Form.Coded`. With `"itself": true` the property is that type and not `Coder.Text` of it: the type codes itself and keeps what it needs of the text, such as one that must not be printed.
 
 A profile's `formats` states, by schema and property, the format of a property the description tells only in prose, or `text` where the format it states is wrong: `{"formats": {"Message": {"created_at": "date-time", "link": "text"}}}`.
 
