@@ -394,7 +394,7 @@ import Testing
                     do throws(JSON.Error) {
                         JSON.Encode.encode(try output.value.json.value, into: &bytes)
                     } catch {
-                        throw .invalid(path: [], value: "\(Value.self)", expected: "a value that has JSON")
+                        throw .invalid(path: [], value: "\\(Value.self)", expected: "a value that has JSON")
                     }
                     buffer = .value(String(decoding: bytes, as: UTF8.self))
                 }
