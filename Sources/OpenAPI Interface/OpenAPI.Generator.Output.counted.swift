@@ -129,17 +129,38 @@ extension OpenAPI.Generator.Output {
         var calls: [Call] = []
         var space: Substring = ""
         var type: Substring = ""
+        var boxed: Set<Substring> = []
         for line in lines {
             if line.hasPrefix("extension ") {
                 space = extended(in: line)
             } else if line.hasPrefix("    public struct ") {
                 type = line.dropFirst("    public struct ".count).prefix { $0 != "<" && $0 != ":" }
             } else if line == "        public init(_ value: Value) { storage = [value] }" {
+                boxed.insert("\(space).\(type)")
                 calls.append(.init(name: "\(space).\(type).init(_:)", count: 1, body: "Benchmark.consume(\(space).\(type)<Swift.Int64>(1))"))
             } else if space.hasSuffix(".Codec"), line.hasPrefix("    public func parse(_ input: inout JSON.Span.Stream)"), line.contains("{ .init(try Value.") {
                 calls.append(parsed(space.dropLast(".Codec".count)))
             } else if line == "    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Output { try read(try JSON.coder.parse(&input)) }" {
                 calls.append(chosen(space))
+            } else if line == "    public func serialize(_ output: borrowing Output, into buffer: inout Buffer) throws(JSON.Error) {" {
+                calls.append(
+                    written(
+                        "\(space).serialize(_:into:)",
+                        by: "\(space)<Swift.Int64>(read: { _ in 1 }, write: { _ in JSON.null })",
+                        into: "\(space)<Swift.Int64>.Buffer()",
+                        value: "Swift.Int64(1)"
+                    )
+                )
+            } else if space.hasSuffix(".Codec"), boxed.contains(space.dropLast(".Codec".count)), line.contains(", into buffer: inout Buffer) throws(JSON.Error)") {
+                let owner = space.dropLast(".Codec".count)
+                calls.append(
+                    written(
+                        "\(space).serialize(_:into:)",
+                        by: "\(owner)<Swift.Int64>.coder",
+                        into: "\(owner)<Swift.Int64>.Codec.Buffer()",
+                        value: "\(owner)<Swift.Int64>(1)"
+                    )
+                )
             }
         }
         return calls
@@ -175,6 +196,21 @@ extension OpenAPI.Generator.Output {
                 "let coder = \(owner)<Swift.Int64>(read: { _ in 1 }, write: { _ in JSON.null })",
             ],
             imports: ["Byte", "JSON"]
+        )
+    }
+
+    private static func written(_ name: String, by coder: String, into buffer: String, value: String) -> Call {
+        .init(
+            name: name,
+            count: 0,
+            body: "do { Benchmark.consume(try coder.serialize(value, into: &buffer)) } catch {}",
+            setup: [
+                "let coder = \(coder)",
+                "let value = \(value)",
+                "var buffer = \(buffer)",
+                "buffer.reserveCapacity(64)",
+            ],
+            imports: ["JSON"]
         )
     }
 
