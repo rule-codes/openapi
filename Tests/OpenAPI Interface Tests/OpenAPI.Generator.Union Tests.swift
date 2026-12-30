@@ -36,6 +36,25 @@ extension `OpenAPI.Generator.Union Tests` {
     }
 
     @Test
+    func `a schema of several kinds is a choice of them, each with what limits it`() throws {
+        let schema = """
+            {"type": "object", "required": ["score", "ids"], "properties": {
+              "score": {"type": ["number", "string", "null"]}, "size": {"type": ["integer", "number"]},
+              "ids": {"type": ["array", "string"], "items": {"type": "integer"}},
+              "values": {"type": "array", "items": {"type": ["string", "number", "boolean", "null"]}}}}
+            """
+        let text = Shop.all(try Self.output(#"{"application/json": {"schema": \#(schema)}}"#)).joined()
+
+        #expect(text.contains("public var score: Shop.API.Media.Request.Create.Score?\n"))
+        #expect(text.contains("case number(Double)"))
+        #expect(text.contains("public var size: Double?\n"))
+        #expect(text.contains("public var ids: Shop.API.Media.Request.Create.Ids\n"))
+        #expect(text.contains("case list([Int64])"))
+        #expect(text.contains("public var values: [Shop.API.Media.Request.Create.Values?]?\n"))
+        #expect(text.contains("case flag(Bool)"))
+    }
+
+    @Test
     func `a list whose items are a union is named by the union's own name`() throws {
         let content = ##"""
             {"application/json": {"schema": {"type": "object", "properties": {"input": {"anyOf": [

@@ -557,6 +557,8 @@ A string of any other format is a `String`. So is a path parameter that is only 
 
 Why the text is kept: a vendor sends values that break the format its own description states, and one of them must not make a whole reply unreadable. The examples in the descriptions of GitHub, Docker and Mailgun (25 December 2026) break it in 8 of 2,407 date-times and 5 of 13,266 URIs. No example of the other formats breaks it, but those are few (60 emails, 49 dates, 33 templates, 5 UUIDs) or none, which does not show that a vendor never sends one. The date-time type alone would also rewrite 83 valid texts, such as one that ends in `.000Z`. Base64 has no such count, and stays the plain type.
 
+A schema whose `type` names more than one kind beside `null`, as `["string", "number"]`, is a choice of those kinds, as if it stated them with `anyOf`; `integer` beside `number` is a number.
+
 A choice of plain values (texts, numbers, flags) in a path, a query, a header or a form has the type of its schema, as `PointIdForm` with the cases `integer` and `text`. Numbers are read first and free text last. The case `other` holds the text of a value the description does not state, so that one the vendor adds later stays readable. A choice of texts alone, without a format, is a `String`.
 
 An integer is of the type its format states: `uint64` is `UInt64`, `uint` is `UInt`, `uint32` is `UInt32`, `int32` is `Int32` and `int64` is `Int64`, in bodies, queries, paths and headers. An integer without a format, or of another, is an `Int64`.

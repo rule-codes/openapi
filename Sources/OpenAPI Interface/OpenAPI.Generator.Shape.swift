@@ -89,6 +89,33 @@ extension OpenAPI.Generator.Shape {
             default: break
             }
         }
+        separate(object)
+    }
+
+    private mutating func separate(_ object: JSON_Schema.Object) {
+        let stated = (kinds ?? []).filter { $0 != .null }
+        let separate = stated.contains(.number) ? stated.filter { $0 != .integer } : stated
+        guard stated.count > 1, members.isEmpty, values == nil else { return }
+        guard separate.count > 1 else {
+            kinds = separate + (allowsNull ? [.null] : [])
+            return
+        }
+        any = separate.map { kind in
+            .object(JSON_Schema.Object([.type(.one(kind))] + object.keywords.filter { Self.limits($0, kind) }))
+        }
+        nullable = allowsNull
+        (kinds, properties, required, origins) = (nil, [:], [], [:])
+        (items, minimumItems, additional, format, encoding) = (nil, nil, nil, nil, nil)
+    }
+
+    private static func limits(_ keyword: JSON_Schema.Keyword, _ kind: JSON_Schema.Kind) -> Bool {
+        switch keyword {
+        case .properties, .required, .additionalProperties: kind == .object
+        case .items, .minItems: kind == .array
+        case .contentEncoding: kind == .string
+        case .format(let name): ["decimal", "double", "float", "int32", "int64"].contains(name) ? kind != .string : kind == .string
+        default: false
+        }
     }
 
     var kind: JSON_Schema.Kind? {
