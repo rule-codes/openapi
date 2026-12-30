@@ -211,8 +211,6 @@ extension OpenAPI.Generator.Types {
             keys.insert(file.name)
             rest.properties[file.name] = nil
         }
-        let filedNames = Set(files.map(\.name))
-        rest.required.removeAll(where: filedNames.contains)
         let values = try record("Values", rest, in: full, encoding, json: json.filter(\.value).mapValues { _ in "\(space).Encoded" })
         var labels = Set(values.parameters.map { $0.label.substituting("`", with: "") }).union(["values", "files", "partName", "sent"])
         let parts = files.map { file in

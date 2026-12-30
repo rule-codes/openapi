@@ -437,4 +437,38 @@ import Testing
 extension String {
 
     fileprivate func components(of separator: String) -> [Substring] { split(separator: separator, omittingEmptySubsequences: false) }
+
+    @Test
+    func `a step imports for itself what only its bodies and its private lines name`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        let filler = String(repeating: " ", count: 4_000)
+        output.types = ["Types.A": "extension Shop {\n    struct A {}\n}\n//\(filler)\n", "Types.B": "extension Shop {\n    struct B { let a: Shop.A }\n}\n//\(filler)\n"]
+        output.contracts = [
+            "API": "extension Shop {\n    public struct API {}\n}\n",
+            "API.Orders": "extension Shop.API {\n    public struct Orders {}\n}\n//\(filler)\n",
+            "API.Items": "extension Shop.API {\n    public struct Items {}\n}\n//\(filler)\n",
+        ]
+        func imports(_ line: String) throws -> [Substring] {
+            output.contracts["Path"] = "extension Shop {\n    \(line)\n}\n"
+            let files = output.modules(files: 60, types: 4_000, contracts: 4_100).last?.files.map(\.element) ?? []
+            return try #require(files.first { $0.contains(" made") }).split(separator: "\n").filter { $0.contains("import ") && $0.contains("_1") }
+        }
+
+        #expect(try imports("public var made: Int { Shop.API.Orders.count }") == ["import Shop_Contracts_1"])
+        #expect(try imports("private func made(by value: Shop.API.Orders)") == ["import Shop_Contracts_1"])
+        #expect(try imports("private func made(by value: Shop.A)") == ["import Shop_Types_1"])
+        #expect(try imports("public func made(by value: Shop.API.Orders)") == ["public import Shop_Contracts_1"])
+    }
+
+    @Test
+    func `a route whose body stands in an envelope has one count, on one line or on several`() {
+        let count = { (coder: String) in
+            let text = "extension Shop.Orders: HTTP.Operation {\n    @HTTP.Route<Shop.Orders> static var route {\n        HTTP.Body.Coded(\n\(coder)\n        )\n    }\n}"
+            return OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": text])])
+        }
+        let whole = count("            XML.Coder(XML.Member(XML.Tag(\"A\"), Shop.A.markup, within: body))")
+
+        #expect(whole.first?.files["Routes Tests"]?.contains("Shop.Orders.route\", expected: 9)") == true)
+        #expect(count("            XML.Coder(\n                XML.Member(\n                    XML.Tag(\"A\"), Shop.A.markup, within: body))") == whole)
+    }
 }

@@ -387,6 +387,69 @@ extension `OpenAPI.Generator.Types.Record Tests` {
         #expect(text.contains("    public enum S: String, Hashable, Sendable, Form.Coded, CustomStringConvertible {\n        case a\n        case bC = \"B c\"\n    }\n"))
         #expect(text.contains("public var d: Shop.Change<Shop.API.Item.Request.Create.D>?"))
     }
+
+    @Test
+    func `two keys that are spelled alike have two names, and so have their types`() throws {
+        let object = #"{"type": "object", "properties": {"v": {"type": "string"}}}"#
+        let text = try Shop.item(#"{"Item": {"type": "object", "properties": {"a_b": \#(object), "a-b": \#(object)}}}"#)
+
+        #expect(text.contains("public var aB: Shop.Item.AB?\n"))
+        #expect(text.contains("public var aB2: Shop.Item.AB2?\n"))
+    }
+
+    @Test
+    func `two files that are spelled alike have two names`() throws {
+        let file = #"{"type": "string", "format": "binary"}"#
+        let text = try Shop.request(#"{"type": "object", "properties": {"a_b": \#(file), "a-b": \#(file)}}"#, as: "multipart/form-data")
+
+        #expect(text.contains("public init(aB: HTTP.Body.Multipart.File? = nil, aBValue: HTTP.Body.Multipart.File? = nil)"))
+    }
+
+    @Test
+    func `a family of files that are each a list may be left out`() throws {
+        let files = #"{"type": "array", "items": {"type": "string", "format": "binary"}}"#
+        let text = try Shop.request(#"{"type": "object", "properties": {"pic{n}": \#(files)}}"#, as: "multipart/form-data")
+
+        #expect(text.contains("public init(picN: [String: HTTP.Body.Multipart.File] = [:])"))
+        #expect(!text.contains("guard !picN.isEmpty"))
+    }
+
+    @Test
+    func `a secret sent beside a file is hidden`() throws {
+        let text = try Shop.request(
+            #"{"type": "object", "properties": {"file": {"type": "string", "format": "binary"}, "key": {"type": "string", "x-sensitive": true}}}"#,
+            as: "multipart/form-data"
+        )
+
+        #expect(text.contains("extension Shop.API.Item.Request.Create: Swift.CustomReflectable {"))
+        #expect(text.contains(#"                "key": key.map { _ in "hidden" } as Any,"# + "\n"))
+    }
+
+    @Test
+    func `two prefixes of headers that are spelled alike have two names`() throws {
+        let parameters = ["X-Tag-*", "X_Tag_*"].map { #"{"in": "header", "name": "\#($0)", "schema": {"type": "string"}}"# }.joined(separator: ", ")
+        let output = try Shop.output(paths: #"{"/item": {"get": {"parameters": [\#(parameters)], "responses": {}}}}"#)
+
+        #expect(output.contracts["API.Item"]?.contains("public init(xTag: [String: String] = [:], xTagFields: [String: String] = [:])") == true)
+    }
+
+    @Test
+    func `the record lists each type that stands within another`() throws {
+        let content = #"{"multipart/form-data": {"schema": {"type": "object", "properties": {"file": {"type": "string", "format": "binary"}}}}}"#
+        let fixed = #"{"type": "object", "required": ["kind", "either"], "properties": {"kind": {"type": "string", "enum": ["a"]}, "either": {"anyOf": [{"type": "string"}, {"type": "integer"}]}}}"#
+        let post = #"{"parameters": [{"in": "header", "name": "X-Key", "schema": {"type": "string"}}], "requestBody": {"required": true, "content": \#(content)}, "responses": {}}"#
+        let output = try Shop.output(
+            paths: #"{"/item": {"get": \#(Shop.operation(reply: ##"{"$ref": "#/components/schemas/Item"}"##)), "post": \#(post)}}"#,
+            schemas: #"{"Item": \#(fixed)}"#
+        )
+
+        #expect(
+            output.record.nested == [
+                "Shop.Item.Kind", "Shop.Item.Either", "Shop.API.Item.Request.Update", "Shop.API.Item.Request.Update.Values",
+                "Shop.API.Item.Request.UpdateHeaders", "Shop.API.Item.Request.UpdateHeaders.Values",
+            ]
+        )
+    }
 }
 
 extension `OpenAPI.Generator.Types.Record Tests` {

@@ -164,6 +164,7 @@ extension `OpenAPI.Generator.Union Tests` {
 
         #expect(text.ranges(of: "switch value {").count == groups)
         #expect(text.contains("throw .unknown") == isGrouped)
+        #expect(text.contains("if case .other(let value) = value { return value }\n                switch value {\n                case .e0(let value): ") == isGrouped)
         #expect(text.ranges(of: "(let value): ").count == count + (isGrouped ? 0 : 1))
     }
 }

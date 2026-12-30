@@ -828,4 +828,17 @@ extension `OpenAPI.Generator.Types.Markup Tests` {
             """
         #expect(text.contains(expected))
     }
+
+    @Test
+    func `a list within a list is read by the name its one form gives its items`() throws {
+        let text = try Shop.item(
+            #"""
+            {"Item": {"type": "object",
+                 "properties": {"rows": {"type": "array", "items": {"oneOf": [{"type": "array", "items": {"type": "string", "xml": {"name": "cell"}}}]}}}}}
+            """#,
+            as: "application/xml"
+        )
+
+        #expect(text.contains(#"XML.Member(each: "rows", XML.Coder.list("cell", String.markup))"#))
+    }
 }

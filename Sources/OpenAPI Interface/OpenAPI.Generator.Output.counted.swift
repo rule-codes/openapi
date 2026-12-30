@@ -33,9 +33,9 @@ extension OpenAPI.Generator.Output {
                 open?.counts += checked(total(minimums))
                 isRoute = false
             } else if isRoute {
-                part += part.isEmpty ? line : line.drop(while: \.isWhitespace)
+                part += line.drop(while: \.isWhitespace)
                 guard depth(of: part) <= 0 else { continue }
-                let whole = part.drop(while: \.isWhitespace)
+                let whole = part
                 part = ""
                 if whole.first == "\"" {
                     open?.counts += [1, split(whole.filter { $0 != "\"" })]

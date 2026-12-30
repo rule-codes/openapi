@@ -768,6 +768,10 @@ extension `OpenAPI.Generator.Types Tests` {
         let profile = OpenAPI.Generator.Profile(namespace: "Shop", records: ["More"])
         let alone = try Shop.output(paths: #"{"/a": \#(body)}"#, schemas: schemas, profile: profile)
         let mixed = try Shop.output(paths: #"{"/a": \#(body), "/b": {"get": \#(Shop.operation(reply: Self.tag))}}"#, schemas: schemas, profile: profile)
+        let json = #"{"application/json": {"schema": \#(Self.tag)}}"#
+        let asked = #"{"post": {"requestBody": {"content": \#(json)}, "responses": {"default": {"description": "", "content": \#(content)}}}}"#
+        let sent = try Shop.output(paths: #"{"/a": \#(asked)}"#, schemas: schemas, profile: profile)
+        #expect(sent.types["Types.More"]?.contains("JSON.Coded") == true)
         #expect(alone.types["Types.More"]?.contains("XML.Coded") == true)
         #expect(mixed.types["Types.More"]?.contains("JSON.Coded") == true)
     }
@@ -837,5 +841,36 @@ extension `OpenAPI.Generator.Types Tests` {
         for soap in [#""version": "1.1""#, #""version": "1.1", "fault": "none""#] {
             #expect(try Self.described(soap).types["Types.Fault"]?.contains("public typealias Fault = W3C.SOAP.Fault<XML>") == true)
         }
+    }
+
+    @Test
+    func `two schemas that are spelled alike have two types`() throws {
+        let schemas = #"{"order_item": {"type": "object", "properties": {"a": {"type": "string"}}}, "order-item": {"type": "object", "properties": {"b": {"type": "string"}}}}"#
+        let replies = ["order_item", "order-item"].enumerated().map { place, name in
+            #""/\#(place == 0 ? "a" : "b")": {"get": \#(Shop.operation(reply: ##"{"$ref": "#/components/schemas/\##(name)"}"##))}"#
+        }
+        let output = try Shop.output(paths: "{\(replies.joined(separator: ", "))}", schemas: schemas)
+
+        #expect(output.record.types == ["order_item": "OrderItem", "order-item": "OrderItem2"])
+    }
+
+    @Test
+    func `a schema without a type of its own is written at each place that names it`() throws {
+        let text = try Shop.item(
+            ##"""
+            {"Words": {"type": "array", "items": {"type": "string"}},
+             "Item": {"type": "object", "properties": {"one": {"$ref": "#/components/schemas/Words"}, "other": {"$ref": "#/components/schemas/Words"}}}}
+            """##
+        )
+
+        #expect(text.contains("public var one: [String]?\n        public var other: [String]?\n"))
+    }
+
+    @Test
+    func `a member told by a key that begins with a digit does not give its type the name of its case`() throws {
+        let member = #"{"type": "object", "required": ["1"], "additionalProperties": false, "properties": {"1": {"type": "object", "properties": {"a": {"type": "string"}}}}}"#
+        let text = try Shop.item(#"{"Item": {"oneOf": [\#(member)]}}"#)
+
+        #expect(text.contains("indirect case _1(Shop.Item._1_2)\n"))
     }
 }

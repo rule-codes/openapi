@@ -533,4 +533,18 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(output.bases["GET /tail"] == "/v1")
         #expect(output.fixed["GET /tail"] == "?kind=all")
     }
+
+    @Test
+    func `a header of a message may have a name that XML has not, unless its value is XML`() throws {
+        let event =
+            #"{"type": "object", "required": ["note"], "additionalProperties": false, "properties": {"note": {"type": "object", "properties": {"a b": {"type": "string", "x-event": "header"}}}}}"#
+        let paths = { (extra: String) in
+            #"{"/tail": {"get": {"responses": {"200": {"description": "", "content": {"application/vnd.amazon.eventstream": {"schema": {"oneOf": [\#(event)]}\#(extra)}}}}}}}"#
+        }
+
+        #expect(Self.text(try Self.output(paths(""))).contains(#".messages(["note": .init(headers: ["a b"])])"#))
+        #expect(throws: OpenAPI.Generator.Error.description(.unexpected(.string("a b"), at: JSON_Schema.Location(["xml", "name"])))) {
+            try Self.output(paths(#", "x-parts": "application/xml""#))
+        }
+    }
 }

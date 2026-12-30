@@ -827,8 +827,9 @@ extension `OpenAPI.Generator.Schemas Tests` {
     @Test(arguments: [
         #"{"anyOf": [{"type": "integer"}, {"type": "array", "items": {"type": "string"}}]}"#,
         #"{"anyOf": [{"type": "string"}, {"type": "string", "maxLength": 2}]}"#,
+        #"{"anyOf": [{"type": "integer"}, {"type": "null"}]}"#,
     ])
-    func `a choice in a path that holds more than values, or only texts, stays text`(choice: String) throws {
+    func `a choice in a path that holds more than values, only texts or one value, stays text`(choice: String) throws {
         let output = try Self.routed(choice, components: "")
         #expect(output.record.types.isEmpty)
         #expect(output.record.operations["GET /item/{key}"] == "item.get(key:)")
@@ -850,5 +851,27 @@ extension `OpenAPI.Generator.Schemas Tests` {
         let parameters = #"[{"name": "ids", "in": "query", "required": true, "schema": {"anyOf": [{"type": "null"}, \#(list)]}}, {"name": "all", "in": "query", "schema": \#(Self.texts)}]"#
         let output = try Shop.output(paths: #"{"/item": {"get": {"parameters": \#(parameters), "responses": {}}}}"#)
         #expect(output.contracts["API.Item"]?.contains(#"HTTP.Query.form(Shop.API.Item.Request.GetQuery.self).minimum(2, "ids") { $0.ids?.count }"# + "\n") == true)
+    }
+
+    @Test
+    func `parts without a type are an object, also where they have no property`() throws {
+        let text = try Shop.item(
+            #"""
+            {"Item": {"type": "object", "properties": {"labels": {"allOf": [{"type": "object", "additionalProperties": {"type": "string"}}]}}}}
+            """#
+        )
+
+        #expect(text.contains("public var labels: [String: String]?\n"))
+    }
+
+    static let varying =
+        #"{"type": "object", "properties": {"id": {"type": "string"}}, "anyOf": [{"type": "object", "properties": {"kind": {"type": "string", "enum": ["a"], "default": "a"}}}, {"type": "object", "properties": {"b": {"type": "string"}}}]}"#
+
+    @Test(arguments: [varying, #"{"allOf": [\#(varying)]}"#])
+    func `a value that only one form of a choice fixes is not fixed for the whole`(item: String) throws {
+        let text = try Shop.item(#"{"Item": \#(item)}"#)
+
+        #expect(text.contains("public var kind: String?\n"))
+        #expect(!text.contains("public let kind"))
     }
 }

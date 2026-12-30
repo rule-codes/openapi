@@ -207,11 +207,10 @@ extension OpenAPI.Generator.Output {
                     if areas.contains(below) { beneath.insert(module) } else { reached.insert(module) }
                 }
             }
-            reached.formUnion(beneath)
             let parent = Placement.parent(name).map { placement.type($0, in: number) } ?? placement.holder(0)
             let (text, modules) = placement.placed(declaration.text.drop { $0 != "\n" })
             declaration.text = "extension \(parent) {" + text
-            stated = declaration.text.contains("@Interface(") ? modules.union(beneath) : modules
+            stated = modules.union(beneath)
             for child in contracts where Placement.parent(child) == name {
                 guard let module = placement.modules[child], module != number else { continue }
                 let type = placement.type(child, in: module)

@@ -366,4 +366,36 @@ extension `OpenAPI.Generator.Shape Tests` {
 
         #expect(text.contains("public init(a: String? = nil, b: String? = nil, c: String? = nil, d: String? = nil, e: String? = nil)"))
     }
+
+    @Test
+    func `a choice in the only part is the choice of the whole`() throws {
+        let text = try Shop.item(#"{"Item": {"allOf": [{"anyOf": [{"type": "string"}, {"type": "integer"}]}]}}"#)
+
+        #expect(text.contains("indirect case text(String)\n        indirect case integer(Int64)"))
+    }
+
+    @Test
+    func `a later part that holds the earlier one and adds null may be null`() throws {
+        let text = try Shop.item(
+            ##"""
+            {"T": {"type": "object", "properties": {"t": {"type": "string"}}},
+             "Item": {"allOf": [{"type": "object", "required": ["p"], "properties": {"p": {"$ref": "#/components/schemas/T"}}},
+                     {"type": "object", "properties": {"p": {"allOf": [{"$ref": "#/components/schemas/T"}], "nullable": true}}}]}}
+            """##
+        )
+
+        #expect(text.contains("public var p: Shop.Item.P?\n"))
+    }
+
+    @Test
+    func `a later part that is a choice replaces the null of the earlier one too`() throws {
+        let text = try Shop.item(
+            #"""
+            {"Item": {"allOf": [{"type": "object", "required": ["p"], "properties": {"p": {"type": "string", "nullable": true}}},
+                     {"type": "object", "properties": {"p": {"oneOf": [{"type": "string"}, {"type": "integer"}]}}}]}}
+            """#
+        )
+
+        #expect(text.contains("public var p: Shop.Item.P\n"))
+    }
 }

@@ -84,6 +84,8 @@ extension `OpenAPI.Generator.Markup Tests` {
         (#""Ids": {"type": "array", "items": {"type": "string", "xml": {"name": "i d"}}}"#, "i d"),
         (#""Ids": {"type": "array", "xml": {"name": "i d", "wrapped": true}, "items": {"type": "string"}}"#, "i d"),
         (#""L": {"type": "object", "additionalProperties": {"type": "string"}, "xml": {"x-entries": {"name": "entry", "key": "a b"}}}"#, "a b"),
+        (#""L": {"type": "object", "additionalProperties": {"type": "string"}, "xml": {"x-entries": {"key": "a b"}}}"#, "a b"),
+        (#""Ids": {"type": "array", "xml": {"name": "1st", "prefix": "p", "wrapped": true}, "items": {"type": "string"}}"#, "1st"),
     ])
     func `a name that is no XML name is refused`(property: String, name: String) throws {
         #expect(throws: OpenAPI.Generator.Error.description(.unexpected(.string(name), at: JSON_Schema.Location(["xml", "name"])))) {
@@ -265,5 +267,14 @@ extension `OpenAPI.Generator.Markup Tests` {
         let output = try Shop.output(paths: #"{"/orders?x-id=GetOrder": {"get": \#(get)}, "/orders?archive": {"get": \#(get)}}"#)
         #expect(output.record.operations["GET /orders?x-id=GetOrder"] == "orders.getOrder()")
         #expect(output.record.operations["GET /orders?archive"] == "orders.getArchive()")
+    }
+
+    @Test(arguments: [(#"{"type": "object"}"#, true), (#"{"type": "string"}"#, false)])
+    func `an open object is named by its schema, and a text needs a name of its own`(schema: String, isNamed: Bool) throws {
+        let free = ##"{"$ref": "#/components/schemas/Free"}"##
+        let output = try Shop.output(paths: #"{"/free": {"get": \#(Self.operation(reply: free))}}"#, schemas: #"{"Free": \#(schema)}"#)
+
+        #expect(Self.text(output).contains(#"as: "Free")"#) == isNamed)
+        #expect(output.gaps.isEmpty == isNamed)
     }
 }

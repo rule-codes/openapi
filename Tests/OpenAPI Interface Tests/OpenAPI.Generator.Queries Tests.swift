@@ -303,4 +303,11 @@ extension `OpenAPI.Generator.Queries Tests` {
 
         #expect(text?.contains("public func field(input: Int32? = nil, aB: Int32? = nil, aB2: Int32? = nil)") == true)
     }
+
+    @Test
+    func `the profile names a type of the schema`() throws {
+        let types = try Self.output("type Query { a: Int }", profile: #", "types": {"Query": "Root"}"#).types
+
+        #expect(types["Types.Root"]?.contains("GraphQL.Choice<Shop.Root, Int32?>") == true)
+    }
 }

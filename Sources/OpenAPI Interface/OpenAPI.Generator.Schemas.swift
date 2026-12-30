@@ -97,7 +97,6 @@ extension OpenAPI.Generator.Schemas {
                 shape.formats = formats
                 return shape
             }
-            defer { shaping.remove(target) }
             let shape = try shape(try resolved(schema))
             shapes[target] = shape
             return shape
