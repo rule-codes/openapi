@@ -222,7 +222,6 @@ extension OpenAPI.Generator.Chain {
     private static func fields(of inputs: [Call.Input], beside labels: [String]) -> [[OpenAPI.Generator.Types.Parameter]]? {
         let fields = inputs.compactMap(\.fields)
         guard !inputs.isEmpty, fields.count == inputs.count else { return nil }
-        guard inputs.count > 1 else { return fields }
         let names = labels + fields.flatMap { $0.map(\.label) }
         return Set(names).count == names.count ? fields : nil
     }

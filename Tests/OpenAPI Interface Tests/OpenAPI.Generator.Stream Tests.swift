@@ -261,6 +261,18 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(OpenAPI.Generator.Coverage(output, sources: []).missing == ["GET /replay"])
     }
 
+    @Test
+    func `a body with a field named as the address of its operation stays one value`() throws {
+        let body = { (field: String) in
+            #", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"\#(field)": {"type": "string"}}}}}}"#
+        }
+        let shared = Self.text(try Self.output(Self.addressed(body("url"))))
+        let own = Self.text(try Self.output(Self.addressed(body("note"))))
+
+        #expect(shared.contains("public func get(url: IETF.RFC.`3986`.URI, _ request: Shop.API.Replay.Request.Get) async throws(Shop.Failure)"))
+        #expect(own.contains("public func get(url: IETF.RFC.`3986`.URI, note: String? = nil) async throws(Shop.Failure)"))
+    }
+
     @Test(arguments: [
         (#", "parameters": [{"name": "since", "in": "query", "schema": {"type": "string"}}]"#, "/replay"),
         (#", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]"#, "/replay/{id}"),
