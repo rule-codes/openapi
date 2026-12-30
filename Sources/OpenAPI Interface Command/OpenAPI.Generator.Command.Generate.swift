@@ -2,34 +2,22 @@
     public import Command
     public import OpenAPI_Interface
     import File_System
+    import Product_Macro
 
     extension OpenAPI.Generator.Command {
 
+        @Memberwise
         public struct Generate: Sendable, Hashable, Command::Command.`Protocol` {
 
-            public var places: Places
+            public var places: Places = Places()
 
-            public var record: String
+            public var record: String = "Tests/Fixtures/record.json"
 
-            public var output: String
+            public var output: String = "Sources"
 
-            public var counts: String
+            public var counts: String = "Tests/Allocations"
 
-            public var documentation: String
-
-            public init(
-                places: Places = Places(),
-                record: String = "Tests/Fixtures/record.json",
-                output: String = "Sources",
-                counts: String = "Tests/Allocations",
-                documentation: String = "Tests/Fixtures/graphql.md"
-            ) {
-                self.places = places
-                self.record = record
-                self.output = output
-                self.counts = counts
-                self.documentation = documentation
-            }
+            public var documentation: String = "Tests/Fixtures/graphql.md"
         }
     }
 

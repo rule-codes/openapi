@@ -211,6 +211,7 @@ let package = Package(
                 .target(name: "OpenAPI Interface"),
                 .product(name: "GraphQL", package: "graphql", condition: .when(traits: ["Command"])),
                 .target(name: "OpenAPI WSDL", condition: .when(traits: ["WSDL"])),
+                .product(name: "Product Macro", package: "product", condition: .when(traits: ["Command"])),
                 .product(name: "IETF RFC 8259 YAML", package: "ietf-rfc-8259", condition: .when(traits: ["Command"])),
                 .product(name: "Command", package: "command", condition: .when(traits: ["Command"])),
                 .product(name: "File System", package: "file-system", condition: .when(traits: ["Command"])),

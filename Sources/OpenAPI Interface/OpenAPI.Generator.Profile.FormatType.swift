@@ -1,5 +1,8 @@
+import Product_Macro
+
 extension OpenAPI.Generator.Profile {
 
+    @Memberwise
     public struct FormatType: Sendable, Hashable {
 
         public var type: String
@@ -10,15 +13,7 @@ extension OpenAPI.Generator.Profile {
 
         public var form: String
 
-        public var isItself: Bool
-
-        public init(type: String, module: String, json: String, form: String, isItself: Bool = false) {
-            self.type = type
-            self.module = module
-            self.json = json
-            self.form = form
-            self.isItself = isItself
-        }
+        public var isItself: Bool = false
     }
 }
 
