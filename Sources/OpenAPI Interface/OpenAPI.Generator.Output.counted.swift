@@ -118,7 +118,7 @@ extension OpenAPI.Generator.Output {
                     )
                 )
                 if line.contains(".joined(by: ") { calls += joined(owner) }
-            } else if let owner, line == "        JSON.Encode.encode(output.value.json.value, into: &bytes)" {
+            } else if let owner, line == "            JSON.Encode.encode(try output.value.json.value, into: &bytes)" {
                 calls.append(encoded(owner))
             }
         }
