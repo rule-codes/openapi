@@ -1,35 +1,19 @@
 #if Compiled
-    import Form_IETF_RFC_4648
-    import Form_XML
-    public import IETF_RFC_4648
-    public import XML
+    public import JSON
+    public import JSON_Macros
 
     extension Shop {
-        public struct Records: Hashable, Sendable, XML.Coded {
-            public var payload: IETF.RFC.`4648`.Base64.Bytes?
-            public var part: Int64?
+        @Coded(keys: .snake, nulls: .omitted)
+        public struct Member: Hashable, Sendable, JSON.Coded {
+            public var id: String
+            public var nickname: String?
+            public var address: Shop.Address?
 
-            public init(payload: IETF.RFC.`4648`.Base64.Bytes? = nil, part: Int64? = nil) {
-                self.payload = payload
-                self.part = part
+            public init(id: String, nickname: String? = nil, address: Shop.Address? = nil) {
+                self.id = id
+                self.nickname = nickname
+                self.address = address
             }
-        }
-    }
-
-    extension Shop.Records {
-        public static var markup: XML.Coder<Self> {
-            .init(
-                read: { (xml: XML) throws(XML.Error) in
-                    Self(
-                        payload: try XML.Member("Payload", XML.Coder(form: IETF.RFC.`4648`.Base64.Bytes.self)).optional(in: xml),
-                        part: try XML.Member("Part", Int64.markup).optional(in: xml)
-                    )
-                },
-                write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member("Payload", XML.Coder(form: IETF.RFC.`4648`.Base64.Bytes.self)).write(value.payload, into: &xml)
-                    try XML.Member("Part", Int64.markup).write(value.part, into: &xml)
-                }
-            )
         }
     }
 #endif

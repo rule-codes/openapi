@@ -517,4 +517,38 @@ extension `OpenAPI.Generator.Types.Record Tests` {
         #expect(text.contains(conversions))
         #expect(text.contains(#"                "xKey": xKey.map { _ in "hidden" } as Any,"# + "\n"))
     }
+
+    @Test
+    func `a schema that only merge patches use keeps its name, also where it holds itself`() throws {
+        let body = ##"{"type": "object", "properties": {"part": {"$ref": "#/components/schemas/Part"}}}"##
+        let paths = #"{"/item": {"patch": {"requestBody": {"content": {"application/merge-patch+json": {"schema": \#(body)}}}, "responses": {}}}}"#
+        let part = ##"{"type": "object", "properties": {"note": {"type": ["string", "null"]}, "part": {"$ref": "#/components/schemas/Part"}}}"##
+        let output = try Shop.output(paths: paths, schemas: #"{"Part": \#(part)}"#)
+
+        #expect(output.types.names == ["Types.Part", "Support"])
+        #expect(output.types["Types.Part"]?.contains("public var note: JSON.Change<String>\n") == true)
+        #expect(output.types["Types.Part"]?.contains("public var part: Shop.Indirect<Shop.Part>?\n") == true)
+    }
+
+    @Test
+    func `a schema that a parameter and a merge patch use is a type for each`() throws {
+        let part = ##"{"schema": {"$ref": "#/components/schemas/Part"}}"##
+        let parameter = #"{"name": "part", "in": "query", "content": {"application/json": \#(part)}}"#
+        let holder = ##"{"schema": {"type": "object", "properties": {"part": {"$ref": "#/components/schemas/Part"}}}}"##
+        let body = #"{"content": {"application/merge-patch+json": \#(holder)}}"#
+        let paths = #"{"/item": {"patch": {"parameters": [\#(parameter)], "requestBody": \#(body), "responses": {}}}}"#
+        let output = try Shop.output(paths: paths, schemas: #"{"Part": {"type": "object", "properties": {"note": {"type": ["string", "null"]}}}}"#)
+
+        #expect(output.types["Types.Part"]?.contains("public var note: String?\n") == true)
+        #expect(output.types["Types.PartPatch"]?.contains("public var note: JSON.Change<String>\n") == true)
+    }
+
+    @Test
+    func `a merge patch in which nothing may be null is written as any other JSON body`() throws {
+        let schema = #"{"type": "object", "properties": {"name": {"type": "string"}, "rows": {"type": "array", "items": {"type": "object", "properties": {"note": {"type": ["string", "null"]}}}}}}"#
+        let patch = try Shop.request(schema, as: "application/merge-patch+json")
+        let plain = try Shop.request(schema, as: "application/json")
+
+        #expect(patch.replacing(#", type: "application", subtype: "merge-patch+json""#, with: "") == plain)
+    }
 }

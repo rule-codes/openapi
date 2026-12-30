@@ -4,6 +4,8 @@ extension OpenAPI.Generator {
 
         case json
 
+        case patch
+
         case form(Arrays)
 
         case reply
@@ -20,13 +22,16 @@ extension OpenAPI.Generator.Encoding {
         self = .form(styles.contains(.deepObject) ? .indexed : .repeated)
     }
 
-    var isForm: Bool { self != .json && self != .xml }
+    var isJSON: Bool { self == .json || self == .patch }
+
+    var isForm: Bool { !isJSON && self != .xml }
 
     var isWritten: Bool { self == .xml || self == .query }
 
     var suffix: String {
         switch self {
         case .json: "JSON"
+        case .patch: "Patch"
         case .xml: "XML"
         case .form(.repeated): "Form"
         case .form(.indexed): "IndexedForm"
@@ -35,7 +40,7 @@ extension OpenAPI.Generator.Encoding {
         }
     }
 
-    var box: String { self == .json ? "Indirect" : self == .xml ? "Nested" : "Looped" }
+    var box: String { isJSON ? "Indirect" : self == .xml ? "Nested" : "Looped" }
 
     var keepsOther: Bool { !isForm || self == .reply }
 
@@ -44,7 +49,7 @@ extension OpenAPI.Generator.Encoding {
     var attribute: String? {
         switch self {
         case .xml, .query: nil
-        case .json: "@Coded(keys: .snake, nulls: .omitted)"
+        case .json, .patch: "@Coded(keys: .snake, nulls: .omitted)"
         case .form(.indexed): "@Form(keys: .snake)"
         case .form(.repeated), .reply: "@Form(keys: .snake, arrays: .repeated)"
         }

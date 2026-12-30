@@ -41,6 +41,7 @@ extension OpenAPI.Generator {
         var sharing = Sharing(recorded: record.types.names)
         let (document, suggested) = profile.shared ? sharing.applied(to: formatted) : (formatted, [:])
         var types = Types(document: document, profile: profile, record: record, suggested: suggested)
+        types.ordinary = try types.schemas.ordinary(beside: profile.records)
         queries?.name(with: &types)
         var contracts = Contracts(profile)
         try contracts.write(with: &types)

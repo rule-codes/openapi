@@ -38,7 +38,7 @@ extension OpenAPI.Generator.Schemas {
 
     static func extended(_ schema: JSON_Schema) -> [String] { (parts(schema) ?? []).compactMap(component) }
 
-    private static func parts(_ schema: JSON_Schema) -> [JSON_Schema]? {
+    static func parts(_ schema: JSON_Schema) -> [JSON_Schema]? {
         guard case .object(let object) = schema else { return nil }
         for case .allOf(let parts) in object.keywords { return parts }
         return nil

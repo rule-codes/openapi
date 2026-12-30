@@ -446,7 +446,8 @@ extension OpenAPI.Generator.Contracts {
 
         case .value(let schema, let media):
             var used: Set<String> = []
-            let type = try types.type(schema, named: "\(symbol) body", in: "\(full).\(written.request)", .json, &written.requests, &used)
+            let encoding = try types.schemas.encoding(of: schema, as: media)
+            let type = try types.type(schema, named: "\(symbol) body", in: "\(full).\(written.request)", encoding, &written.requests, &used)
             inputs.append(.init(label: "request", type: type, fields: nil))
             parts.append(Self.lines(type, as: media) ?? Self.json(type, as: media))
         }

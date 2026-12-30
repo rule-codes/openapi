@@ -22,7 +22,8 @@ extension OpenAPI.Generator.Types {
         var body: [String] = []
         let all = try fields(shape, in: full, encoding, joined, json, &body)
         let defaulted = { (field: OpenAPI.Generator.Types.Field) in field.isRest || field.prefix != nil }
-        let fields = all.filter { !$0.optional && !defaulted($0) } + all.filter(\.optional) + all.filter(defaulted)
+        let isSpared = { (field: OpenAPI.Generator.Types.Field) in field.optional || field.isKept }
+        let fields = all.filter { !isSpared($0) && !defaulted($0) } + all.filter(isSpared) + all.filter(defaulted)
         let absent = all.filter { $0.optional && !defaulted($0) }
         let writesNull = encoding == .json && !absent.isEmpty && absent.allSatisfy { shape.required.contains($0.key) }
         var text = (writesNull ? "@Coded(keys: .snake)" : encoding.attribute).map { "    \($0)\n" } ?? ""
@@ -47,7 +48,7 @@ extension OpenAPI.Generator.Types {
             Parameter(
                 label: Name.escaped(field.name),
                 type: field.type + (field.optional && !defaulted(field) ? "?" : ""),
-                initial: defaulted(field) ? " = [:]" : field.optional ? " = nil" : "",
+                initial: defaulted(field) ? " = [:]" : field.optional ? " = nil" : field.isKept ? " = .kept" : "",
                 isSensitive: field.isSensitive
             )
         }
@@ -119,13 +120,16 @@ extension OpenAPI.Generator.Types {
                 type = "\(space).Joined<\(type.dropFirst().dropLast())>"
             }
             let nullable = try schemas.nullable(schema)
-            let optional = nullable || !shape.required.contains(key)
+            let isRequired = shape.required.contains(key)
+            let isChange = encoding == .patch && nullable
+            let optional = !isChange && (nullable || !isRequired)
             fields.append(
                 Field(
                     key: key,
                     name: name,
-                    type: type,
+                    type: isChange ? "JSON.Change<\(type)>" : type,
                     optional: optional,
+                    isKept: isChange && !isRequired,
                     isSensitive: shape.isSensitive || isSensitive,
                     deprecation: Shape(schema).deprecation
                 )
@@ -134,7 +138,7 @@ extension OpenAPI.Generator.Types {
         let keepsRest = encoding == .xml ? try holdsRest(shape) : !encoding.isWritten
         if keepsRest, let value = shape.additional, value != .boolean(false) {
             let name = Name.Free(reserved: labels)("additional")
-            var element = encoding == .json ? "JSON" : "String"
+            var element = encoding.isJSON ? "JSON" : "String"
             if case .object(let object) = value, !object.keywords.isEmpty, try !schemas.nullable(value) {
                 element = try type(value, named: name, in: full, encoding, &body, &used)
             }
@@ -174,7 +178,7 @@ extension OpenAPI.Generator.Types {
         _ body: inout [String],
         _ used: inout Set<String>
     ) throws(OpenAPI.Error) -> (type: String, name: String)? {
-        guard encoding != .reply, let value = try schemas.fixed(key, of: shape), encoding == .json || value.string != nil,
+        guard encoding != .reply, let value = try schemas.fixed(key, of: shape), encoding.isJSON || value.string != nil,
             let property = shape.properties[key], try !schemas.shape(property).isNamed
         else { return nil }
         let text = value.string ?? "\(value.bool == true)"

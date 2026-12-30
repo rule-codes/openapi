@@ -1,33 +1,41 @@
 #if Compiled
+    public import Byte
+    public import Form_JSON
+    public import HTTP
+    public import HTTP_Router_Reply
+    public import JSON
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Counter: Sendable {
+    extension Shop.Path.Zips {
+        public struct Download: Sendable {
             package let contract: ShopContracts.API
-            package let counterId: UInt64
         }
     }
 
-    extension Shop.Path {
-        public func counter(_ counterId: UInt64) -> Shop.Path.Counter { .init(contract: contract, counterId: counterId) }
+    extension Shop.Path.Zips {
+        public var download: Shop.Path.Zips.Download { .init(contract: contract) }
     }
 
-    extension Shop.Path.Counter {
-        public func update(
-            value: UInt64,
-            since: UInt64? = nil,
-            small: Int32? = nil,
-            many: UInt32? = nil,
-            size: UInt? = nil,
-            steps: [UInt64]? = nil,
-            status: ShopContracts.API.Counters.Request.Update.Status? = nil,
-            xShard: UInt32? = nil
-        ) async throws(Shop.Failure) -> Shop.Counter {
-            try await self.contract.counters.update(
-                counterId: self.counterId,
-                ShopContracts.API.Counters.Request.UpdateQuery(since: since),
-                ShopContracts.API.Counters.Request.UpdateHeaders(xShard: xShard),
-                ShopContracts.API.Counters.Request.Update(value: value, small: small, many: many, size: size, steps: steps, status: status)
+    extension Shop.Path.Zips.Download {
+        public func create(
+            shopApiArg: Shop.Zip,
+            fields: JSON.Text<[ShopContracts.API.Zips.Download.Request.CreateQuery.FieldsValue]>? = nil,
+            shopApiTags: [String]? = nil
+        ) async throws(Shop.Failure) -> [Byte] {
+            try await self.contract.zips.download.create(
+                ShopContracts.API.Zips.Download.Request.CreateQuery(fields: fields),
+                ShopContracts.API.Zips.Download.Request.CreateHeaders(shopApiArg: shopApiArg, shopApiTags: shopApiTags)
+            ).body
+        }
+
+        public func createReply(
+            shopApiArg: Shop.Zip,
+            fields: JSON.Text<[ShopContracts.API.Zips.Download.Request.CreateQuery.FieldsValue]>? = nil,
+            shopApiTags: [String]? = nil
+        ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Zips.Download.Reply.CreateHeaders, [Byte]> {
+            try await self.contract.zips.download.create(
+                ShopContracts.API.Zips.Download.Request.CreateQuery(fields: fields),
+                ShopContracts.API.Zips.Download.Request.CreateHeaders(shopApiArg: shopApiArg, shopApiTags: shopApiTags)
             )
         }
     }

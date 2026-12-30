@@ -72,6 +72,37 @@
         }
 
         @Test
+        func `a merge patch leaves a field out, sets it or clears it, also within an object and a map`() throws {
+            let update = Shop.API.Members.Request.Update(
+                revision: 3,
+                keeper: .removed,
+                nickname: .set("Al"),
+                address: .set(.init(street: "Main", line: .removed)),
+                limits: ["day": 5, "week": nil],
+                notes: [.init(street: "Side", line: nil)]
+            )
+            let call = Shop.API.Call.members(.update(.init(memberId: "7", update)))
+            var sent = try Shop.API.router.request(for: call)
+            let expected =
+                #"{"address":{"line":null,"street":"Main"},"keeper":null,"limits":{"day":5,"week":null},"nickname":"Al","notes":[{"street":"Side"}],"revision":3}"#
+
+            #expect(sent.headers[.contentType].map { $0.text } == ["application/merge-patch+json"])
+            #expect(try JSON.parse(Self.text(sent)).serialize(keys: .sorted) == expected)
+            #expect(try Shop.API.router.parse(&sent) == call)
+        }
+
+        @Test
+        func `the call of a merge patch takes the same three states, and keeps what is not named`() async throws {
+            let member = try await Shop.Path.stub(at: "/v1/members/7") { sent in
+                let text = String(decoding: sent.map(\.bitPattern), as: UTF8.self)
+                let isExpected = text == #"{"revision":3,"keeper":"Bo","tags":null}"#
+                return Array((isExpected ? #"{"id":"7"}"# : #"{"id":"other"}"#).utf8.map(Byte.init(bitPattern:)))
+            }.member("7").update(revision: 3, keeper: .set("Bo"), tags: .removed)
+
+            #expect(member.id == "7")
+        }
+
+        @Test
         func `an empty list of a call that deletes is refused before the call is sent`() throws {
             #expect(
                 throws: HTTP.Router.Error.refused(.init(.query("keys"), expected: "a list of at least 1", reason: "too few"))
@@ -468,6 +499,7 @@
                     "counters_update", "orders_list", "orders_create", "orders_query", "orders_update", "orders_notes_get", "orders_progress_get",
                     "status_get", "labels_create", "samples_update", "chat_create", "raw_head", "jobs_create",
                     "gates_update", "gates_delete", "gates_open", "gates_all_create", "gates_spare_delete", "gates_spare_open_create", "imports_create", "receipts_create",
+                    "members_get", "members_update",
                 ]
             )
         }
@@ -502,7 +534,7 @@
         @Test
         func `the generated contract is offered as subcommands`() async throws {
             let api = Self.shop(replying: #"{"object":"buyer","name":"Ada"}"#, as: "application/json").contract
-            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "labels", "samples", "chat", "raw", "jobs", "gates", "imports", "receipts"])
+            #expect(Command.Invocation.subcommands(of: api).map(\.name) == ["counters", "orders", "status", "labels", "samples", "chat", "raw", "jobs", "gates", "imports", "receipts", "members"])
             let arguments = ["chat", "create", "--request", #"{"question":"who"}"#]
             let answer = try await Command.Invocation.parse(arguments, of: api, name: "shop").run()
             #expect(try JSON.parse(answer) == Shop.Buyer(name: "Ada").json)

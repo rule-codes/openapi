@@ -1,22 +1,21 @@
 #if Compiled
     public import Coder
-    public import HTTP
-    public import HTTP_Router_Stream
     public import IETF_RFC_9562
     public import Shop_Types
 
-    extension Shop.Path.Sample {
-        public struct Changes: Sendable {
+    extension Shop.Path.Order {
+        public struct Note: Sendable {
             package let contract: ShopContracts.API
-            package let sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>
+            package let orderId: String
+            package let noteId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>
         }
     }
 
-    extension Shop.Path.Sample {
-        public var changes: Shop.Path.Sample.Changes { .init(contract: contract, sampleId: sampleId) }
+    extension Shop.Path.Order {
+        public func note(_ noteId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) -> Shop.Path.Order.Note { .init(contract: contract, orderId: orderId, noteId: noteId) }
     }
 
-    extension Shop.Path.Sample.Changes {
-        public func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Sample, Shop.Failure> { try await self.contract.samples.changes.get(sampleId: self.sampleId) }
+    extension Shop.Path.Order.Note {
+        public func get() async throws(Shop.Failure) -> String { try await self.contract.orders.notes.get(orderId: self.orderId, noteId: self.noteId) }
     }
 #endif

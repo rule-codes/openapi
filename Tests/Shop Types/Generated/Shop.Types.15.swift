@@ -1,28 +1,17 @@
 #if Compiled
-    public import XML
+    public import JSON
+    public import JSON_Macros
 
     extension Shop {
-        public struct Stats: Hashable, Sendable, XML.Coded {
-            public var details: Shop.Scan?
+        @Coded(keys: .snake, nulls: .omitted)
+        public struct AddressPatch: Hashable, Sendable, JSON.Coded {
+            public var street: String
+            public var line: JSON.Change<String>
 
-            public init(details: Shop.Scan? = nil) {
-                self.details = details
+            public init(street: String, line: JSON.Change<String> = .kept) {
+                self.street = street
+                self.line = line
             }
-        }
-    }
-
-    extension Shop.Stats {
-        public static var markup: XML.Coder<Self> {
-            .init(
-                read: { (xml: XML) throws(XML.Error) in
-                    Self(
-                        details: try XML.Member("Scan", Shop.Scan.markup).optional(in: xml)
-                    )
-                },
-                write: { (value: Self, xml: inout XML) throws(XML.Error) in
-                    try XML.Member("Scan", Shop.Scan.markup).write(value.details, into: &xml)
-                }
-            )
         }
     }
 #endif

@@ -38,6 +38,8 @@ extension OpenAPI.Generator {
 
         private var encodings: [String: Encoding] = [:]
 
+        var ordinary: Set<String> = []
+
         private var nested: [String] = []
 
         private(set) var owner: String?
@@ -222,6 +224,8 @@ extension OpenAPI.Generator.Types {
         _ used: inout Set<String>
     ) throws(OpenAPI.Error) -> String {
         let shape = try schemas.shape(schema)
+        var encoding = encoding
+        if encoding == .patch, try !schemas.clears(schema) { encoding = .json }
         guard let target = OpenAPI.Generator.Schemas.reference(schema) else {
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
@@ -248,10 +252,12 @@ extension OpenAPI.Generator.Types {
 
     private mutating func waited(_ schema: String, _ type: String, _ encoding: Encoding) -> String {
         reached.insert(schema)
-        let isSecond = !encoding.isForm && encodings[schema].map { $0 != encoding } ?? false
-        let suffix = encoding.isForm || isSecond ? encoding.suffix : ""
-        let key = encoding.isForm ? "\(schema) (\(suffix))" : isSecond ? "\(schema) (\(encoding))" : schema
-        if !encoding.isForm, !isSecond { encodings[schema] = encoding }
+        let isPatch = encoding == .patch
+        let isBeside = isPatch && ordinary.contains(schema)
+        let isSecond = !encoding.isForm && !isPatch && encodings[schema].map { $0 != encoding } ?? false
+        let suffix = encoding.isForm || isBeside || isSecond ? encoding.suffix : ""
+        let key = encoding.isForm || isBeside ? "\(schema) (\(suffix))" : isSecond ? "\(schema) (\(encoding))" : schema
+        if !encoding.isForm, !isPatch, !isSecond { encodings[schema] = encoding }
         if let type = written[key] { return type }
         let used = suffix.isEmpty ? [] : Set(names.values).union(written.map(\.element)).union(Name.Clash.types(of: space))
         var type = type + suffix
@@ -319,10 +325,13 @@ extension OpenAPI.Generator.Types {
 
         case .object:
             guard case .object(let object)? = shape.additional, !object.keywords.isEmpty else { return Self.open(encoding) }
-            return "[String: \(try type(.object(object), named: property, in: holder, encoding, &body, &used))]"
+            let value = try type(.object(object), named: property, in: holder, encoding, &body, &used)
+            guard encoding == .patch, value != Self.open(encoding), try schemas.nullable(.object(object)) else { return "[String: \(value)]" }
+            return "[String: \(value)?]"
 
         case .array:
             let items = shape.items ?? .object(JSON_Schema.Object())
+            let encoding = encoding == .patch ? .json : encoding
             let element = try type(items, named: property, in: holder, encoding, &body, &used)
             guard encoding == .json, element != Self.open(encoding), try schemas.nullable(items) else { return "[\(element)]" }
             return "[\(element)?]"
@@ -335,7 +344,7 @@ extension OpenAPI.Generator.Types {
 
         case .number:
             guard let decimal = shape.decimal else { return "Double" }
-            return encoding == .json ? OpenAPI.Generator.Format.number.type : decimal.type
+            return encoding.isJSON ? OpenAPI.Generator.Format.number.type : decimal.type
 
         case .boolean: return "Bool"
         case .null, nil: return Self.open(encoding)
@@ -393,7 +402,7 @@ extension OpenAPI.Generator.Types {
     ) throws(OpenAPI.Error) -> String {
         let full = "\(holder).\(name)"
         declare(name, in: holder)
-        let schemas = encoding == .json ? try stated(schemas) : schemas
+        let schemas = encoding.isJSON ? try stated(schemas) : schemas
         var body: [String] = []
         var used: Set<String> = []
         var members: [Member] = []

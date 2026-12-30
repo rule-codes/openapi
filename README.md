@@ -333,6 +333,14 @@ Some descriptions write one large object again wherever it is used, and each pla
 
 A property that may be null and is `nil` is left out. Where the description requires each property of an object that may be null, `nil` is written as `null`, because a vendor may refuse a body without a field it requires. An object that has both kinds leaves out every `nil`.
 
+A request body of `application/merge-patch+json` tells three things apart, since there `null` clears a field. A property that may be null is a `JSON.Change` of `json`: `.kept` leaves it out and is what a call sends for an argument that is not given, `.set(value)` sets it, and `.removed` sends `null`. A property the description requires as well has no default. The same holds for the objects within the body and, as `nil`, for the values of a map; a list is replaced whole, so its elements are written as in any other body.
+
+```swift
+try await shop.member("7").update(nickname: .set("Al"), tags: .removed)
+```
+
+A named schema that such a body uses beside a reply or another body has a second type, with `Patch` after its name. A body in which nothing may be null is written as any JSON body, and where an operation offers several JSON types, the first one is written.
+
 ### Parts of a multipart body
 
 A property of a multipart body that is an object is one part of type `application/json`, held as `<Namespace>.Encoded<Value>`: `meta: .init(.init(note: "hi"))`. A text whose stated encoding is JSON is already JSON: it stays a `String`, sent as it is in a part of that type. Where the description states an encoding for the property, that goes first: a `style` or `explode` gives the bracketed form fields (`meta[note]`), as a vendor that documents them needs; correct the description so where it states nothing and the vendor documents the brackets.
@@ -415,7 +423,7 @@ A profile's `properties` gives a property another name wherever the vendor write
 |---|---|
 | `operations` | by method and path, the function of the contract |
 | `calls` | by method and path, the call in the chain |
-| `types` | by schema, the type; a type for a form has `(Form)` and the like after its schema, and a path parameter that is a choice of plain values has its name in braces |
+| `types` | by schema, the type; a type for a form has `(Form)` and the like after its schema, one for a merge patch `(Patch)`, and a path parameter that is a choice of plain values has its name in braces |
 | `nested` | the types within other types |
 | `cases` | by type, the cases of each enumeration, by the vendor's value, and of each choice, by what the member is: its schema, or its kind, as `string(uuid)` or `number[]` |
 | `placeholders` | the places of the examples that were replaced |

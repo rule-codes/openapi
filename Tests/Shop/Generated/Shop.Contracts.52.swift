@@ -1,33 +1,18 @@
 #if Compiled
-    public import Byte
-    public import HTTP
-    public import HTTP_Router
-    public import HTTP_Router_Multipart
     public import Shop_Types
 
-    extension Shop.Path {
-        public struct Imports: Sendable {
+    extension Shop.Path.Gates.Spare {
+        public struct Open: Sendable {
             package let contract: ShopContracts.API
         }
     }
 
-    extension Shop.Path {
-        public var imports: Shop.Path.Imports { .init(contract: contract) }
+    extension Shop.Path.Gates.Spare {
+        public var open: Shop.Path.Gates.Spare.Open { .init(contract: contract) }
     }
 
-    extension Shop.Path.Imports {
-        public func createNDJSON(_ query: ShopContracts.API.Imports.Request.CreateNDJSONQuery, _ request: [Byte]) async throws(Shop.Failure) {
-            try await self.contract.imports.createNDJSON(query, request)
-        }
-
-        public func createCSV(_ query: ShopContracts.API.Imports.Request.CreateCSVQuery, _ request: [Byte]) async throws(Shop.Failure) { try await self.contract.imports.createCSV(query, request) }
-
-        public func create(_ query: ShopContracts.API.Imports.Request.CreateQuery, _ request: [ShopContracts.API.Imports.Request.CreateBody]) async throws(Shop.Failure) {
-            try await self.contract.imports.create(query, request)
-        }
-
-        public func createMultipart(file: HTTP.Body.Multipart.File, dryRun: Bool? = nil) async throws(Shop.Failure) {
-            try await self.contract.imports.createMultipart(ShopContracts.API.Imports.Request.CreateMultipartQuery(dryRun: dryRun), ShopContracts.API.Imports.Request.CreateMultipart(file: file))
-        }
+    extension Shop.Path.Gates.Spare.Open {
+        @available(*, deprecated, message: "The description marks this call as deprecated.")
+        public func create() async throws(Shop.Failure) { try await self.contract.gates.spare.open.create() }
     }
 #endif

@@ -353,10 +353,44 @@
           "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
         }}
       }
+    },
+    "/members/{member_id}": {
+      "parameters": [{"name": "member_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/member"}}}}}
+      },
+      "patch": {
+        "requestBody": {"required": true, "content": {"application/merge-patch+json": {"schema": {"$ref": "#/components/schemas/change"}}}},
+        "responses": {"200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/member"}}}}}
+      }
     }
   },
   "components": {
     "schemas": {
+      "change": {
+        "type": "object",
+        "required": ["revision", "keeper"],
+        "properties": {
+          "revision": {"type": "integer"},
+          "keeper": {"type": ["string", "null"]},
+          "name": {"type": "string"},
+          "nickname": {"type": ["string", "null"]},
+          "tags": {"type": ["array", "null"], "items": {"type": "string"}},
+          "address": {"anyOf": [{"$ref": "#/components/schemas/address"}, {"type": "null"}]},
+          "limits": {"type": "object", "additionalProperties": {"type": ["integer", "null"]}},
+          "notes": {"type": "array", "items": {"$ref": "#/components/schemas/address"}}
+        }
+      },
+      "address": {
+        "type": "object",
+        "required": ["street"],
+        "properties": {"street": {"type": "string"}, "line": {"type": ["string", "null"]}}
+      },
+      "member": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {"id": {"type": "string"}, "nickname": {"type": ["string", "null"]}, "address": {"$ref": "#/components/schemas/address"}}
+      },
       "zip": {"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}, "size": {"type": "integer"}}},
       "filter": {"type": "object", "properties": {"label": {"type": "string"}, "except": {"$ref": "#/components/schemas/filter"}}},
       "counter": {

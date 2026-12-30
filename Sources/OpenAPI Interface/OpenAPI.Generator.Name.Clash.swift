@@ -16,11 +16,11 @@ extension OpenAPI.Generator.Name.Clash {
     }
 
     static func declared(by encoding: OpenAPI.Generator.Encoding) -> Set<String> {
-        encoding == .json ? ["Coder", "Codec"] : encoding == .xml ? [] : ["Fields"]
+        encoding.isJSON ? ["Coder", "Codec"] : encoding == .xml ? [] : ["Fields"]
     }
 
     static func cases(_ encoding: OpenAPI.Generator.Encoding) -> Set<String> {
-        [encoding == .json ? "coder" : encoding == .xml ? "markup" : "fields"]
+        [encoding.isJSON ? "coder" : encoding == .xml ? "markup" : "fields"]
     }
 
     static func first(of name: String) -> [String] { name.split(separator: ".").prefix(1).map(String.init) }

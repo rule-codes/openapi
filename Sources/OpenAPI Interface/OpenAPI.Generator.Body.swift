@@ -62,8 +62,9 @@ extension OpenAPI.Generator.Body {
                 markup = markup ?? .markup(schema, root: root, media: type, isRequired: route.requiresBody)
                 continue
             }
-            let encoding = Self.encoding(type, media)
             let schema = media.schema ?? .object(JSON_Schema.Object())
+            var encoding = Self.encoding(type, media)
+            if encoding == .json { encoding = try schemas.encoding(of: schema, as: type) }
             let shape = try schemas.shape(schema)
             if shape.kind == .string, OpenAPI.Generator.Body.Content(type) == .lines,
                 let raw = OpenAPI.Generator.Raw(lines: type)
