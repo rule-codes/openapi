@@ -99,13 +99,11 @@ extension OpenAPI.Generator.Support.Part {
             }
 
             public func serialize(_ output: borrowing \(space).Encoded<Value>, into buffer: inout Form.Node) throws(Form.Error) {
-                var bytes: [UInt8] = []
                 do throws(JSON.Error) {
-                    JSON.Encode.encode(try output.value.json.value, into: &bytes)
+                    buffer = .value(try output.value.json.serialize())
                 } catch {
                     throw .invalid(path: [], value: "\\(Value.self)", expected: "a value that has JSON")
                 }
-                buffer = .value(String(decoding: bytes, as: UTF8.self))
             }
         }
 
@@ -169,12 +167,11 @@ extension OpenAPI.Generator.Support.Part {
         extension \(space).Indirect.Codec {
             public typealias Input = JSON.Span.Stream
             public typealias Output = \(space).Indirect<Value>
-            public typealias Buffer = [UInt8]
             public typealias Failure = JSON.Error
 
             public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> \(space).Indirect<Value> { .init(try Value.coder.parse(&input)) }
 
-            public func serialize(_ output: borrowing \(space).Indirect<Value>, into buffer: inout [UInt8]) throws(JSON.Error) {
+            public func serialize(_ output: borrowing \(space).Indirect<Value>, into buffer: inout Buffer) throws(JSON.Error) {
                 try Value.coder.serialize(output.value, into: &buffer)
             }
         }
@@ -270,7 +267,6 @@ extension OpenAPI.Generator.Support.Part {
         extension \(space).Expandable.Codec {
             public typealias Input = JSON.Span.Stream
             public typealias Output = \(space).Expandable<Value>
-            public typealias Buffer = [UInt8]
             public typealias Failure = JSON.Error
 
             public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> \(space).Expandable<Value> {
@@ -278,7 +274,7 @@ extension OpenAPI.Generator.Support.Part {
                 return json.isString ? .id(try String.coder.parse(json: json)) : .object(.init(try Value.coder.parse(json: json)))
             }
 
-            public func serialize(_ output: borrowing \(space).Expandable<Value>, into buffer: inout [UInt8]) throws(JSON.Error) {
+            public func serialize(_ output: borrowing \(space).Expandable<Value>, into buffer: inout Buffer) throws(JSON.Error) {
                 switch copy output {
                 case .id(let id): try String.coder.serialize(id, into: &buffer)
                 case .object(let object): try Value.coder.serialize(object.value, into: &buffer)
@@ -308,12 +304,11 @@ extension OpenAPI.Generator.Support.Part {
 
         extension \(space).Alternatives: JSON.Coding {
             public typealias Input = JSON.Span.Stream
-            public typealias Buffer = [UInt8]
             public typealias Failure = JSON.Error
 
             public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Output { try read(try JSON.coder.parse(&input)) }
 
-            public func serialize(_ output: borrowing Output, into buffer: inout [UInt8]) throws(JSON.Error) {
+            public func serialize(_ output: borrowing Output, into buffer: inout Buffer) throws(JSON.Error) {
                 JSON.Encode.encode(try write(copy output).value, into: &buffer)
             }
         }

@@ -118,7 +118,7 @@ extension OpenAPI.Generator.Output {
                     )
                 )
                 if line.contains(".joined(by: ") { calls += joined(owner) }
-            } else if let owner, line == "            JSON.Encode.encode(try output.value.json.value, into: &bytes)" {
+            } else if let owner, line == "            buffer = .value(try output.value.json.serialize())" {
                 calls.append(encoded(owner))
             }
         }
@@ -138,6 +138,8 @@ extension OpenAPI.Generator.Output {
                 calls.append(.init(name: "\(space).\(type).init(_:)", count: 1, body: "Benchmark.consume(\(space).\(type)<Swift.Int64>(1))"))
             } else if space.hasSuffix(".Codec"), line.hasPrefix("    public func parse(_ input: inout JSON.Span.Stream)"), line.contains("{ .init(try Value.") {
                 calls.append(parsed(space.dropLast(".Codec".count)))
+            } else if line == "    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Output { try read(try JSON.coder.parse(&input)) }" {
+                calls.append(chosen(space))
             }
         }
         return calls
@@ -154,6 +156,24 @@ extension OpenAPI.Generator.Output {
             count: 1,
             body: ([""] + statements.map { "                " + $0 } + ["            "]).joined(separator: "\n"),
             setup: ["let bytes = [Byte](utf8: \"1\")"],
+            imports: ["Byte", "JSON"]
+        )
+    }
+
+    private static func chosen(_ owner: Substring) -> Call {
+        let statements = [
+            "let span = bytes.span",
+            "var events = JSON.Span.Stream(span)",
+            "do { Benchmark.consume(try coder.parse(&events)) } catch {}",
+        ]
+        return .init(
+            name: "\(owner).parse(_:)",
+            count: 0,
+            body: ([""] + statements.map { "                " + $0 } + ["            "]).joined(separator: "\n"),
+            setup: [
+                "let bytes = [Byte](utf8: \"1\")",
+                "let coder = \(owner)<Swift.Int64>(read: { _ in 1 }, write: { _ in JSON.null })",
+            ],
             imports: ["Byte", "JSON"]
         )
     }

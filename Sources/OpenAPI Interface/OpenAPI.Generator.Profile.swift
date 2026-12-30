@@ -77,7 +77,9 @@ extension OpenAPI.Generator {
 
         public var directions: Bool = false
 
-        public var moduleShare: Int = 100
+        public var typesShare: Int = 100
+
+        public var files: Int = 600
 
         public var queries: Queries?
 
@@ -164,9 +166,13 @@ extension OpenAPI.Generator.Profile {
                 guard let isAsked = member.bool else { throw .unexpected(member, at: place) }
                 profile.directions = isAsked
 
-            case "moduleShare":
+            case "files":
+                guard let files = member.number.flatMap({ Int("\($0)") }), files > 0 else { throw .unexpected(member, at: place) }
+                profile.files = files
+
+            case "typesShare":
                 guard let share = member.number.flatMap({ Int("\($0)") }), (1...100).contains(share) else { throw .unexpected(member, at: place) }
-                profile.moduleShare = share
+                profile.typesShare = share
 
             case "corrections":
                 guard member.object != nil else { throw .unexpected(member, at: place) }

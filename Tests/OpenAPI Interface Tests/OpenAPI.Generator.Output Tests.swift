@@ -136,7 +136,7 @@ import Testing
     }
 
     @Test
-    func `a smaller share of what a module holds gives more modules`() throws {
+    func `a smaller share of what a module of types holds gives more of them`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         output.types = [
             "Types.A": "extension Shop {\n    public struct A {}\n}\n//\(String(repeating: " ", count: 300_000))\n",
@@ -145,6 +145,10 @@ import Testing
         #expect(output.modules().map(\.name) == ["Shop Types", "Shop"])
         output.share = 50
         #expect(output.modules().map(\.name) == ["Shop Types 1", "Shop Types", "Shop"])
+        output.share = 100
+        #expect(output.modules().first?.files.names.filter { $0.hasPrefix("Types.") }.count == 2)
+        output.limit = 1
+        #expect(output.modules().first?.files.names.filter { $0.hasPrefix("Types.") }.count == 1)
     }
 
     @Test
@@ -390,13 +394,11 @@ import Testing
                 public var shape: Form.Shape { String.fields.shape }
 
                 public func serialize(_ output: borrowing Shop.Encoded<Value>, into buffer: inout Form.Node) throws(Form.Error) {
-                    var bytes: [UInt8] = []
                     do throws(JSON.Error) {
-                        JSON.Encode.encode(try output.value.json.value, into: &bytes)
+                        buffer = .value(try output.value.json.serialize())
                     } catch {
                         throw .invalid(path: [], value: "\\(Value.self)", expected: "a value that has JSON")
                     }
-                    buffer = .value(String(decoding: bytes, as: UTF8.self))
                 }
             }
 
@@ -448,6 +450,21 @@ import Testing
         let counted = try #require(modules.first?.files["Routes Tests"])
         #expect(counted.contains("Benchmark.consume(Shop.`Key Vault`.Indirect<Swift.Int64>(1))"))
         #expect(counted.contains("Self.record(\"Shop.`Key Vault`.Indirect.Codec.parse(_:)\", expected: 1)"))
+    }
+
+    @Test
+    func `the reading of a choice is counted`() throws {
+        let text = """
+            extension Shop.Alternatives: JSON.Coding {
+                public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Output { try read(try JSON.coder.parse(&input)) }
+            }
+            """
+        let modules = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Support": text])])
+        let counted = try #require(modules.first?.files["Routes Tests"])
+        #expect(counted.contains("import Byte\n"))
+        #expect(counted.contains("import JSON\n"))
+        #expect(counted.contains("let coder = Shop.Alternatives<Swift.Int64>(read: { _ in 1 }, write: { _ in JSON.null })"))
+        #expect(counted.contains("Self.record(\"Shop.Alternatives.parse(_:)\", expected: 0)"))
     }
 
     @Test

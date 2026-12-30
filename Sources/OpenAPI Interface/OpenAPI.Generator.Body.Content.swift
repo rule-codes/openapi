@@ -70,6 +70,12 @@ extension OpenAPI.Generator.Body.Content {
         }
     }
 
+    static func version(_ essence: String) -> String {
+        var name = subtype(essence)[...]
+        if name.hasSuffix("+json") { name = name.dropLast("+json".count) }
+        return OpenAPI.Generator.Name(String(name)).type
+    }
+
     private static func subtype(_ essence: String) -> String {
         var name = essence.drop { $0 != "/" }.dropFirst()
         for prefix in ["x-", "vnd."] where name.hasPrefix(prefix) { name = name.dropFirst(prefix.count) }

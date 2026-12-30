@@ -169,8 +169,7 @@
         @Test(arguments: ["100.50", "10000", "0.00", "0.1"])
         func `an amount stated as a decimal number is sent and read digit for digit`(text: String) throws {
             let request = Shop.API.Samples.Request.Update(cost: try JSON.Decimal(text: text))
-            var written: [UInt8] = []
-            try Shop.API.Samples.Request.Update.coder.serialize(request, into: &written)
+            let written: [Byte] = try Shop.API.Samples.Request.Update.coder.serialize(request)
 
             #expect(String(decoding: written, as: UTF8.self) == #"{"cost":\#(text)}"#)
             #expect(try Shop.API.Samples.Request.Update.coder.parse(#"{"cost":\#(text)}"#) == request)

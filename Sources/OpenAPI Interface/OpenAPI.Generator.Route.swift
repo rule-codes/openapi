@@ -38,11 +38,13 @@ extension OpenAPI.Generator {
 
         let marks: [(name: String, value: String)]
 
-        let reply: Reply
+        var reply: Reply
 
-        let versioned: String?
+        var versioned: String?
 
-        let statuses: [Status]
+        var statuses: [Status]
+
+        let versions: [Version]
 
         let headers: [OpenAPI.Parameter]
 
@@ -199,6 +201,7 @@ extension OpenAPI.Generator.Route {
             reply: reply,
             versioned: try Self.versioned(operation, schemas.document, accepting: profile.accepts),
             statuses: statuses,
+            versions: try Self.versions(operation, method, schemas.document, streams: streamed != nil),
             headers: Self.kept(replied, omitting: profile.omitted),
             untyped: Self.declared(Self.asked(parameters), omitting: profile.omitted).compactMap { header in
                 header.untyped.map { .header(header.name, media: $0) }
@@ -340,7 +343,7 @@ extension OpenAPI.Generator.Route {
 
     private static let ordinary: Set<String> = ["200", "201", "202", "203", Status.any]
 
-    private static func reply(_ statuses: [Status]) -> Reply {
+    static func reply(_ statuses: [Status]) -> Reply {
         (statuses.first { ordinary.contains($0.code) } ?? statuses.first)?.reply ?? .none
     }
 
@@ -357,6 +360,47 @@ extension OpenAPI.Generator.Route {
             return "\(essence), \(also)"
         }
         return nil
+    }
+
+    private static func versions(
+        _ operation: OpenAPI.Operation,
+        _ method: OpenAPI.Method,
+        _ document: OpenAPI.Document,
+        streams: Bool
+    ) throws(OpenAPI.Error) -> [Version] {
+        guard method != .head else { return [] }
+        let successes = try successes(operation, document)
+        let offered = successes.map { offers($0.response.content ?? [:], streams: streams) }
+        var types: [String] = []
+        var differing: Set<String> = []
+        for offers in offered {
+            guard let kept = offers.first else { continue }
+            for offer in offers.dropFirst() where offer.essence != kept.essence {
+                if !types.contains(offer.essence) { types.append(offer.essence) }
+                if offer.media.schema != kept.media.schema { differing.insert(offer.essence) }
+            }
+        }
+        return try types.map { type throws(OpenAPI.Error) in
+            var statuses: [Status] = []
+            for (success, offers) in zip(successes, offered) {
+                var content = success.response.content ?? [:]
+                if let offer = offers.first(where: { $0.essence == type }) { content = [offer.name: offer.media] }
+                statuses.append(Status(code: success.code, reply: try reply(content, document, streams: streams)))
+            }
+            return Version(type: type, differs: differing.contains(type), statuses: statuses)
+        }
+    }
+
+    private static func offers(
+        _ content: OpenAPI.Map<OpenAPI.Media>,
+        streams: Bool
+    ) -> [(name: String, essence: String, media: OpenAPI.Media)] {
+        content.compactMap { name, media in
+            guard OpenAPI.Generator.Body.Content(name) == .json,
+                !streams || OpenAPI.Generator.Profile.Stream.Kind(media: name) == nil
+            else { return nil }
+            return (name, OpenAPI.Generator.Raw.essence(name), media)
+        }
     }
 
     private static func successes(
