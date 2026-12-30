@@ -136,6 +136,24 @@ import Testing
     }
 
     @Test
+    func `an interface does not import publicly the module of an area that another of its own module holds`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        let filler = String(repeating: " ", count: 4_000)
+        output.contracts = [
+            "API": "extension Shop {\n    @Interface(.concrete)\n    public struct API {}\n}\n",
+            "API.Orders": "extension Shop.API {\n    @Interface(.concrete)\n    public struct Orders {}\n}\n",
+            "API.Orders.Items": "extension Shop.API.Orders {\n    @Interface(.concrete)\n    public struct Items {}\n}\n//\(filler)\n",
+        ]
+        let files = try #require(output.modules(files: 2, types: 4_000, contracts: 4_050).last?.files)
+        let imports = try ["public struct API", "public struct Orders"].map { text in
+            let file = try #require(files.first { $0.element.contains(text) })
+            return file.element.split(separator: "\n").filter { $0.contains("import Shop_Contracts") }.map(String.init)
+        }
+
+        #expect(imports == [["import Shop_Contracts_1"], ["public import Shop_Contracts_1"]])
+    }
+
+    @Test
     func `a smaller share of what a module of types holds gives more of them`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         output.types = [
@@ -453,10 +471,26 @@ import Testing
     }
 
     @Test
-    func `the reading of a choice is counted`() throws {
+    func `the reading and the writing of a choice are counted`() throws {
         let text = """
             extension Shop.Alternatives: JSON.Coding {
                 public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Output { try read(try JSON.coder.parse(&input)) }
+
+                public func serialize(_ output: borrowing Output, into buffer: inout Buffer) throws(JSON.Error) {
+                    JSON.Encode.encode(try write(copy output).value, into: &buffer)
+                }
+            }
+
+            extension Shop {
+                public struct Indirect<Value: Hashable & Sendable & JSON.Coded>: Hashable, Sendable, JSON.Coded {
+                    public init(_ value: Value) { storage = [value] }
+                }
+            }
+
+            extension Shop.Indirect.Codec {
+                public func serialize(_ output: borrowing Shop.Indirect<Value>, into buffer: inout Buffer) throws(JSON.Error) {
+                    try Value.coder.serialize(output.value, into: &buffer)
+                }
             }
             """
         let modules = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Support": text])])
@@ -465,6 +499,10 @@ import Testing
         #expect(counted.contains("import JSON\n"))
         #expect(counted.contains("let coder = Shop.Alternatives<Swift.Int64>(read: { _ in 1 }, write: { _ in JSON.null })"))
         #expect(counted.contains("Self.record(\"Shop.Alternatives.parse(_:)\", expected: 0)"))
+        #expect(counted.contains("var buffer = Shop.Alternatives<Swift.Int64>.Buffer()"))
+        #expect(counted.contains("Self.record(\"Shop.Alternatives.serialize(_:into:)\", expected: 0)"))
+        #expect(counted.contains("let value = Shop.Indirect<Swift.Int64>(1)"))
+        #expect(counted.contains("Self.record(\"Shop.Indirect.Codec.serialize(_:into:)\", expected: 0)"))
     }
 
     @Test

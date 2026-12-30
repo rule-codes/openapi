@@ -218,10 +218,10 @@ extension OpenAPI.Generator.Output {
         if let number {
             for below in contracts where below.hasPrefix("\(name).") {
                 guard let module = placement.modules[below] else { continue }
-                if !areas.contains(below) {
-                    reached.insert(module)
-                } else if placement.isNext(below, beneath: name) {
+                if areas.contains(below), Placement.parent(below) == name {
                     beneath.insert(module)
+                } else if !areas.contains(below) || placement.isNext(below, beneath: name) {
+                    reached.insert(module)
                 }
             }
             let parent = Placement.parent(name).map { placement.type($0, in: number) } ?? placement.holder(0)
