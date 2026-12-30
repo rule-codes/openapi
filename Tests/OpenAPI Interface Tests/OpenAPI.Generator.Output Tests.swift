@@ -136,7 +136,7 @@ import Testing
     }
 
     @Test
-    func `a smaller share of what a module holds gives more modules`() throws {
+    func `a smaller share of what a module of types holds gives more of them`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         output.types = [
             "Types.A": "extension Shop {\n    public struct A {}\n}\n//\(String(repeating: " ", count: 300_000))\n",

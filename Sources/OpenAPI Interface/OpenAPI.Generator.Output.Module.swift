@@ -11,7 +11,7 @@ extension OpenAPI.Generator.Output {
 extension OpenAPI.Generator.Output {
 
     public func modules() -> [Module] {
-        modules(files: 600, types: 6_500 * share, contracts: 12_000 * share, calls: 4_000 * share)
+        modules(files: 600, types: 6_500 * share, contracts: 1_200_000, calls: 400_000)
     }
 
     func modules(files limit: Int, types: Int, contracts size: Int, calls: Int = 400_000) -> [Module] {
