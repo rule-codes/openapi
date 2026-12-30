@@ -136,6 +136,24 @@ import Testing
     }
 
     @Test
+    func `an interface does not import publicly the module of an area that another of its own module holds`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        let filler = String(repeating: " ", count: 4_000)
+        output.contracts = [
+            "API": "extension Shop {\n    @Interface(.concrete)\n    public struct API {}\n}\n",
+            "API.Orders": "extension Shop.API {\n    @Interface(.concrete)\n    public struct Orders {}\n}\n",
+            "API.Orders.Items": "extension Shop.API.Orders {\n    @Interface(.concrete)\n    public struct Items {}\n}\n//\(filler)\n",
+        ]
+        let files = try #require(output.modules(files: 2, types: 4_000, contracts: 4_050).last?.files)
+        let imports = try ["public struct API", "public struct Orders"].map { text in
+            let file = try #require(files.first { $0.element.contains(text) })
+            return file.element.split(separator: "\n").filter { $0.contains("import Shop_Contracts") }.map(String.init)
+        }
+
+        #expect(imports == [["import Shop_Contracts_1"], ["public import Shop_Contracts_1"]])
+    }
+
+    @Test
     func `a smaller share of what a module of types holds gives more of them`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         output.types = [
