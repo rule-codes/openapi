@@ -177,6 +177,18 @@ extension `OpenAPI.Generator.Profile+describing Tests` {
     }
 
     @Test
+    func `an address that gives a parameter another name gives it to the parameters of the path and of its operations`() throws {
+        let profile = try Read.profile(#"{"namespace": "Shop", "paths": {"/a/{sid}.json": "/a/{orderSid}.json"}}"#)
+        let sid: IETF.RFC.`8259`.Value = ["name": "sid", "in": "path"]
+        let (given, query): (IETF.RFC.`8259`.Value, IETF.RFC.`8259`.Value) = (["name": "orderSid", "in": "path"], ["name": "sid", "in": "query"])
+
+        #expect(
+            try profile.description(["paths": ["/a/{sid}.json": ["parameters": [sid], "get": ["parameters": [sid, query]], "post": [:]]]])
+                == ["paths": ["/a/{orderSid}.json": ["parameters": [given], "get": ["parameters": [given, query]], "post": [:]]]]
+        )
+    }
+
+    @Test
     func `a profile that corrects parameters leaves headers as they are, and the other way round`() throws {
         let get: IETF.RFC.`8259`.Value = [
             "parameters": [["name": "a"], ["name": "b"]], "responses": ["200": ["headers": ["c": ["type": "string"], "d": ["type": "string"]]]],

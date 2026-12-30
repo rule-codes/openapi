@@ -42,7 +42,7 @@ extension OpenAPI.Generator.Profile {
             guard let item = held[old] ?? further?[old] else { throw .missing(old, at: JSON_Schema.Location(["paths"])) }
             held[old] = .none
             further?[old] = .none
-            taken.append((new, item))
+            taken.append((new, Self.renamed(item, from: old, to: new)))
         }
         for (name, item) in taken {
             guard let there = held[name] else {
@@ -58,6 +58,39 @@ extension OpenAPI.Generator.Profile {
         object["paths"] = .object(held)
         if let further { object["x-ms-paths"] = further.isEmpty ? .none : .object(further) }
         return .object(object)
+    }
+
+    private static func renamed(_ item: IETF.RFC.`8259`.Value, from old: String, to new: String) -> IETF.RFC.`8259`.Value {
+        guard var object = item.object, let before = OpenAPI.Path(old), let after = OpenAPI.Path(new) else { return item }
+        let parts = (before.segments.flatMap(\.parts), after.segments.flatMap(\.parts))
+        guard parts.0.count == parts.1.count else { return item }
+        var names: [String: String] = [:]
+        for case (.parameter(let name), .parameter(let given)) in zip(parts.0, parts.1) where name != given { names[name] = given }
+        guard !names.isEmpty else { return item }
+        for member in object {
+            if member.key == "parameters" {
+                object[member.key] = renamed(member.value, by: names)
+            } else if var operation = member.value.object, let parameters = operation["parameters"] {
+                operation["parameters"] = renamed(parameters, by: names)
+                object[member.key] = .object(operation)
+            }
+        }
+        return .object(object)
+    }
+
+    private static func renamed(_ parameters: IETF.RFC.`8259`.Value, by names: [String: String]) -> IETF.RFC.`8259`.Value {
+        guard let list = parameters.array else { return parameters }
+        var kept = IETF.RFC.`8259`.Array()
+        for value in list {
+            guard var parameter = value.object, parameter["in"]?.string == "path", let given = parameter["name"]?.string.flatMap({ names[$0] })
+            else {
+                kept.append(value)
+                continue
+            }
+            parameter["name"] = .string(given)
+            kept.append(.object(parameter))
+        }
+        return .array(kept)
     }
 
     private static func inherited(_ value: IETF.RFC.`8259`.Value) -> IETF.RFC.`8259`.Value {
