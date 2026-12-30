@@ -100,7 +100,8 @@ extension OpenAPI.Generator.Types {
                 continue
             }
             if let wrapper = json[key] {
-                let type = try type(schema, named: key, in: full, .json, &body, &used)
+                let isDeclared = Name.Clash.declared(by: encoding).contains(Name(key).type)
+                let type = try type(schema, named: isDeclared ? "\(key)Value" : key, in: full, .json, &body, &used)
                 let optional = try schemas.nullable(schema) || !shape.required.contains(key)
                 let encoded = "\(wrapper)<\(type)>"
                 fields.append(Field(key: key, name: name, type: encoded, optional: optional, isSensitive: shape.isSensitive || isSensitive))

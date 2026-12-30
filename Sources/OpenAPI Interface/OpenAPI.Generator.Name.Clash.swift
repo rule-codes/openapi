@@ -12,8 +12,11 @@ extension OpenAPI.Generator.Name.Clash {
     }
 
     static func nested(in holder: String, _ encoding: OpenAPI.Generator.Encoding) -> Set<String> {
-        let written: Set<String> = encoding == .json ? ["Coder", "Codec"] : encoding == .xml ? [] : ["Fields"]
-        return everywhere.union(written).union(first(of: holder)).union(holder.split(separator: ".").suffix(1).map(String.init))
+        everywhere.union(declared(by: encoding)).union(first(of: holder)).union(holder.split(separator: ".").suffix(1).map(String.init))
+    }
+
+    static func declared(by encoding: OpenAPI.Generator.Encoding) -> Set<String> {
+        encoding == .json ? ["Coder", "Codec"] : encoding == .xml ? [] : ["Fields"]
     }
 
     static func cases(_ encoding: OpenAPI.Generator.Encoding) -> Set<String> {

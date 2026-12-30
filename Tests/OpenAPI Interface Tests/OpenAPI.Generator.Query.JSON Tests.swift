@@ -34,6 +34,26 @@ extension `OpenAPI.Generator.Query.JSON Tests` {
     }
 
     @Test
+    func `an enumeration within a JSON parameter named fields leaves the name to the form's own type, and one within JSON keeps it`() throws {
+        let choice = #"{"type": "array", "items": {"type": "string", "enum": ["name", "size"]}}"#
+        let output = try `OpenAPI Interface Tests`.output(
+            paths: #"{"/orders": {"get": {"parameters": [{"name": "fields", "in": "query", "content": {"application/json": {"schema": \#(choice)}}}], "responses": {}}}}"#
+        )
+        let query = output.contracts.map(\.element).joined()
+        #expect(query.contains(".FieldsValue]>?\n"))
+        #expect(query.contains("enum FieldsValue"))
+        #expect(!query.contains("enum Fields:"))
+
+        let body = try `OpenAPI Interface Tests`.output(
+            paths: #"""
+                {"/orders": {"post": {"requestBody": {"content": {"application/json": {"schema": {"type": "object",
+                  "properties": {"fields": \#(choice)}}}}}, "responses": {}}}}
+                """#
+        )
+        #expect(body.contracts.map(\.element).joined().contains("enum Fields:"))
+    }
+
+    @Test
     func `a list in JSON that is shorter than stated is refused before it is sent`() throws {
         let text = try Self.output().contracts.map(\.element).joined()
 

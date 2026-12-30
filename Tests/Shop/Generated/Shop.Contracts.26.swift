@@ -20,6 +20,7 @@
         public struct Download: Download.Interface, Sendable {
             public protocol Interface {
                 func create(
+                    _ query: ShopContracts.API.Zips.Download.Request.CreateQuery,
                     _ headers: ShopContracts.API.Zips.Download.Request.CreateHeaders
                 ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Zips.Download.Reply.CreateHeaders, [Byte]>
             }
@@ -33,6 +34,7 @@
         public static var route: HTTP.Route<Input> {
             .post
             "v1/zips/download"
+            HTTP.Query.form(ShopContracts.API.Zips.Download.Request.CreateQuery.self)
             HTTP.Header.record(ShopContracts.API.Zips.Download.Request.CreateHeaders.self)
         }
 
@@ -45,6 +47,17 @@
 
     extension ShopContracts.API.Zips.Download {
         public enum Request {}
+    }
+
+    extension ShopContracts.API.Zips.Download.Request {
+        @Form(keys: .snake, arrays: .repeated)
+        public struct CreateQuery: Hashable, Sendable, Form.Coded {
+            public var fields: JSON.Text<[ShopContracts.API.Zips.Download.Request.CreateQuery.FieldsValue]>?
+
+            public init(fields: JSON.Text<[ShopContracts.API.Zips.Download.Request.CreateQuery.FieldsValue]>? = nil) {
+                self.fields = fields
+            }
+        }
     }
 
     extension ShopContracts.API.Zips.Download.Request {
@@ -77,6 +90,35 @@
 
     extension ShopContracts.API.Zips.Download.Structure {
         public typealias Offered = Interface::Interface.Offer<Interface::Interface.Empty<ShopContracts.API.Zips.Download>, Interface::Interface.Empty<ShopContracts.API.Zips.Download>>
+    }
+
+    extension ShopContracts.API.Zips.Download.Request.CreateQuery.FieldsValue {
+        public init(rawValue: String) {
+            self =
+                switch rawValue {
+                case "name": .name
+                case "size": .size
+                default: .other(rawValue)
+                }
+        }
+
+        public var rawValue: String { description }
+
+        public var description: String {
+            switch self {
+            case .name: "name"
+            case .size: "size"
+            case .other(let value): value
+            }
+        }
+    }
+
+    extension ShopContracts.API.Zips.Download.Request.CreateQuery {
+        public enum FieldsValue: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {
+            case name
+            case size
+            case other(String)
+        }
     }
 
     extension ShopContracts.API.Zips.Download.Request.CreateHeaders {

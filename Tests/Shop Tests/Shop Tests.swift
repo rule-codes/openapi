@@ -642,6 +642,15 @@
         }
 
         @Test
+        func `a list in a JSON parameter named fields is sent as JSON in the query`() throws {
+            let argument = Shop.Zip(path: "/a", size: 2)
+            let call = Shop.API.Call.zips(.download(.create(.init(fields: .init([.name, .size])), .init(shopApiArg: argument))))
+            var sent = try Shop.API.router.request(for: call)
+            #expect(sent.target.reference == "/v1/zips/download?fields=%5B%22name%22,%22size%22%5D")
+            #expect(try Shop.API.router.parse(&sent) == call)
+        }
+
+        @Test
         func `the status and the headers of a stream are there before its first part`() async throws {
             let line = try Amazon.EventStream.Event.event("line", payload: #"{"text":"a"}"#.utf8.map(Byte.init(bitPattern:))).message.bytes()
             let watch = Self.shop(replying: line, as: "application/vnd.amazon.eventstream").watch
