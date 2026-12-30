@@ -230,7 +230,7 @@ extension OpenAPI.Generator.Types {
             defer { inlined.remove("\(target)") }
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
-        if encoding.isForm, shape.properties.isEmpty, try isText(try schemas.alternatives(shape).members) {
+        if encoding.isForm, shape.properties.isEmpty, !shape.isNamed, try isText(try schemas.alternatives(shape).members) {
             return try type(shape, named: property, in: holder, encoding, &body, &used)
         }
         let reference = "\(space).\(waited(name, known, encoding))"

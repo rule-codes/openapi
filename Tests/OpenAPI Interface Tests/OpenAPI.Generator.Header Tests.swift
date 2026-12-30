@@ -48,6 +48,25 @@ extension `OpenAPI.Generator.Header Tests` {
         #expect(text.contains("public import HTTP_Router_Form"))
     }
 
+    @Test
+    func `an enumeration that states x-named is one type of the headers and queries that refer to it`() throws {
+        let country = ##"{"$ref": "#/components/schemas/Country"}"##
+        let output = try `OpenAPI Interface Tests`.output(
+            paths: ##"""
+                {"/items": {"get": {"parameters": [\##(Self.header("X-Country", country))], "responses": {}}},
+                 "/orders": {"get": {"parameters": [{"name": "country", "in": "query", "schema": \##(country)}], "responses": {}}}}
+                """##,
+            schemas: #"{"Country": {"type": "string", "enum": ["nl", "be"], "x-named": true}}"#,
+            profile: .init(namespace: "Shop")
+        )
+        let text = Self.text(output)
+
+        #expect(text.ranges(of: "enum CountryForm").count == 1)
+        #expect(text.contains("public var xCountry: Shop.CountryForm?\n"))
+        #expect(text.contains("public var country: Shop.CountryForm?\n"))
+        #expect(output.record.types["Country (Form)"] == "CountryForm")
+    }
+
     static func body(_ properties: String, required: String = "") -> String {
         #""requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": [\#(required)], "properties": {\#(properties)}}}}}, "#
     }
