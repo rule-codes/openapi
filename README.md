@@ -330,6 +330,10 @@ A list is written once for each value, `tags=a&tags=b`. Where a query parameter,
 
 Some descriptions write one large object again wherever it is used, and each place then becomes types of its own, which can take a release build hours. With `"shared": true` in the profile, an object, or a choice with an object in it, that stands in more than one place of the JSON bodies becomes one named type in `<Namespace> Types`. Two places hold one shape where they differ only in `description`, `examples` and comments. A request body itself and the members of a choice stay where they are. The type takes the name of the property that holds it, or `<operationId>Reply` for a whole reply, with a number where the name is taken. In the record, and in the profile's `types`, its schema is named by the first place it stands, such as `shared get /v1/orders 200 application/json.lines[]`.
 
+### Fields of one direction
+
+A property a schema states as `readOnly` is only answered, and one stated as `writeOnly` is only sent. With `"directions": true` in the profile no request takes the first and no reply holds the second, also where the property is required. A named schema that is both sent and answered, and holds such a property itself or through another schema, has a second type for requests, with `Request` after its name: `Order` is what a call gives, and `OrderRequest` what it takes. The second is a schema of that name for the profile's `types` and in the record. A schema that is only sent keeps its name. Without `directions` a request asks for each required property, `readOnly` or not.
+
 ### Null in a JSON object
 
 A property that may be null and is `nil` is left out. Where the description requires each property of an object that may be null, `nil` is written as `null`, because a vendor may refuse a body without a field it requires. An object that has both kinds leaves out every `nil`.

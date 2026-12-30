@@ -30,6 +30,7 @@ extension OpenAPI.Generator.Profile {
         }
         if !deprecations.names.isEmpty { described = try deprecated(described) }
         described = Self.expanded(described, of: described)
+        if directions { described = OpenAPI.Generator.Directions.split(described) }
         return Self.unwrapped(Self.inherited(described))
     }
 
