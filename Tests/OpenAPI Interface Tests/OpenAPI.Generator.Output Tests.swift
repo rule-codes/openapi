@@ -374,6 +374,12 @@ import Testing
 
             extension Shop.Encoded.Fields {
                 public var shape: Form.Shape { String.fields.shape }
+
+                public func serialize(_ output: borrowing Shop.Encoded<Value>, into buffer: inout Form.Node) throws(Form.Error) {
+                    var bytes: [UInt8] = []
+                    JSON.Encode.encode(output.value.json.value, into: &bytes)
+                    buffer = .value(String(decoding: bytes, as: UTF8.self))
+                }
             }
 
             extension Shop {
@@ -395,6 +401,7 @@ import Testing
         #expect(counted.contains("var trail = Form.Shape.Trail()"))
         #expect(counted.contains("Self.record(\"Shop.Joined.Fields.shape(in:)\", expected: 2)"))
         #expect(counted.contains("Self.record(\"Shop.Encoded.Fields.shape\", expected: 1)"))
+        #expect(counted.contains("Self.record(\"Shop.Encoded.Fields.serialize(_:into:)\", expected: 1)"))
         #expect(counted.contains("Self.record(\"Shop.Joined.Fields.parse(_:)\", expected: 3)"))
         #expect(counted.contains("Self.record(\"Shop.Indirect.init(_:)\", expected: 1) { Benchmark.consume(Shop.Indirect<Swift.Int64>(1)) }"))
         #expect(counted.contains("import Byte\n"))

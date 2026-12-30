@@ -118,6 +118,8 @@ extension OpenAPI.Generator.Output {
                     )
                 )
                 if line.contains(".joined(by: ") { calls += joined(owner) }
+            } else if let owner, line == "        JSON.Encode.encode(output.value.json.value, into: &bytes)" {
+                calls.append(encoded(owner))
             }
         }
         return calls
@@ -153,6 +155,16 @@ extension OpenAPI.Generator.Output {
             body: ([""] + statements.map { "                " + $0 } + ["            "]).joined(separator: "\n"),
             setup: ["let bytes = [Byte](utf8: \"1\")"],
             imports: ["Byte", "JSON"]
+        )
+    }
+
+    private static func encoded(_ owner: Substring) -> Call {
+        .init(
+            name: "\(owner).Fields.serialize(_:into:)",
+            count: 1,
+            body: "do { Benchmark.consume(try \(owner)<Swift.Int64>.fields.serialize(\(owner)(1), into: &node)) } catch {}",
+            setup: ["var node = Form.Node.empty"],
+            imports: ["Form"]
         )
     }
 
