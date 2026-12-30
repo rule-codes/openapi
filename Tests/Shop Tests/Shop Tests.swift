@@ -521,7 +521,7 @@
             let largest = #"{"counter_id":18446744073709551615,"query":{"since":18446744073709551615},"headers":{"x-shard":1},"request":{"value":1}}"#
             let counter = try Shop.API.Counters.Update.Input(jsonString: largest)
             #expect(counter == .init(counterId: .max, .init(since: .max), .init(xShard: 1), .init(value: 1)))
-            #expect(counter.json.serialize() == largest)
+            #expect(try counter.json.serialize() == largest)
         }
 
         @Test

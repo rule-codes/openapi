@@ -82,7 +82,7 @@
         @Test
         func `a value made from its own type is the text of that value`() throws {
             let key = try IETF.RFC.`9562`.UUID(Self.id)
-            #expect(Shop.Sample(key: .init(key)) == Shop.Sample(key: .init(text: Self.id)))
+            #expect(try Shop.Sample(key: .init(key)) == Shop.Sample(key: .init(text: Self.id)))
         }
 
         @Test

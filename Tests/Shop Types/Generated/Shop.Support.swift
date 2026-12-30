@@ -121,7 +121,11 @@
 
         public func serialize(_ output: borrowing Shop.Encoded<Value>, into buffer: inout Form.Node) throws(Form.Error) {
             var bytes: [UInt8] = []
-            JSON.Encode.encode(output.value.json.value, into: &bytes)
+            do throws(JSON.Error) {
+                JSON.Encode.encode(try output.value.json.value, into: &bytes)
+            } catch {
+                throw .invalid(path: [], value: "\(Value.self)", expected: "a value that has JSON")
+            }
             buffer = .value(String(decoding: bytes, as: UTF8.self))
         }
     }
