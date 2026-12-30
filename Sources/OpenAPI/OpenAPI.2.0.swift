@@ -175,7 +175,7 @@ extension OpenAPI.`2.0` {
             switch resolved["in"]?.string {
             case "body":
                 body =
-                    if let target = parameter["$ref"]?.string {
+                    if consumed == consumes, let target = parameter["$ref"]?.string {
                         ["$ref": .string(Self.moved(target, from: "#/parameters/", to: "#/components/requestBodies/"))]
                     } else {
                         try self.body(resolved, consumes: consumed)
@@ -241,7 +241,7 @@ extension OpenAPI.`2.0` {
         let schema = Self.schema(try parameter.require("schema"))
         var content = OpenAPI.`2.0`.Object()
         for type in consumes.isEmpty ? ["application/json"] : consumes {
-            content[type] = ["schema": schema]
+            content[type == "*/*" && schema["type"] != "string" ? "application/json" : type] = ["schema": schema]
         }
         if let description = parameter.take("description") { result["description"] = description }
         if let required = parameter.take("required") { result["required"] = required }

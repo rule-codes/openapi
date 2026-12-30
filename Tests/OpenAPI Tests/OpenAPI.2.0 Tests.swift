@@ -233,6 +233,33 @@ extension `OpenAPI.2.0 Tests` {
     }
 
     @Test
+    func `a shared body has the types of the operation that takes it`() throws {
+        let members: IETF.RFC.`8259`.Object = [
+            "parameters": ["Patch": ["name": "patch", "in": "body", "schema": ["$ref": "#/definitions/Patch"]]]
+        ]
+        let patch = try Self.operation(
+            ["consumes": ["application/merge-patch+json"], "parameters": [["$ref": "#/parameters/Patch"]], "responses": [:]],
+            with: members
+        )
+        #expect(
+            patch?["requestBody"]?["content"] == ["application/merge-patch+json": ["schema": ["$ref": "#/components/schemas/Patch"]]]
+        )
+    }
+
+    @Test(
+        arguments: [
+            (["$ref": "#/definitions/Order"], "application/json"), (["type": "object"], "application/json"),
+            (["type": "string", "format": "binary"], "*/*"),
+        ] as [(IETF.RFC.`8259`.Value, String)]
+    )
+    func `a body of any type is JSON where its schema is no text`(schema: IETF.RFC.`8259`.Value, type: String) throws {
+        let operation = try Self.operation([
+            "consumes": ["*/*"], "parameters": [["name": "order", "in": "body", "schema": schema]], "responses": [:],
+        ])
+        #expect(operation?["requestBody"]?["content"]?.object?.map(\.key) == [type])
+    }
+
+    @Test
     func `a shared body stays beside the parameters of an operation that have another name or place`() throws {
         let body: IETF.RFC.`8259`.Value = ["name": "order", "in": "body", "schema": ["type": "string"]]
         let limit: IETF.RFC.`8259`.Value = ["name": "limit", "in": "query", "type": "integer"]

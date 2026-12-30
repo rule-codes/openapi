@@ -65,6 +65,18 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(output.gaps.isEmpty)
     }
 
+    @Test(arguments: ["application/json;stream=watch", "application/json; stream=watch"])
+    func `JSON with the parameter of a watch is a stream of lines that is asked for as JSON`(type: String) throws {
+        let output = try Self.output(#"{"/chat": \#(Self.post(Self.whole + ", " + Self.media(type, Self.part)))}"#)
+        let text = Self.text(output)
+
+        #expect(text.contains("func createStream(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("func create(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> Shop.Whole"))
+        #expect(text.contains("public static var stream: HTTP.Reply.Stream { .init(.lines) }"))
+        #expect(text.contains(#"(.accept, .init(unchecked: "application/json"))"#))
+        #expect(output.gaps.isEmpty)
+    }
+
     @Test
     func `the switch is sent by each call and is no field of the request`() throws {
         let output = try Self.output(#"{"/chat": \#(Self.post(Self.media("text/event-stream", Self.part) + ", " + Self.whole))}"#)

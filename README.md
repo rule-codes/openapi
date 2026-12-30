@@ -90,6 +90,7 @@ Before the first `generate`, which writes the record that fixes the names:
 
 In the package:
 
+- A body of Swagger 2.0 that `consumes` `*/*` and is no text is sent as JSON; to let the caller name the media type, give its schema the type `string` and the format `binary`.
 - A description in YAML is named with `--description` in `generate` and `coverage`.
 - Build with the package's trait `Generator` and without `--skip-update`: `swift package update` leaves openapi out where the trait is off, and an old generator then runs.
 - The chain of calls starts at `<Namespace>.Path(api)`, not at the API.
@@ -234,7 +235,7 @@ Some vendors answer a call with status 200 and an error as the body, as Amazon S
 
 ### Streamed replies
 
-Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl`, `application/stream+json` and their other spellings), or as the messages of Amazon's event streams (`application/vnd.amazon.eventstream`), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
+Where the description offers a reply as `text/event-stream` or as lines of JSON (`application/x-ndjson`, `application/jsonl`, `application/stream+json` and their other spellings, or `application/json;stream=watch` as Kubernetes writes a watch, which is asked for as `application/json`), or as the messages of Amazon's event streams (`application/vnd.amazon.eventstream`), the call with `Stream` after its name gives the parts as they arrive, each of the type the description states:
 
 ```swift
 let whole = try await openai.chat.completions.create(messages: messages, model: model)

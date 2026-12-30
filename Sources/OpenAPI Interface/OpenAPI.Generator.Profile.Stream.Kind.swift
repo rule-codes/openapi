@@ -27,13 +27,17 @@ extension OpenAPI.Generator.Profile.Stream.Kind {
         let essence = OpenAPI.Generator.Raw.essence(type)
         if essence == "text/event-stream" {
             self = .events
-        } else if Self.lined.contains(essence) {
+        } else if Self.lined.contains(essence) || essence == "application/json" && Self.isWatch(type) {
             self = .lines
         } else if essence == Self.eventStream {
             self = .messages
         } else {
             return nil
         }
+    }
+
+    private static func isWatch(_ type: String) -> Bool {
+        type.split(separator: ";").dropFirst().contains { $0.filter { !$0.isWhitespace }.lowercased() == "stream=watch" }
     }
 
     private static let eventStream = "application/vnd.amazon.eventstream"
