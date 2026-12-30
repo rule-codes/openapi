@@ -445,6 +445,21 @@ import Testing
     }
 
     @Test
+    func `the reading of a choice is counted`() throws {
+        let text = """
+            extension Shop.Alternatives: JSON.Coding {
+                public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Output { try read(try JSON.coder.parse(&input)) }
+            }
+            """
+        let modules = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Support": text])])
+        let counted = try #require(modules.first?.files["Routes Tests"])
+        #expect(counted.contains("import Byte\n"))
+        #expect(counted.contains("import JSON\n"))
+        #expect(counted.contains("let coder = Shop.Alternatives<Swift.Int64>(read: { _ in 1 }, write: { _ in JSON.null })"))
+        #expect(counted.contains("Self.record(\"Shop.Alternatives.parse(_:)\", expected: 0)"))
+    }
+
+    @Test
     func `fifty calls are counted in one test`() {
         let routes = (1...51).map { "extension Shop.R\($0): HTTP.Operation {\n}\n" }.joined()
         let text = OpenAPI.Generator.Output.counted([.init(name: "Shop", files: ["Contracts": routes])])[0].files["Routes Tests"]
