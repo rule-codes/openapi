@@ -79,7 +79,8 @@ extension OpenAPI.Generator.Output {
             let own = placed[name] ?? []
             var files: OpenAPI.Map<String> = [:]
             let passed = passed(own).subtracting(below)
-            let exported = number <= root || isLast ? lower.suffix(1) + areas : []
+            let taken = number < root ? names.prefix(root).map(Self.imported).filter { area in own.contains { $0.imports[area] == true } } : []
+            let exported = (number <= root || isLast ? lower.suffix(1) + areas : []) + taken
             if !exported.isEmpty || !passed.isEmpty { files["Exports"] = Self.exports(exported + passed) }
             if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: declarer.map { [$0] } ?? lower.prefix(1)) }
             for (name, text) in Self.packed(own, into: limit, named: "Contracts", scope) { files[name] = text }
@@ -216,8 +217,11 @@ extension OpenAPI.Generator.Output {
         var beneath: Set<Int> = []
         if let number {
             for below in contracts where below.hasPrefix("\(name).") {
-                if let module = placement.modules[below] {
-                    if areas.contains(below) { beneath.insert(module) } else { reached.insert(module) }
+                guard let module = placement.modules[below] else { continue }
+                if !areas.contains(below) {
+                    reached.insert(module)
+                } else if placement.isNext(below, beneath: name) {
+                    beneath.insert(module)
                 }
             }
             let parent = Placement.parent(name).map { placement.type($0, in: number) } ?? placement.holder(0)
@@ -307,7 +311,7 @@ extension OpenAPI.Generator.Output {
         for declaration in file {
             if let space = declaration.space { imports[space] = true }
         }
-        for case let (module, exporters)? in file.map(\.exported) where exporters.contains(where: { imports[$0] == true }) { imports[module] = nil }
+        for case (let module, let exporters)? in file.map(\.exported) where exporters.contains(where: { imports[$0] == true }) { imports[module] = nil }
         let lines = imports.sorted { $0.key < $1.key }
             .map { "\($0.value ? "public " : "")import \($0.key)\n" }
             .joined()

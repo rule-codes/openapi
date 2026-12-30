@@ -117,8 +117,8 @@ import Testing
         #expect(text.contains("    public var orders: ShopContracts1.Orders { ShopContracts2.Items(Shop.A.self) }\n"))
     }
 
-    @Test(arguments: [("@Interface(.concrete)\n    ", "public import Shop_Contracts_1"), ("", "import Shop_Contracts_1")])
-    func `an interface imports publicly the modules of the areas beneath it`(_ macro: String, _ deepest: String) throws {
+    @Test(arguments: [("@Interface(.concrete)\n    ", []), ("", ["import Shop_Contracts_1"])])
+    func `an interface imports publicly the next module of the areas beneath it, which passes on those it is built on`(_ macro: String, _ deepest: [String]) throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         let filler = String(repeating: " ", count: 4_000)
         output.contracts = [
@@ -130,7 +130,9 @@ import Testing
         let modules = output.modules(files: 1, types: 4_000, contracts: 4_100)
         let root = try #require(modules.last?.files["Contracts.1"])
 
-        #expect(root.split(separator: "\n").filter { $0.contains("import ") } == [Substring(deepest), "public import Shop_Contracts_2"])
+        #expect(root.split(separator: "\n").filter { $0.contains("import ") }.map(String.init) == deepest + ["public import Shop_Contracts_2"])
+        let exports = modules.first { $0.name == "Shop Contracts 2" }?.files["Exports"]
+        #expect(exports?.contains("@_exported public import Shop_Contracts_1\n") == deepest.isEmpty)
     }
 
     @Test

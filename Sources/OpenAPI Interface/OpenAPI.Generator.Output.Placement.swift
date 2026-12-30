@@ -53,6 +53,15 @@ extension OpenAPI.Generator.Output.Placement {
         return unit
     }
 
+    func isNext(_ name: String, beneath area: String) -> Bool {
+        var above = Self.parent(name)
+        while let parent = above, parent != area {
+            guard modules[parent] == modules[area] else { return false }
+            above = Self.parent(parent)
+        }
+        return true
+    }
+
     static func parent(_ name: String) -> String? {
         name.lastIndex(of: ".").map { String(name[..<$0]) }
     }
