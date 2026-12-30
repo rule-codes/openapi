@@ -172,7 +172,9 @@ extension OpenAPI.Generator.Types {
         _ body: inout [String],
         _ used: inout Set<String>
     ) throws(OpenAPI.Error) -> (type: String, name: String)? {
-        guard encoding != .reply, let value = try schemas.fixed(key, of: shape), encoding == .json || value.string != nil else { return nil }
+        guard encoding != .reply, let value = try schemas.fixed(key, of: shape), encoding == .json || value.string != nil,
+            let property = shape.properties[key], try !schemas.shape(property).isNamed
+        else { return nil }
         let text = value.string ?? "\(value.bool == true)"
         let name = Self.fresh(Name(key).type, in: full, encoding, &used)
         declare(name, in: full)

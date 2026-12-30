@@ -345,7 +345,7 @@ A name is the vendor's word in Swift form. A word Swift reserves is written in b
 
 A name of the profile that is already taken is refused, and the refusal names the operation that holds it. A step's name stands in the place of the path word before the parameter: with `{"/orders/{id}": "order"}` the value is taken by `order(7)`.
 
-An enumeration of texts is a type within the body, the query or the header that holds it. Where many calls take the same one, such as a country, its schema states `"x-named": true` and each place refers to it: it is then one type of the namespace, `Shop.Country` in JSON and `Shop.CountryForm` in a query, a header or a form.
+An enumeration of texts is a type within the body, the query or the header that holds it. Where many calls take the same one, such as a country, its schema states `"x-named": true` and each place refers to it: it is then one type of the namespace, `Shop.Country` in JSON and `Shop.CountryForm` in a query, a header or a form. Such a type keeps a word the description does not state as `other`, also where the description states only one word. A required property whose one word is not marked so is no argument, and a reply with another word there is unreadable.
 
 Only these words get another name, with `Value` after it:
 

@@ -131,7 +131,7 @@ extension OpenAPI.Generator.Shape {
 
     var isEnumeration: Bool {
         let values = (values ?? []).compactMap(\.string).filter { !$0.isEmpty }
-        return kind == .string && values.count > 1 && Set(values.map { OpenAPI.Generator.Name($0).type }).count == values.count
+        return kind == .string && values.count > (isNamed ? 0 : 1) && Set(values.map { OpenAPI.Generator.Name($0).type }).count == values.count
     }
 
     var allowsNull: Bool { nullable || (kinds?.count ?? 0) > 1 && kinds?.contains(.null) == true }

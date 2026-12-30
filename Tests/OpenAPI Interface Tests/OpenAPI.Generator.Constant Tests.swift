@@ -39,6 +39,22 @@ extension `OpenAPI.Generator.Constant Tests` {
     }
 
     @Test
+    func `a named enumeration of one word is one open type, and an argument`() throws {
+        let text = try Self.output(
+            body: ##"{"$ref": "#/components/schemas/Message"}"##,
+            schemas: ##"""
+                {"Kind": {"type": "string", "enum": ["PLAIN"], "x-named": true},
+                 "Message": {"type": "object", "required": ["kind"], "properties": {
+                  "kind": {"$ref": "#/components/schemas/Kind"},
+                  "kinds": {"type": "array", "items": {"$ref": "#/components/schemas/Kind"}}}}}
+                """##
+        )
+
+        #expect(text.contains("public enum Kind: Hashable, Sendable, JSON.Coded, RawRepresentable, CustomStringConvertible {\n        case plain\n        case other(String)\n    }"))
+        #expect(text.contains("public init(kind: Shop.Kind, kinds: [Shop.Kind]? = nil) {"))
+    }
+
+    @Test
     func `a value the caller may leave out, with no default, stays an argument`() throws {
         let text = try Self.output(
             body: ##"{"$ref": "#/components/schemas/Message"}"##,

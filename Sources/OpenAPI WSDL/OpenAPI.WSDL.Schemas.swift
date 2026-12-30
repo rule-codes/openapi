@@ -177,7 +177,7 @@
                 switch next.definition {
                 case .simple(let held, let name):
                     var schema = try simple(held.component, in: held.schema, within: [name])
-                    schema["x-named"] = true
+                    if schema["enum"]?.array?.count != 1 { schema["x-named"] = true }
                     written[next.name] = .object(schema)
 
                 case .complex(let type, let schema): written[next.name] = .object(try complex(type, in: schema, named: next.name))
