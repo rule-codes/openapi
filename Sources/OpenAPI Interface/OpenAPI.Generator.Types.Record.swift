@@ -145,6 +145,7 @@ extension OpenAPI.Generator.Types {
 
     private func holdsRest(_ shape: Shape) throws(OpenAPI.Error) -> Bool {
         guard !shape.properties.isEmpty else { return false }
+        if let value = shape.additional, try schemas.markup(value).isBeside { return true }
         for (_, schema) in shape.properties where try !schemas.markup(schema).isAttribute { return false }
         return true
     }

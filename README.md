@@ -429,9 +429,9 @@ A body or a reply in XML has a type as one in JSON has, coded by `XML.Coded` of 
 
 A reply whose schema has the format `binary` is given as its bytes, whatever its XML holds.
 
-A property whose `xml` states `nodeType: text`, or in Swagger 2.0 `x-ms-text`, is the element's own text. Where every stated property is an attribute and the schema has `additionalProperties`, the elements are kept by name in `additional`; beside a stated element they are not kept. A schema named in `"records"` is coded as XML where the description speaks XML and no JSON.
+A property whose `xml` states `nodeType: text`, or in Swagger 2.0 `x-ms-text`, is the element's own text. Where every stated property is an attribute and the schema has `additionalProperties`, the elements are kept by name in `additional`. Beside a stated element they are kept only where the schema of `additionalProperties` has `"xml": {"x-beside": true}`: a vendor's product, say, that has an element for each of its features beside those every product has. Writing one there under the name of a stated element is refused. A schema named in `"records"` is coded as XML where the description speaks XML and no JSON.
 
-A body whose `required` is not `true` is an optional argument, because XML has no empty value as JSON has `{}`. A root without a name (no `name`, and no component that gives one) is a gap. A reply with another root element is refused. Elements the description does not state are not kept.
+A body whose `required` is not `true` is an optional argument, because XML has no empty value as JSON has `{}`. A root without a name (no `name`, and no component that gives one) is a gap. A reply with another root element is refused. Other elements the description does not state are not kept.
 
 ### SOAP services
 

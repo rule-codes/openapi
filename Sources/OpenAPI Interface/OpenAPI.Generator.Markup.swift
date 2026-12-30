@@ -16,6 +16,8 @@ extension OpenAPI.Generator {
 
         private(set) var isText = false
 
+        private(set) var isBeside = false
+
         private(set) var soap: (edition: OpenAPI.Generator.Soap, part: OpenAPI.Generator.Soap.Part)?
 
         private(set) var within: String?
@@ -34,6 +36,7 @@ extension OpenAPI.Generator.Markup {
         isAttribute = stated("attribute")?.bool == true
         isWrapped = stated("wrapped")?.bool == true
         isText = stated("nodeType")?.string == "text"
+        isBeside = stated("x-beside")?.bool == true
         within = stated("x-within")?.string
         if let value = stated("x-soap"), let edition = OpenAPI.Generator.Soap(value) {
             soap = value.object?["part"]?.string.flatMap(OpenAPI.Generator.Soap.Part.init(rawValue:)).map { (edition, $0) }

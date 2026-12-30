@@ -74,6 +74,18 @@ extension OpenAPI.Generator.Types {
         return "XML.Member(each: \(try markup.tag(name)), \(element))"
     }
 
+    private mutating func elements(of shape: Shape) throws(OpenAPI.Error) -> [String] {
+        var names: [String] = []
+        for (key, schema) in shape.properties {
+            let markup = try schemas.markup(schema)
+            guard !markup.isAttribute, !markup.isText else { continue }
+            var name = markup.name ?? key
+            if !markup.isWrapped, let items = try schemas.shape(schemas.present(schema)).items, let each = try schemas.markup(items).name { name = each }
+            names.append(name)
+        }
+        return names
+    }
+
     mutating func coding(_ fields: [Field], of shape: Shape, _ encoding: Encoding) throws(OpenAPI.Error) -> String {
         var arguments: [String] = []
         var statements: [String: String] = [:]
@@ -99,7 +111,9 @@ extension OpenAPI.Generator.Types {
         }
         var writes = shape.properties.names.compactMap { statements[$0] }
         if encoding == .xml, let value = shape.additional, let rest = fields.first(where: \.isRest) {
-            let coder = "XML.Coder.dictionary(\(try coder(value, String(rest.type.dropFirst(9).dropLast()), .xml)))"
+            let stated = try elements(of: shape)
+            let besides = stated.isEmpty ? "" : ", besides: [\(stated.map(Name.literal).joined(separator: ", "))]"
+            let coder = "XML.Coder.dictionary(\(try coder(value, String(rest.type.dropFirst(9).dropLast()), .xml))\(besides))"
             let label = Name.escaped(rest.name)
             arguments.append("\(Name.argument(label)): try \(coder).read(xml)")
             writes.append("try \(coder).write(value.\(label), &xml)")

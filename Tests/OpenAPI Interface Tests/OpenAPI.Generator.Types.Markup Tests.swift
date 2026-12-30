@@ -291,6 +291,27 @@ extension `OpenAPI.Generator.Types.Markup Tests` {
     }
 
     @Test
+    func `an object that says so keeps the other elements beside its own`() throws {
+        let text = try Shop.item(
+            #"""
+            {"Item": {"type": "object",
+                 "properties": {"Id": {"type": "string", "xml": {"attribute": true}},
+                     "Size": {"type": "string", "xml": {"name": "SizeCode"}},
+                     "Parts": {"type": "array", "items": {"type": "string", "xml": {"name": "Part"}}},
+                     "Tags": {"type": "array", "items": {"type": "string", "xml": {"name": "Tag"}}, "xml": {"wrapped": true}}},
+                 "additionalProperties": {"type": "string", "xml": {"x-beside": true}},
+                 "xml": {"name": "Item"}}}
+            """#,
+            as: "application/xml"
+        )
+
+        let rest = #"XML.Coder.dictionary(String.markup, besides: ["SizeCode", "Part", "Tags"])"#
+        #expect(text.contains("public var additional: [String: String]\n"))
+        #expect(text.contains("additional: try \(rest).read(xml)\n"))
+        #expect(text.contains("try \(rest).write(value.additional, &xml)\n"))
+    }
+
+    @Test
     func `an object that allows no other elements keeps none`() throws {
         let text = try Shop.item(
             #"""
