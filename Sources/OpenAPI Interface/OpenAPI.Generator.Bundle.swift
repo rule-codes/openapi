@@ -11,27 +11,34 @@ extension OpenAPI.Generator {
 
         public var files: [Path: IETF.RFC.`8259`.Value]
 
-        public init(path: Path, files: [Path: IETF.RFC.`8259`.Value] = [:]) {
+        public var copies: OpenAPI.Map<Path>
+
+        public init(path: Path, files: [Path: IETF.RFC.`8259`.Value] = [:], copies: OpenAPI.Map<Path> = [:]) {
             self.path = path
             self.files = files
+            self.copies = copies
         }
     }
 }
 
 extension OpenAPI.Generator.Bundle {
 
-    public static func references(of value: IETF.RFC.`8259`.Value, at path: Path) -> [Path] {
+    public static func references(
+        of value: IETF.RFC.`8259`.Value,
+        at path: Path,
+        copies: OpenAPI.Map<Path> = [:]
+    ) -> [Path] {
         var found: [Path] = []
         visit(value) { reference in
             guard let (file, _) = split(reference), !file.isEmpty else { return }
-            guard let target = resolved(file, beside: path) else { return }
+            guard let target = resolved(file, beside: path, copies: copies) else { return }
             if target != path, !found.contains(target) { found.append(target) }
         }
         return found
     }
 
     public func joined(_ value: IETF.RFC.`8259`.Value) throws(OpenAPI.Error) -> IETF.RFC.`8259`.Value {
-        guard !Self.references(of: value, at: path).isEmpty else { return value }
+        guard !Self.references(of: value, at: path, copies: copies).isEmpty else { return value }
         var taking = Taking(own: value)
         let described = try rewritten(value, in: path, taking: &taking)
         guard !taking.added.isEmpty, var object = described.object else { return described }
@@ -86,18 +93,15 @@ extension OpenAPI.Generator.Bundle {
 
     private func renamed(_ reference: String, in file: Path, taking: inout Taking) throws(OpenAPI.Error) -> String {
         guard let (named, fragment) = Self.split(reference) else { return reference }
-        guard let target = named.isEmpty ? file : Self.resolved(named, beside: file) else { return reference }
+        guard let target = named.isEmpty ? file : Self.resolved(named, beside: file, copies: copies) else { return reference }
         guard target != path else { return "#\(fragment)" }
         guard files[target] != nil else { return reference }
         let parts = fragment.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 4, parts[0].isEmpty, parts[1] == "components" else {
-            throw .unexpected(.string(reference), at: JSON_Schema.Location())
-        }
-        let section = parts[2]
-        let name = parts[3]
+        guard let (section, name) = Self.place(parts) else { throw .unexpected(.string(reference), at: JSON_Schema.Location()) }
         let key = "\(target)#\(fragment)"
         if let known = taking.names[key] { return "#/components/\(section)/\(known)" }
-        guard let component = files[target]?.object?["components"]?.object?[section]?.object?[name] else {
+        let whole = files[target]?.object
+        guard let component = parts.count == 2 ? whole?[name] : whole?["components"]?.object?[section]?.object?[name] else {
             throw .unexpected(.string(reference), at: JSON_Schema.Location())
         }
         var chosen = name
@@ -112,6 +116,13 @@ extension OpenAPI.Generator.Bundle {
             taking.added.append(Entry(section: section, name: chosen, value: read))
         }
         return "#/components/\(section)/\(chosen)"
+    }
+
+    private static func place(_ parts: [String]) -> (section: String, name: String)? {
+        guard parts.first?.isEmpty == true else { return nil }
+        if parts.count == 2, !parts[1].isEmpty { return ("schemas", parts[1]) }
+        guard parts.count == 4, parts[1] == "components" else { return nil }
+        return (parts[2], parts[3])
     }
 
     private func same(
@@ -142,11 +153,13 @@ extension OpenAPI.Generator.Bundle {
     }
 
     private static func split(_ reference: String) -> (file: String, fragment: String)? {
-        guard let halves = OpenAPI.Generator.Halves(reference, at: "#"), !halves.before.contains(":") else { return nil }
+        guard let halves = OpenAPI.Generator.Halves(reference, at: "#") else { return nil }
         return (String(halves.before), String(halves.after))
     }
 
-    private static func resolved(_ reference: String, beside path: Path) -> Path? {
+    private static func resolved(_ reference: String, beside path: Path, copies: OpenAPI.Map<Path>) -> Path? {
+        if let copy = copies[reference] { return copy }
+        guard !reference.contains(":") else { return nil }
         var parts = path.string.split(separator: "/", omittingEmptySubsequences: false).dropLast().map(String.init)
         for part in reference.split(separator: "/").map(String.init) {
             switch part {

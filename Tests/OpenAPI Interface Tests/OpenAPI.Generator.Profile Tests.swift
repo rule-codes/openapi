@@ -173,6 +173,29 @@ extension `OpenAPI.Generator.Profile Tests` {
     }
 
     @Test
+    func `a description in Swagger beside one in OpenAPI 3 joins as OpenAPI 3`() throws {
+        let profile = try Self.profile(
+            #"{"namespace": "Shop", "also": ["more.json"], "fileCorrections": {"more.json": {"servers": null}}, "renames": {"more.json": {"Item": "Thing"}}}"#
+        )
+        let described = try profile.description(
+            try Self.value(#"{"openapi": "3.0.0", "info": {"title": "Shop", "version": "1"}, "paths": {}}"#),
+            with: [
+                try Self.value(
+                    ##"{"swagger": "2.0", "host": "shop.example", "info": {"title": "More", "version": "1"}, "paths": {"/a": {"get": {"produces": ["application/json"], "responses": {"200": {"description": "", "schema": {"$ref": "#/definitions/Item"}}}}}}, "definitions": {"Item": {"type": "string"}}}"##
+                )
+            ]
+        )
+        let document = try OpenAPI.Document(described)
+
+        #expect(document.servers == nil)
+        #expect(described["components"]?["schemas"] == ["Thing": ["type": "string"]])
+        #expect(
+            described["paths"]?["/a"]?["get"]?["responses"]?["200"]?["content"]?["application/json"]?["schema"]
+                == ["$ref": "#/components/schemas/Thing"]
+        )
+    }
+
+    @Test
     func `a correction of one file takes a method out of that file alone`() throws {
         let profile = try Self.profile(
             #"{"namespace": "Shop", "also": ["more.json"], "fileCorrections": {"more.json": {"paths": {"/a": {"get": null}}}}}"#

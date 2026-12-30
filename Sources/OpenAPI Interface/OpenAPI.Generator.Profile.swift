@@ -1,3 +1,4 @@
+public import Path
 import Product_Macro
 
 extension OpenAPI.Generator {
@@ -33,6 +34,8 @@ extension OpenAPI.Generator {
         public var values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:]
 
         public var also: [String] = []
+
+        public var copies: OpenAPI.Map<Path> = [:]
 
         public var paths: OpenAPI.Map<String> = [:]
 
@@ -106,6 +109,15 @@ extension OpenAPI.Generator.Profile {
             case "values": profile.values = try Self.values(member, at: place)
             case "records": profile.records = try member.texts(at: place)
             case "also": profile.also = try member.texts(at: place)
+
+            case "copies":
+                for (address, file) in try OpenAPI.Map(texts: member, at: place) {
+                    do throws(Path.Error) {
+                        profile.copies[address] = try Path(validating: file)
+                    } catch {
+                        throw .unexpected(.string(file), at: place.appending(address))
+                    }
+                }
 
             case "paths": profile.paths = try OpenAPI.Map(texts: member, at: place)
 

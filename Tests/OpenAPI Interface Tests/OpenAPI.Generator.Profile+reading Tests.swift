@@ -67,7 +67,7 @@ extension `OpenAPI.Generator.Profile+reading Tests` {
 
     @Test(arguments: [
         (#""outside": ["/a", "b"]"#, "/outside/1"), (#""root": "v1""#, "/root"), (#""parameters": []"#, "/parameters"), (#""headers": {"a": null, "b": 1}"#, "/headers/b"),
-        (#""fileCorrections": {"a.json": 1}"#, "/fileCorrections/a.json"), (#""corrections": []"#, "/corrections"), (#""arguments": 1"#, "/arguments"),
+        (#""fileCorrections": {"a.json": 1}"#, "/fileCorrections/a.json"), (#""copies": {"a": ""}"#, "/copies/a"), (#""corrections": []"#, "/corrections"), (#""arguments": 1"#, "/arguments"),
         (#""shared": "yes""#, "/shared"), (#""spelling": {"separator": "ab"}"#, "/spelling/separator"), (#""spelling": {"verb": ""}"#, "/spelling/verb"),
         (#""streams": {"a": {"kind": "x"}}"#, "/streams/a/kind"), (#""streams": {"a": {"x": "y"}}"#, "/streams/a/x"), (#""streams": {"a": {"end": {}}}"#, "/streams/a/end"),
         (#""streams": {"a": {"end": {"b": 1}}}"#, "/streams/a/end/b"), (#""streams": {"a": {"end": {"b": []}}}"#, "/streams/a/end/b"),

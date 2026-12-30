@@ -9,7 +9,7 @@ extension OpenAPI.Generator.Profile {
             throw .missing(file, at: JSON_Schema.Location().appending("fileCorrections"))
         }
         for (index, other) in others.enumerated() {
-            var own = other
+            var own = first["openapi"] != nil && other["swagger"] != nil ? try OpenAPI.Document(other).value : other
             let file = also.dropFirst(index).first
             if let file, let correction = fileCorrections[file] {
                 own = try Self.corrected(own, by: correction, at: JSON_Schema.Location().appending("fileCorrections").appending(file))

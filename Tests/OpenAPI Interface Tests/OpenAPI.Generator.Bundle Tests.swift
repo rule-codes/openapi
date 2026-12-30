@@ -102,3 +102,44 @@ extension `OpenAPI.Generator.Bundle Tests` {
         )
     }
 }
+
+extension `OpenAPI.Generator.Bundle Tests` {
+
+    static let copies: OpenAPI.Map<Path> = ["https://models.example/money.json": "models/money.json"]
+
+    @Test
+    func `a file at a web address is read from its copy, and one without a copy is not looked for`() throws {
+        let value = try Read.value(
+            ##"[{"$ref": "https://models.example/money.json#/Money"}, {"$ref": "https://models.example/gone.json#/Gone"}]"##
+        )
+
+        #expect(OpenAPI.Generator.Bundle.references(of: value, at: "api/shop.json", copies: Self.copies) == ["models/money.json"])
+        #expect(OpenAPI.Generator.Bundle.references(of: value, at: "api/shop.json") == [])
+    }
+
+    @Test
+    func `a schema at the root of a file is a schema of the description, with those it refers to`() throws {
+        let value = try Read.value(##"{"a": {"$ref": "https://models.example/money.json#/Money"}}"##)
+        var bundle = try Self.bundle([
+            "models/money.json": ##"{"Money": {"properties": {"unit": {"$ref": "#/Unit"}}}, "Unit": {"type": "string"}}"##
+        ])
+        bundle.copies = Self.copies
+
+        #expect(
+            try bundle.joined(value)
+                == (try Read.value(
+                    ##"{"a": {"$ref": "#/components/schemas/Money"}, "components": {"schemas": {"Unit": {"type": "string"}, "Money": {"properties": {"unit": {"$ref": "#/components/schemas/Unit"}}}}}}"##
+                ))
+        )
+    }
+
+    @Test(arguments: ["Gone", ""])
+    func `a schema that the copy does not hold is refused`(name: String) throws {
+        var bundle = try Self.bundle(["models/money.json": #"{"Money": {"type": "string"}}"#])
+        bundle.copies = Self.copies
+
+        #expect(throws: OpenAPI.Error.self) {
+            try bundle.joined(try Read.value(##"{"$ref": "https://models.example/money.json#/\##(name)"}"##))
+        }
+    }
+}
