@@ -145,6 +145,10 @@ import Testing
         #expect(output.modules().map(\.name) == ["Shop Types", "Shop"])
         output.share = 50
         #expect(output.modules().map(\.name) == ["Shop Types 1", "Shop Types", "Shop"])
+        output.share = 100
+        #expect(output.modules().first?.files.names.filter { $0.hasPrefix("Types.") }.count == 2)
+        output.limit = 1
+        #expect(output.modules().first?.files.names.filter { $0.hasPrefix("Types.") }.count == 1)
     }
 
     @Test

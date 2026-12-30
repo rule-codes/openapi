@@ -56,6 +56,8 @@ extension OpenAPI.Generator {
 
         var share: Int = 100
 
+        var limit: Int = 600
+
         var addressed: OpenAPI.Map<String>
 
         var marked: OpenAPI.Map<String>

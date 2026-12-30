@@ -154,6 +154,7 @@ extension OpenAPI.Generator {
             outer: profile.outer,
             typesModule: profile.typesModule,
             share: profile.typesShare,
+            limit: profile.files,
             addressed: contracts.addressed.names.reduce(into: [:]) { $0[$1] = contracts.addressed[$1].map(support.renamed) },
             marked: contracts.marked.names.reduce(into: [:]) { $0[$1] = contracts.marked[$1].map(support.renamed) }
         )
