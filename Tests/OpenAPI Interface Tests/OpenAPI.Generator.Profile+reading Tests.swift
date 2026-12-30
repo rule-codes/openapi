@@ -25,7 +25,7 @@ extension `OpenAPI.Generator.Profile+reading Tests` {
         let profile = try Read.profile(
             #"""
             {"namespace": "Shop", "typesModule": "Shop Values", "records": ["order"], "placeholders": ["/example"], "reserved": ["path"],
-             "addresses": ["url"], "arguments": true, "shared": true, "directions": true, "spelling": {"verb": ":"},
+             "addresses": ["url"], "arguments": true, "shared": true, "directions": true, "moduleShare": 60, "spelling": {"verb": ":"},
              "wsdl": {"file": "shop.wsdl", "service": "Shop", "port": "Soap", "formats": {"when": "date"}, "parameters": [{"name": "a"}], "omitted": ["Trace"]},
              "deprecations": {"Item": {"note": "Use title."}}}
             """#
@@ -38,6 +38,7 @@ extension `OpenAPI.Generator.Profile+reading Tests` {
         expected.arguments = true
         expected.shared = true
         expected.directions = true
+        expected.moduleShare = 60
         expected.spelling.verb = ":"
         expected.wsdl = .init(file: "shop.wsdl", name: "Shop", port: "Soap", formats: ["when": "date"], parameters: [["name": "a"]], omitted: ["Trace"])
         expected.deprecations = ["Item": ["note": "Use title."]]
@@ -69,7 +70,8 @@ extension `OpenAPI.Generator.Profile+reading Tests` {
     @Test(arguments: [
         (#""outside": ["/a", "b"]"#, "/outside/1"), (#""root": "v1""#, "/root"), (#""parameters": []"#, "/parameters"), (#""headers": {"a": null, "b": 1}"#, "/headers/b"),
         (#""fileCorrections": {"a.json": 1}"#, "/fileCorrections/a.json"), (#""copies": {"a": ""}"#, "/copies/a"), (#""corrections": []"#, "/corrections"), (#""arguments": 1"#, "/arguments"),
-        (#""shared": "yes""#, "/shared"), (#""directions": 1"#, "/directions"), (#""spelling": {"separator": "ab"}"#, "/spelling/separator"), (#""spelling": {"verb": ""}"#, "/spelling/verb"),
+        (#""shared": "yes""#, "/shared"), (#""directions": 1"#, "/directions"), (#""moduleShare": 0"#, "/moduleShare"), (#""moduleShare": 101"#, "/moduleShare"),
+        (#""spelling": {"separator": "ab"}"#, "/spelling/separator"), (#""spelling": {"verb": ""}"#, "/spelling/verb"),
         (#""streams": {"a": {"kind": "x"}}"#, "/streams/a/kind"), (#""streams": {"a": {"x": "y"}}"#, "/streams/a/x"), (#""streams": {"a": {"end": {}}}"#, "/streams/a/end"),
         (#""streams": {"a": {"end": {"b": 1}}}"#, "/streams/a/end/b"), (#""streams": {"a": {"end": {"b": []}}}"#, "/streams/a/end/b"),
         (#""streams": {"a": {"switch": {"b": "c", "d": "e"}}}"#, "/streams/a/switch"), (#""graphql": {"schema": "a", "path": "b"}"#, "/graphql/path"),

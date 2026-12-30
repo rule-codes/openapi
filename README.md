@@ -34,7 +34,7 @@ A fixed word wins over a parameter at the same place, whatever the order of the 
 
 Each module of contracts declares a type of its own that holds them. `Shop.API.Orders` is another name of `ShopContracts1.Orders`, and an extension of either is one of both. A user of one area alone imports `Shop Contracts 1` and writes the second name; which number an area has can change when the package is generated again.
 
-Each module is spread over at most 600 files of about equal size. A profile's `"module"` names the last module and its folder, and opens the names of the contracts' modules, where that is not the namespace, as for a namespace another package declares. A schema no operation refers to is written only when `"records"` names it.
+Each module is spread over at most 600 files of about equal size. A profile's `"module"` names the last module and its folder, and opens the names of the contracts' modules, where that is not the namespace, as for a namespace another package declares. A schema no operation refers to is written only when `"records"` names it. Four compilers at once, each on a full module of types, take more than 16 GB in a release build. Where a package has that many, `"moduleShare": 60` in the profile gives a module at most 60 percent of what it holds otherwise, so there are more of them.
 
 A multipart body other than `multipart/form-data` whose schema is `binary` is an `HTTP.Body.Media`: the bytes, and the media type with the boundary that the caller chose. So is a body of the format `binary` whose only media type is a range, such as `image/*` or `*/*`: the caller names the type.
 

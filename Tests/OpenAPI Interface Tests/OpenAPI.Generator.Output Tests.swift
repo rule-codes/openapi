@@ -136,6 +136,18 @@ import Testing
     }
 
     @Test
+    func `a smaller share of what a module holds gives more modules`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        output.types = [
+            "Types.A": "extension Shop {\n    public struct A {}\n}\n//\(String(repeating: " ", count: 300_000))\n",
+            "Types.B": "extension Shop {\n    public struct B {}\n}\n//\(String(repeating: " ", count: 300_000))\n",
+        ]
+        #expect(output.modules().map(\.name) == ["Shop Types", "Shop"])
+        output.share = 50
+        #expect(output.modules().map(\.name) == ["Shop Types 1", "Shop Types", "Shop"])
+    }
+
+    @Test
     func `an area of half the limit keeps its request types, and a larger one gives them a module`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         let text = "extension Shop.API.Orders {\n    public enum Request {}\n}\n\nextension Shop.API.Orders.Request {\n    public struct Get {}\n}\n"

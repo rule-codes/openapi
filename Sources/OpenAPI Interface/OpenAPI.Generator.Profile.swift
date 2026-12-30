@@ -77,6 +77,8 @@ extension OpenAPI.Generator {
 
         public var directions: Bool = false
 
+        public var moduleShare: Int = 100
+
         public var queries: Queries?
 
         public var wsdl: Service?
@@ -161,6 +163,10 @@ extension OpenAPI.Generator.Profile {
             case "directions":
                 guard let isAsked = member.bool else { throw .unexpected(member, at: place) }
                 profile.directions = isAsked
+
+            case "moduleShare":
+                guard let share = member.number.flatMap({ Int("\($0)") }), (1...100).contains(share) else { throw .unexpected(member, at: place) }
+                profile.moduleShare = share
 
             case "corrections":
                 guard member.object != nil else { throw .unexpected(member, at: place) }
