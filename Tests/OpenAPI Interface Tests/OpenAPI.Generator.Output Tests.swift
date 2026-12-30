@@ -390,9 +390,7 @@ import Testing
                 public var shape: Form.Shape { String.fields.shape }
 
                 public func serialize(_ output: borrowing Shop.Encoded<Value>, into buffer: inout Form.Node) throws(Form.Error) {
-                    var bytes: [UInt8] = []
-                    JSON.Encode.encode(output.value.json.value, into: &bytes)
-                    buffer = .value(String(decoding: bytes, as: UTF8.self))
+                    buffer = .value(output.value.json.serialize())
                 }
             }
 

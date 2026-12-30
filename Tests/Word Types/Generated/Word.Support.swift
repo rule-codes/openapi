@@ -63,12 +63,11 @@
 
     extension Word.AlternativesValue: JSON::JSON.Coding {
         public typealias Input = JSON::JSON.Span.Stream
-        public typealias Buffer = [UInt8]
         public typealias Failure = JSON::JSON.Error
 
         public func parse(_ input: inout JSON::JSON.Span.Stream) throws(JSON::JSON.Error) -> Output { try read(try JSON::JSON.coder.parse(&input)) }
 
-        public func serialize(_ output: borrowing Output, into buffer: inout [UInt8]) throws(JSON::JSON.Error) {
+        public func serialize(_ output: borrowing Output, into buffer: inout Buffer) throws(JSON::JSON.Error) {
             JSON::JSON.Encode.encode(try write(copy output).value, into: &buffer)
         }
     }
@@ -198,12 +197,11 @@
     extension Word.IndirectValue.Codec {
         public typealias Input = JSON::JSON.Span.Stream
         public typealias Output = Word.IndirectValue<Value>
-        public typealias Buffer = [UInt8]
         public typealias Failure = JSON::JSON.Error
 
         public func parse(_ input: inout JSON::JSON.Span.Stream) throws(JSON::JSON.Error) -> Word.IndirectValue<Value> { .init(try Value.coder.parse(&input)) }
 
-        public func serialize(_ output: borrowing Word.IndirectValue<Value>, into buffer: inout [UInt8]) throws(JSON::JSON.Error) {
+        public func serialize(_ output: borrowing Word.IndirectValue<Value>, into buffer: inout Buffer) throws(JSON::JSON.Error) {
             try Value.coder.serialize(output.value, into: &buffer)
         }
     }
@@ -226,7 +224,6 @@
     extension Word.ExpandableValue.Codec {
         public typealias Input = JSON::JSON.Span.Stream
         public typealias Output = Word.ExpandableValue<Value>
-        public typealias Buffer = [UInt8]
         public typealias Failure = JSON::JSON.Error
 
         public func parse(_ input: inout JSON::JSON.Span.Stream) throws(JSON::JSON.Error) -> Word.ExpandableValue<Value> {
@@ -234,7 +231,7 @@
             return json.isString ? .id(try Swift.String.coder.parse(json: json)) : .object(.init(try Value.coder.parse(json: json)))
         }
 
-        public func serialize(_ output: borrowing Word.ExpandableValue<Value>, into buffer: inout [UInt8]) throws(JSON::JSON.Error) {
+        public func serialize(_ output: borrowing Word.ExpandableValue<Value>, into buffer: inout Buffer) throws(JSON::JSON.Error) {
             switch copy output {
             case .id(let id): try Swift.String.coder.serialize(id, into: &buffer)
             case .object(let object): try Value.coder.serialize(object.value, into: &buffer)

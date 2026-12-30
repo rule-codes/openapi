@@ -76,12 +76,11 @@
 
     extension Shop.Alternatives: JSON.Coding {
         public typealias Input = JSON.Span.Stream
-        public typealias Buffer = [UInt8]
         public typealias Failure = JSON.Error
 
         public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Output { try read(try JSON.coder.parse(&input)) }
 
-        public func serialize(_ output: borrowing Output, into buffer: inout [UInt8]) throws(JSON.Error) {
+        public func serialize(_ output: borrowing Output, into buffer: inout Buffer) throws(JSON.Error) {
             JSON.Encode.encode(try write(copy output).value, into: &buffer)
         }
     }
@@ -120,9 +119,7 @@
         }
 
         public func serialize(_ output: borrowing Shop.Encoded<Value>, into buffer: inout Form.Node) throws(Form.Error) {
-            var bytes: [UInt8] = []
-            JSON.Encode.encode(output.value.json.value, into: &bytes)
-            buffer = .value(String(decoding: bytes, as: UTF8.self))
+            buffer = .value(output.value.json.serialize())
         }
     }
 
@@ -251,12 +248,11 @@
     extension Shop.Indirect.Codec {
         public typealias Input = JSON.Span.Stream
         public typealias Output = Shop.Indirect<Value>
-        public typealias Buffer = [UInt8]
         public typealias Failure = JSON.Error
 
         public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Shop.Indirect<Value> { .init(try Value.coder.parse(&input)) }
 
-        public func serialize(_ output: borrowing Shop.Indirect<Value>, into buffer: inout [UInt8]) throws(JSON.Error) {
+        public func serialize(_ output: borrowing Shop.Indirect<Value>, into buffer: inout Buffer) throws(JSON.Error) {
             try Value.coder.serialize(output.value, into: &buffer)
         }
     }
@@ -279,7 +275,6 @@
     extension Shop.Expandable.Codec {
         public typealias Input = JSON.Span.Stream
         public typealias Output = Shop.Expandable<Value>
-        public typealias Buffer = [UInt8]
         public typealias Failure = JSON.Error
 
         public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Shop.Expandable<Value> {
@@ -287,7 +282,7 @@
             return json.isString ? .id(try String.coder.parse(json: json)) : .object(.init(try Value.coder.parse(json: json)))
         }
 
-        public func serialize(_ output: borrowing Shop.Expandable<Value>, into buffer: inout [UInt8]) throws(JSON.Error) {
+        public func serialize(_ output: borrowing Shop.Expandable<Value>, into buffer: inout Buffer) throws(JSON.Error) {
             switch copy output {
             case .id(let id): try String.coder.serialize(id, into: &buffer)
             case .object(let object): try Value.coder.serialize(object.value, into: &buffer)
