@@ -336,7 +336,7 @@ A property a schema states as `readOnly` is only answered, and one stated as `wr
 
 ### Null in a JSON object
 
-A property that may be null and is `nil` is left out. Where the description requires each property of an object that may be null, `nil` is written as `null`, because a vendor may refuse a body without a field it requires. An object that has both kinds leaves out every `nil`.
+A property that may be null and is `nil` is left out. Where the description requires each property of an object that may be null, `nil` is written as `null`, because a vendor may refuse a body without a field it requires. An object that has both kinds leaves out every `nil`. A value of a map or of a list that may be null is optional, `[String: String?]`, and its `nil` is read from and written as `null`.
 
 A request body of `application/merge-patch+json` tells three things apart, since there `null` clears a field. A property that may be null is a `JSON.Change` of `json`: `.kept` leaves it out and is what a call sends for an argument that is not given, `.set(value)` sets it, and `.removed` sends `null`. A property the description requires as well has no default. The same holds for the objects within the body and, as `nil`, for the values of a map; a list is replaced whole, so its elements are written as in any other body.
 

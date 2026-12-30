@@ -231,4 +231,12 @@ extension `OpenAPI.Generator.Property Tests` {
 
         #expect(text.contains("public var decision: Shop.API.Notifications.Request.Create.Decision?"))
     }
+    @Test(arguments: [("application/json", "[String: String?]"), ("application/x-www-form-urlencoded", "[String: String]")])
+    func `a value of a map that may be null is optional where the coding has a null`(type: String, map: String) throws {
+        let schema = #"{"type": "object", "required": ["labels"], "properties": {"labels": {"type": "object", "additionalProperties": {"type": "string", "nullable": true}}}}"#
+        let body = #"{"required": true, "content": {"\#(type)": {"schema": \#(schema)}}}"#
+        let text = Shop.all(try Shop.output(paths: #"{"/items": {"post": {"requestBody": \#(body), "responses": {}}}}"#)).joined()
+
+        #expect(text.contains("public var labels: \(map)\n"))
+    }
 }

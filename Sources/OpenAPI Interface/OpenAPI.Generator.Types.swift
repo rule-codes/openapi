@@ -326,7 +326,7 @@ extension OpenAPI.Generator.Types {
         case .object:
             guard case .object(let object)? = shape.additional, !object.keywords.isEmpty else { return Self.open(encoding) }
             let value = try type(.object(object), named: property, in: holder, encoding, &body, &used)
-            guard encoding == .patch, value != Self.open(encoding), try schemas.nullable(.object(object)) else { return "[String: \(value)]" }
+            guard encoding.isJSON, value != Self.open(encoding), try schemas.nullable(.object(object)) else { return "[String: \(value)]" }
             return "[String: \(value)?]"
 
         case .array:
