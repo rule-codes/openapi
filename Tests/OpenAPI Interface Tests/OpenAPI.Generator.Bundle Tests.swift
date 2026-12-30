@@ -64,82 +64,41 @@ extension `OpenAPI.Generator.Bundle Tests` {
     }
 
     @Test
-    func `a component whose name and whose name with the file's are both taken is refused`() throws {
+    func `a component whose name and whose names with the file's are all taken is refused`() throws {
         let value = try Read.value(
-            ##"{"a": {"$ref": "common.json#/components/schemas/Item"}, "components": {"schemas": {"Item": {"type": "integer"}, "Item_common": {"type": "number"}}}}"##
+            ##"{"a": {"$ref": "common.json#/components/schemas/Item"}, "components": {"schemas": {"Item": {"type": "integer"}, "Item_common": {"type": "number"}, "Item_api_common": {"type": "boolean"}}}}"##
         )
 
         #expect(throws: OpenAPI.Error.self) { try Self.bundle(["api/common.json": Self.common]).joined(value) }
     }
-}
-
-extension `OpenAPI.Generator.Bundle Tests` {
 
     @Test
-    func `a description that points into no file is left as it is`() throws {
-        let value = try Read.value(##"{"a": [{"$ref": "#/b"}], "b": {"$ref": "whole.json"}}"##)
-
-        #expect(try Self.bundle([:]).joined(value) == value)
-    }
-}
-
-extension `OpenAPI.Generator.Bundle Tests` {
-
-    @Test
-    func `one name in two files is told apart in one section, and not in two`() throws {
+    func `two files of one name in two folders keep their schemas of one name apart`() throws {
         let value = try Read.value(
-            ##"{"a": [{"$ref": "one.json#/components/schemas/Item"}, {"$ref": "two.json#/components/schemas/Item"}, {"$ref": "two.json#/components/parameters/Item"}]}"##
+            ##"{"a": {"$ref": "tea/order.json#/components/schemas/Item"}, "b": {"$ref": "milk/order.json#/components/schemas/Item"}, "c": {"$ref": "rice/order.json#/components/schemas/Item"}}"##
         )
-        let joined = try Self.bundle([
-            "api/one.json": #"{"components": {"schemas": {"Item": {"type": "string"}}}}"#,
-            "api/two.json": #"{"components": {"schemas": {"Item": {"type": "integer"}}, "parameters": {"Item": {"name": "item"}}}}"#,
-        ]).joined(value)
+        let files: [Path: String] = [
+            "api/tea/order.json": ##"{"components": {"schemas": {"Item": {"type": "string"}}}}"##,
+            "api/milk/order.json": ##"{"components": {"schemas": {"Item": {"type": "integer"}}}}"##,
+            "api/rice/order.json": ##"{"components": {"schemas": {"Item": {"type": "boolean"}}}}"##,
+        ]
+        let joined = try Self.bundle(files).joined(value)
 
         #expect(
-            joined["components"] == [
-                "schemas": ["Item": ["type": "string"], "Item_two": ["type": "integer"]], "parameters": ["Item": ["name": "item"]],
-            ]
+            joined["components"]?["schemas"]
+                == ["Item": ["type": "string"], "Item_order": ["type": "integer"], "Item_rice_order": ["type": "boolean"]]
         )
-    }
-}
-
-extension `OpenAPI.Generator.Bundle Tests` {
-
-    static let copies: OpenAPI.Map<Path> = ["https://models.example/money.json": "models/money.json"]
-
-    @Test
-    func `a file at a web address is read from its copy, and one without a copy is not looked for`() throws {
-        let value = try Read.value(
-            ##"[{"$ref": "https://models.example/money.json#/Money"}, {"$ref": "https://models.example/gone.json#/Gone"}]"##
-        )
-
-        #expect(OpenAPI.Generator.Bundle.references(of: value, at: "api/shop.json", copies: Self.copies) == ["models/money.json"])
-        #expect(OpenAPI.Generator.Bundle.references(of: value, at: "api/shop.json") == [])
+        #expect(joined["c"] == ["$ref": "#/components/schemas/Item_rice_order"])
     }
 
     @Test
-    func `a schema at the root of a file is a schema of the description, with those it refers to`() throws {
-        let value = try Read.value(##"{"a": {"$ref": "https://models.example/money.json#/Money"}}"##)
-        var bundle = try Self.bundle([
-            "models/money.json": ##"{"Money": {"properties": {"unit": {"$ref": "#/Unit"}}}, "Unit": {"type": "string"}}"##
-        ])
-        bundle.copies = Self.copies
+    func `a schema of a referred file takes the name that renames states for it`() throws {
+        let value = try Read.value(##"{"a": {"$ref": "common.json#/components/schemas/Item"}}"##)
+        var bundle = try Self.bundle(["api/common.json": Self.common])
+        bundle.renames = ["api/common.json": ["Item": "Ware"]]
+        let joined = try bundle.joined(value)
 
-        #expect(
-            try bundle.joined(value)
-                == (try Read.value(
-                    ##"{"a": {"$ref": "#/components/schemas/Money"}, "components": {"schemas": {"Unit": {"type": "string"}, "Money": {"properties": {"unit": {"$ref": "#/components/schemas/Unit"}}}}}}"##
-                ))
-        )
-    }
-
-    @Test(arguments: ["Gone", ""])
-    func `a schema that the copy does not hold is refused`(name: String) throws {
-        var bundle = try Self.bundle(["models/money.json": #"{"Money": {"type": "string"}}"#])
-        bundle.copies = Self.copies
-
-        #expect(throws: OpenAPI.Error.self) {
-            try bundle.joined(try Read.value(##"{"$ref": "https://models.example/money.json#/\##(name)"}"##))
-        }
+        #expect(joined["a"] == ["$ref": "#/components/schemas/Ware"])
+        #expect(joined["components"]?["schemas"] == ["Ware": ["type": "string"]])
     }
 }

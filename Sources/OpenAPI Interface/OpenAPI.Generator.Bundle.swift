@@ -13,10 +13,18 @@ extension OpenAPI.Generator {
 
         public var copies: OpenAPI.Map<Path>
 
-        public init(path: Path, files: [Path: IETF.RFC.`8259`.Value] = [:], copies: OpenAPI.Map<Path> = [:]) {
+        public var renames: OpenAPI.Map<OpenAPI.Map<String>>
+
+        public init(
+            path: Path,
+            files: [Path: IETF.RFC.`8259`.Value] = [:],
+            copies: OpenAPI.Map<Path> = [:],
+            renames: OpenAPI.Map<OpenAPI.Map<String>> = [:]
+        ) {
             self.path = path
             self.files = files
             self.copies = copies
+            self.renames = renames
         }
     }
 }
@@ -104,14 +112,18 @@ extension OpenAPI.Generator.Bundle {
         guard let component = parts.count == 2 ? whole?[name] : whole?["components"]?.object?[section]?.object?[name] else {
             throw .unexpected(.string(reference), at: JSON_Schema.Location())
         }
-        var chosen = name
-        if let held = taking.held(section, name), !(try same(held, component, at: key, named: name, in: target, taking: taking)) {
-            chosen = "\(name)_\(Self.stem(target))"
+        let stated = section == "schemas" ? renames[target.string]?[name] ?? name : name
+        var chosen = stated
+        for suffix in Self.suffixes(target) {
+            guard let held = taking.held(section, chosen),
+                !(try same(held, component, at: key, named: chosen, in: target, taking: taking))
+            else { break }
+            chosen = "\(stated)_\(suffix)"
         }
         taking.names[key] = chosen
         let read = try rewritten(component, in: target, taking: &taking)
         if let held = taking.held(section, chosen) {
-            guard chosen == name || held == read else { throw .unexpected(.string(reference), at: JSON_Schema.Location()) }
+            guard chosen == stated || held == read else { throw .unexpected(.string(reference), at: JSON_Schema.Location()) }
         } else {
             taking.added.append(Entry(section: section, name: chosen, value: read))
         }
@@ -178,7 +190,15 @@ extension OpenAPI.Generator.Bundle {
         }
     }
 
-    private static func stem(_ path: Path) -> String {
-        String(path.string.reversed().prefix { $0 != "/" }.reversed().drop { $0 == "." }.prefix { $0 != "." })
+    private static func suffixes(_ path: Path) -> [String] {
+        var parts = path.string.split(separator: "/").map(String.init).filter { $0 != ".." && $0 != "." }
+        guard let last = parts.popLast() else { return [] }
+        var suffix = String(last.drop { $0 == "." }.prefix { $0 != "." })
+        var found = [suffix]
+        for folder in parts.reversed() {
+            suffix = "\(folder)_\(suffix)"
+            found.append(suffix)
+        }
+        return found
     }
 }
