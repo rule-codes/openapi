@@ -32,7 +32,8 @@ extension OpenAPI.Generator.Body {
     ) throws(OpenAPI.Error) {
         self = .none
         let isOpen = try Self.isOpenMultipart(route.body, &schemas)
-        if isOpen || Self.isMedia(route.body.names) {
+        let isRanged = try Self.isRangedFile(route.body, &schemas)
+        if isOpen || isRanged || Self.isMedia(route.body.names) {
             self = .media
             return
         }
@@ -97,6 +98,15 @@ extension OpenAPI.Generator.Body {
     private static func isMedia(_ types: [String]) -> Bool {
         types.contains("application/octet-stream") && types.contains { $0.hasPrefix("text/plain") }
             && types.contains { $0.contains("json") }
+    }
+
+    private static func isRangedFile(
+        _ body: OpenAPI.Map<OpenAPI.Media>,
+        _ schemas: inout OpenAPI.Generator.Schemas
+    ) throws(OpenAPI.Error) -> Bool {
+        guard body.names.count == 1, let type = body.names.first, let schema = body[type]?.schema else { return false }
+        guard OpenAPI.Generator.Raw.essence(type).hasSuffix("/*") else { return false }
+        return try schemas.isFile(schema)
     }
 
     private static func isOpenMultipart(

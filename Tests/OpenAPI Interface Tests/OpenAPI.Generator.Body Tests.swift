@@ -63,6 +63,16 @@ extension `OpenAPI.Generator.Body Tests` {
         #expect(output.record.operations["POST /items#Content-Type=application/x-ndjson"] == "items.createNDJSON(_:)")
     }
 
+    @Test(arguments: ["*/*", "image/*"])
+    func `a file whose type is a range takes the type from the caller`(type: String) throws {
+        let output = try Self.output(Self.call(Self.media(type, #"{"type": "string", "format": "binary"}"#), isRequired: true))
+        let text = Self.text(output)
+
+        #expect(text.contains("func create(_ request: HTTP.Body.Media)"))
+        #expect(text.contains("HTTP.Body.Media.Coder()"))
+        #expect(!text.contains(type))
+    }
+
     @Test(arguments: [
         ("*/*", titled),
         ("application/x-www-form-urlencoded", titled),

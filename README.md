@@ -36,7 +36,7 @@ Each module of contracts declares a type of its own that holds them. `Shop.API.O
 
 Each module is spread over at most 600 files of about equal size. A profile's `"module"` names the last module and its folder, and opens the names of the contracts' modules, where that is not the namespace, as for a namespace another package declares. A schema no operation refers to is written only when `"records"` names it.
 
-A multipart body other than `multipart/form-data` whose schema is `binary` is an `HTTP.Body.Media`: the bytes, and the media type with the boundary that the caller chose.
+A multipart body other than `multipart/form-data` whose schema is `binary` is an `HTTP.Body.Media`: the bytes, and the media type with the boundary that the caller chose. So is a body of the format `binary` whose only media type is a range, such as `image/*` or `*/*`: the caller names the type.
 
 A request body offered in several content types has one call where the types say the same thing in two forms, as JSON and form fields do, and a call more for each type under which the content differs: NDJSON and CSV always, a form with a file beside JSON without one, and any other type whose schema differs. The further call is named after its type, as `createNDJSON`, `createCSV`, `createJSON`, `createMultipart` or `createSDP`. Its key is the operation's with the type behind it, `POST /documents#Content-Type=text/csv`, under which the profile can name it. A parameter that states `"x-content-types": ["text/csv"]` belongs to the calls of those types alone. A body of NDJSON whose schema is one string is sent as it is given, as bytes.
 
