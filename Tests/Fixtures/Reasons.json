@@ -1,91 +1,91 @@
 [
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Mention.swift all index",
-    "digest": "4299f0fc7bd959d5-de72b080af98d5a5",
+    "digest": "4299f0fc7bd959d5-14ad3e91f52269e2",
     "claim": "safe",
     "reason": "`text.ranges(of: name)` on the line before gives ranges of this same text, which is not changed in between, so its lower bound is a place in it.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Mention.swift all index",
-    "digest": "aa33892751d0a88a-de72b080af98d5a5",
+    "digest": "aa33892751d0a88a-14ad3e91f52269e2",
     "claim": "safe",
     "reason": "`text.ranges(of: name)` on the line before gives ranges of this same text, which is not changed in between, so its upper bound is at most the end.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output+grouped.swift total arithmetic",
-    "digest": "5b360d3571d281bc-0489b8bb97a0551a",
+    "digest": "5b360d3571d281bc-399e54d1d988c6b3",
     "claim": "safe",
     "reason": "Every caller hands over byte counts of texts it holds in memory at the same time: `entry.text.utf8.count` in Layers, `$0.element.utf8.count` in Steps, `\\.text.utf8.count` of the declarations in Module.packed, and in Placement the sizes of `sizes(_:)`, at most 500 for each byte. The counts of calls in counted(_:) are at most the length of the text they are read from. A text of 2^53 bytes would be needed to pass the largest Int.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output+grouped.swift grouped arithmetic",
-    "digest": "7bd2a8a341af22f0-056b45830188e70c",
+    "digest": "7bd2a8a341af22f0-bd1f73b05ef48319",
     "claim": "safe",
     "reason": "`held` and `size` are parts of the sum that `total` above has already added up, and `held` starts at 0 for each group: both together are at most that sum, which fits.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output+grouped.swift grouped arithmetic",
-    "digest": "41b28be13d527378-056b45830188e70c",
+    "digest": "41b28be13d527378-bd1f73b05ef48319",
     "claim": "safe",
     "reason": "`held` starts at 0 for each group and takes each size once, so it is at most the sum of all sizes that `total` above has already added up, which fits.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output.Layers.swift ordered arithmetic",
-    "digest": "c4d1ffcba6125d41-90e521bcd7d244cf",
+    "digest": "c4d1ffcba6125d41-d38275c2522ba8d8",
     "claim": "safe",
     "reason": "`levels[name] = level` on the next line is the only write: a level is one more than a level given to an earlier circle, so it is at most the number of circles in the array this loop walks.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output.Module.swift sizes arithmetic",
-    "digest": "b8702e23964fc4fb-d6e97c2457d16563",
+    "digest": "b8702e23964fc4fb-26da768e1e18070c",
     "claim": "safe",
     "reason": "The ranges do not overlap and each takes the 12 bytes of its pattern, and `static let call = 6_000`: the sum is at most 501 for each byte of a text that is held in memory.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output.Module.swift sizes arithmetic",
-    "digest": "11689517b2dd2305-d6e97c2457d16563",
+    "digest": "11689517b2dd2305-26da768e1e18070c",
     "claim": "safe",
     "reason": "The ranges do not overlap and each takes the 12 bytes of its pattern, and `static let call = 6_000`: the product is at most 500 for each byte of a text that is held in memory.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output.Module.swift packed arithmetic",
-    "digest": "48a20475ff0222df-6348f75146965436",
+    "digest": "48a20475ff0222df-7162a405dc8d690f",
     "claim": "safe",
     "reason": "`size` holds the byte counts of the declarations in `file`, and this declaration is not one of them yet: both together are at most the sum that `total(declarations.map(\\.text.utf8.count))` has already added up.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output.Module.swift packed arithmetic",
-    "digest": "74d75db7fa4463fe-6348f75146965436",
+    "digest": "74d75db7fa4463fe-7162a405dc8d690f",
     "claim": "safe",
     "reason": "`remaining` starts as the byte count of all declarations, and `size` is that of the ones in `file`, each taken from it once, since `file = []` and `size = 0` follow: it never falls below 0.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output.Module.swift packed arithmetic",
-    "digest": "3a5fc31bbfb36dd7-6348f75146965436",
+    "digest": "3a5fc31bbfb36dd7-7162a405dc8d690f",
     "claim": "safe",
     "reason": "`size` starts at 0 for each file and takes each declaration once, so it is at most the sum that `total(declarations.map(\\.text.utf8.count))` has already added up.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output.Placement.swift cut arithmetic",
-    "digest": "c894b78ea619b065-5c2a3b408a992ad0",
+    "digest": "c894b78ea619b065-8ddc5b5eb82ff36d",
     "claim": "safe",
     "reason": "`level: below.map(\\.level).max() ?? 0` starts at 0, and only a unit above others gets one more than theirs: a level is at most the number of areas within each other, which is the number of dots in a name.",
     "writer": 10144
   },
   {
     "place": "Sources/OpenAPI Interface/OpenAPI.Generator.Output.Placement.swift parent index",
-    "digest": "5ea9184d28eac331-ecfd78c3f928bca7",
+    "digest": "5ea9184d28eac331-7767194c6e5a6398",
     "claim": "safe",
     "reason": "`$0` is what `name.lastIndex(of: \".\")` on the same line gives, a place in this same name.",
     "writer": 10144
