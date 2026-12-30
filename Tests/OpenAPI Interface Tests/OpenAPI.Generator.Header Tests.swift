@@ -48,6 +48,31 @@ extension `OpenAPI.Generator.Header Tests` {
         #expect(text.contains("public import HTTP_Router_Form"))
     }
 
+    static func body(_ properties: String, required: String = "") -> String {
+        #""requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": [\#(required)], "properties": {\#(properties)}}}}}, "#
+    }
+
+    @Test
+    func `the fields of a body and of the headers beside it are arguments of one call, the required ones first`() throws {
+        let output = try Self.output(
+            parameters: [Self.header("Idempotency-Key"), Self.header("Upstash-Cron", required: true)],
+            body: Self.body(#""note": {"type": "string"}, "topic": {"type": "string"}"#, required: #""topic""#)
+        )
+        let text = Self.text(output)
+        #expect(text.contains("public func create(topic: String, upstashCron: String, note: String? = nil, idempotencyKey: String? = nil) async throws(Shop.Failure)"))
+        #expect(
+            text.contains(
+                "Shop.API.Publish.Request.CreateHeaders(upstashCron: upstashCron, idempotencyKey: idempotencyKey), Shop.API.Publish.Request.Create(topic: topic, note: note)"
+            )
+        )
+    }
+
+    @Test
+    func `a body and headers that share a field's name stay two values of the call`() throws {
+        let output = try Self.output(parameters: [Self.header("topic")], body: Self.body(#""topic": {"type": "string"}"#))
+        #expect(Self.text(output).contains("public func create(_ headers: Shop.API.Publish.Request.CreateHeaders, _ request: Shop.API.Publish.Request.Create)"))
+    }
+
     @Test(arguments: ["Accept", "Content-Type", "authorization"])
     func `a header that the media type or the authentication says is ignored`(name: String) throws {
         let output = try Self.output(parameters: [Self.header(name, required: true)])

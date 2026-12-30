@@ -12,8 +12,8 @@
     }
 
     extension Shop.Path.Receipts {
-        public func create(_ headers: ShopContracts.API.Receipts.Request.CreateHeaders, _ request: ShopContracts.API.Receipts.Request.Create) async throws(Shop.Failure) -> Shop.Answer {
-            try await self.contract.receipts.create(headers, request)
+        public func create(text: String, xAccount: String, done: Bool? = nil) async throws(Shop.Failure) -> Shop.Answer {
+            try await self.contract.receipts.create(ShopContracts.API.Receipts.Request.CreateHeaders(xAccount: xAccount), ShopContracts.API.Receipts.Request.Create(text: text, done: done))
         }
     }
 #endif

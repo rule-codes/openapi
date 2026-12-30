@@ -132,7 +132,7 @@
                     """
                 )
             )
-            let found = try await depot.findItems(.init(xDepotSite: "nl"), .init(words: "lamp"))
+            let found = try await depot.findItems(xDepotSite: "nl", words: "lamp")
             #expect(found.total == 1)
             let item = try #require(found.item?.first)
             #expect(item.id == "7")
@@ -140,7 +140,7 @@
             #expect(item.condition == .other("Mended"))
             #expect(item.picture?.map(\.text) == ["https://a.example/1"])
             #expect(item.part == nil)
-            try await Self.depot(replying: Self.envelope("<PingResponse/>")).ping(.init(xDepotSite: "nl"), .init())
+            try await Self.depot(replying: Self.envelope("<PingResponse/>")).ping(xDepotSite: "nl")
         }
 
         @Test
@@ -152,10 +152,10 @@
             )
             let stated = Depot.Fault(code: "s:Client", reason: "No", detail: .init(refused: .init(reason: "sold")))
             await #expect(throws: Depot.Failure.fault(stated)) {
-                try await Self.depot(.internalServerError, replying: fault).ping(.init(xDepotSite: "nl"), .init())
+                try await Self.depot(.internalServerError, replying: fault).ping(xDepotSite: "nl")
             }
             await #expect(throws: Depot.Failure.refused(.badGateway)) {
-                try await Self.depot(.badGateway, replying: "<html>").ping(.init(xDepotSite: "nl"), .init())
+                try await Self.depot(.badGateway, replying: "<html>").ping(xDepotSite: "nl")
             }
         }
 

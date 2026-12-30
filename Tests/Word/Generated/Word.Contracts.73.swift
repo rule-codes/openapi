@@ -13,8 +13,8 @@
     }
 
     extension Word.Path.Points.Item {
-        public func get(_ query: WordContracts.API.Points.Request.GetQuery, _ headers: WordContracts.API.Points.Request.GetHeaders) async throws(Word.Failure) -> Word.PointId {
-            try await self.contract.points.get(id: self.id, query, headers)
+        public func get(after: Word.PointIdForm? = nil, limit: WordContracts.API.Points.Request.GetQuery.Limit? = nil, xSelf: Word.PointIdForm? = nil) async throws(Word.Failure) -> Word.PointId {
+            try await self.contract.points.get(id: self.id, WordContracts.API.Points.Request.GetQuery(after: after, limit: limit), WordContracts.API.Points.Request.GetHeaders(xSelf: xSelf))
         }
     }
 #endif

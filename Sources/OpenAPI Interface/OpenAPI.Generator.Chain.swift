@@ -219,15 +219,24 @@ extension OpenAPI.Generator.Chain {
         return ".init(" + ([("contract", "contract")] + values).map { "\(Name.argument($0.0)): \($0.1)" }.joined(separator: ", ") + ")"
     }
 
+    private static func fields(of inputs: [Call.Input], beside labels: [String]) -> [[OpenAPI.Generator.Types.Parameter]]? {
+        let fields = inputs.compactMap(\.fields)
+        guard !inputs.isEmpty, fields.count == inputs.count else { return nil }
+        guard inputs.count > 1 else { return fields }
+        let names = labels + fields.flatMap { $0.map(\.label) }
+        return Set(names).count == names.count ? fields : nil
+    }
+
     private func method(_ call: Call, _ name: String, _ held: [Call.Parameter], isWhole: Bool = false) -> String {
         let rest = call.parameters.dropFirst(held.count)
         var parameters = rest.map { "\(Name.parameter($0.label)): \($0.type)" }
         var arguments =
             held.map { "\(Name.argument($0.label)): self.\(stored($0.label))" } + rest.map { "\(Name.argument($0.label)): \(Name.local($0.label))" }
-        if let input = call.inputs.first, call.inputs.count == 1, let fields = input.fields {
-            parameters += fields.map(\.declaration)
-            let values = fields.map(\.argument).joined(separator: ", ")
-            arguments.append("\(input.type)(\(values))")
+        if let given = Self.fields(of: call.inputs, beside: rest.map(\.label)) {
+            let fields = zip(call.inputs, given).filter { $0.0.label != "headers" } + zip(call.inputs, given).filter { $0.0.label == "headers" }
+            let asked = fields.flatMap(\.1)
+            parameters += (asked.filter(\.initial.isEmpty) + asked.filter { !$0.initial.isEmpty }).map(\.declaration)
+            arguments += zip(call.inputs, given).map { input, fields in "\(input.type)(\(fields.map(\.argument).joined(separator: ", ")))" }
         } else {
             parameters += call.inputs.map { "_ \($0.label): \($0.type)\($0.type.hasSuffix("?") ? " = nil" : "")" }
             arguments += call.inputs.map(\.label)

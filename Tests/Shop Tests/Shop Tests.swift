@@ -604,15 +604,15 @@
             let reply = try await shop.watch.getReply()
             #expect(reply.status == .accepted)
             #expect(reply.headers.xShard == "7" && reply.headers.contentType == "application/vnd.amazon.eventstream")
-            #expect(try await shop.jobs.create(.init(xAccount: "123456789012"), .init(text: "a")).text == "a")
-            #expect(try await shop.receipts.create(.init(xAccount: "123456789012"), .init(text: "a")).text == "a")
+            #expect(try await shop.jobs.create(text: "a", xAccount: "123456789012").text == "a")
+            #expect(try await shop.receipts.create(text: "a", xAccount: "123456789012").text == "a")
             let sent = await wire.sent
             #expect(sent.map(\.target.reference) == [watch, jobs, receipts])
             #expect(sent.allSatisfy { $0.headers[.init(unchecked: "x-amz-signing-name")].isEmpty })
             let signatures = sent.map { $0.headers[.authorization].first?.text.split(separator: "Signature=").last.map(String.init) }
             #expect(signatures == [watched, made, filed])
-            await #expect(throws: Shop.Failure.self) { _ = try await shop.jobs.create(.init(xAccount: "evil.example/"), .init(text: "a")) }
-            await #expect(throws: Shop.Failure.self) { _ = try await shop.receipts.create(.init(xAccount: "evil.example/"), .init(text: "a")) }
+            await #expect(throws: Shop.Failure.self) { _ = try await shop.jobs.create(text: "a", xAccount: "evil.example/") }
+            await #expect(throws: Shop.Failure.self) { _ = try await shop.receipts.create(text: "a", xAccount: "evil.example/") }
             #expect(await wire.sent.count == 3)
         }
 
@@ -699,7 +699,7 @@
 
         @Test
         func `the stub answers at its own address alone`() async {
-            await #expect(throws: Shop.Failure.unreachable) { _ = try await Shop.Path.stub(at: "/none").jobs.create(.init(xAccount: "1"), .init(text: "a")) }
+            await #expect(throws: Shop.Failure.unreachable) { _ = try await Shop.Path.stub(at: "/none").jobs.create(text: "a", xAccount: "1") }
         }
     }
 #endif

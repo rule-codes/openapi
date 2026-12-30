@@ -24,19 +24,35 @@
         }
 
         public func create(
-            _ headers: ShopContracts.API.Orders.Request.CreateHeaders,
-            _ request: ShopContracts.API.Orders.Request.Create
+            id: String,
+            idempotencyKey: String,
+            state: ShopContracts.API.Orders.Request.Create.State? = nil,
+            buyer: Shop.Expandable<Shop.Buyer>? = nil,
+            replaces: Shop.Order? = nil,
+            attachments: [Shop.Attachment]? = nil,
+            xLabel: [String: String] = [:]
         ) async throws(Shop.Failure) -> ShopContracts.API.Orders.Reply.CreateReply {
-            try await self.contract.orders.create(headers, request).body
+            try await self.contract.orders.create(
+                ShopContracts.API.Orders.Request.CreateHeaders(idempotencyKey: idempotencyKey, xLabel: xLabel),
+                ShopContracts.API.Orders.Request.Create(id: id, state: state, buyer: buyer, replaces: replaces, attachments: attachments)
+            ).body
         }
 
         public func query(_ request: String) async throws(Shop.Failure) -> Shop.Order { try await self.contract.orders.query(request) }
 
         public func createReply(
-            _ headers: ShopContracts.API.Orders.Request.CreateHeaders,
-            _ request: ShopContracts.API.Orders.Request.Create
+            id: String,
+            idempotencyKey: String,
+            state: ShopContracts.API.Orders.Request.Create.State? = nil,
+            buyer: Shop.Expandable<Shop.Buyer>? = nil,
+            replaces: Shop.Order? = nil,
+            attachments: [Shop.Attachment]? = nil,
+            xLabel: [String: String] = [:]
         ) async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Orders.Reply.CreateHeaders, ShopContracts.API.Orders.Reply.CreateReply> {
-            try await self.contract.orders.create(headers, request)
+            try await self.contract.orders.create(
+                ShopContracts.API.Orders.Request.CreateHeaders(idempotencyKey: idempotencyKey, xLabel: xLabel),
+                ShopContracts.API.Orders.Request.Create(id: id, state: state, buyer: buyer, replaces: replaces, attachments: attachments)
+            )
         }
     }
 #endif

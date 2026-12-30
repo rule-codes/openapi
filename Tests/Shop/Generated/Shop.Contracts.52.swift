@@ -1,5 +1,8 @@
 #if Compiled
     public import Byte
+    public import HTTP
+    public import HTTP_Router
+    public import HTTP_Router_Multipart
     public import Shop_Types
 
     extension Shop.Path {
@@ -23,8 +26,8 @@
             try await self.contract.imports.create(query, request)
         }
 
-        public func createMultipart(_ query: ShopContracts.API.Imports.Request.CreateMultipartQuery, _ request: ShopContracts.API.Imports.Request.CreateMultipart) async throws(Shop.Failure) {
-            try await self.contract.imports.createMultipart(query, request)
+        public func createMultipart(file: HTTP.Body.Multipart.File, dryRun: Bool? = nil) async throws(Shop.Failure) {
+            try await self.contract.imports.createMultipart(ShopContracts.API.Imports.Request.CreateMultipartQuery(dryRun: dryRun), ShopContracts.API.Imports.Request.CreateMultipart(file: file))
         }
     }
 #endif

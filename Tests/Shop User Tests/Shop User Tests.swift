@@ -35,9 +35,26 @@
         func `each formatted value is made, sent, read from the reply and compared`() async throws {
             let shop = Shop.Path.stub(at: "/v1/samples/\(Self.id)?since=2026-12-25T10:30:00Z", next: "2026-12-26T00:00:00Z")
             let reply = try await shop.sample(.init(text: Self.id)).updateReply(
-                .init(since: .init(text: "2026-12-25T10:30:00Z")),
-                .init(xTrace: .init(text: Self.id)),
-                Self.sample
+                since: .init(text: "2026-12-25T10:30:00Z"),
+                at: Self.sample.at,
+                day: Self.sample.day,
+                hour: Self.sample.hour,
+                key: Self.sample.key,
+                link: Self.sample.link,
+                pattern: Self.sample.pattern,
+                mail: Self.sample.mail,
+                host: Self.sample.host,
+                near: Self.sample.near,
+                far: Self.sample.far,
+                price: Self.sample.price,
+                total: Self.sample.total,
+                currency: Self.sample.currency,
+                language: Self.sample.language,
+                seal: Self.sample.seal,
+                token: Self.sample.token,
+                owner: Self.sample.owner,
+                extra: Self.sample.extra,
+                xTrace: .init(text: Self.id)
             )
             let body = reply.body
             #expect(reply.status == .ok)

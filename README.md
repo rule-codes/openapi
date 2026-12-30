@@ -93,6 +93,7 @@ In the package:
 - A description in YAML is named with `--description` in `generate` and `coverage`.
 - Build with the package's trait `Generator` and without `--skip-update`: `swift package update` leaves openapi out where the trait is off, and an old generator then runs.
 - The chain of calls starts at `<Namespace>.Path(api)`, not at the API.
+- A call of the chain takes the fields of its query, its headers and its body as one list of arguments: first those it needs, and headers last. Where two of them share a name, it takes each input as a value.
 - A multipart body needs the trait `Multipart` of `http-router` and its product `HTTP Router Multipart`; without them the build fails with "no such module".
 - A call to a server of its own fails as `unreachable` unless the client is made with `.origin(api, and: <Namespace>.origins)`. Only a test of that request shows it.
 - The generator writes `@_exported public import` of the modules of types itself.

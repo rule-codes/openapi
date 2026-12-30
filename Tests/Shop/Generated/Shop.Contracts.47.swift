@@ -12,8 +12,8 @@
     }
 
     extension Shop.Path.Jobs {
-        public func create(_ headers: ShopContracts.API.Jobs.Request.CreateHeaders, _ request: ShopContracts.API.Jobs.Request.Create) async throws(Shop.Failure) -> Shop.Answer {
-            try await self.contract.jobs.create(headers, request)
+        public func create(text: String, xAccount: String, done: Bool? = nil) async throws(Shop.Failure) -> Shop.Answer {
+            try await self.contract.jobs.create(ShopContracts.API.Jobs.Request.CreateHeaders(xAccount: xAccount), ShopContracts.API.Jobs.Request.Create(text: text, done: done))
         }
     }
 #endif
