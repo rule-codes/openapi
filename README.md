@@ -582,7 +582,7 @@ A package whose interface is generated follows its vendor by itself, by the work
 A package joins by holding three things:
 
 - its `<Name> Generator` target, behind the trait `Generator`;
-- `Tests/Fixtures/source.json`, a list of `{"url": "https://…", "file": "Tests/Fixtures/…"}`, one for each file it takes from the vendor. With `"unchanged": true` the run stops when the file differs, which suits a licence;
+- `Tests/Fixtures/source.json`, a list of `{"url": "https://…", "file": "Tests/Fixtures/…"}`, one for each file it takes from the vendor. With `"unchanged": true` the run stops when the file differs, which suits a licence. Where the vendor's file name changes with each version, `"version": "https://…"` names a file that holds the newest one, and `{version}` in `url` stands for its text. That text is a version name only (letters, digits, `.`, `_`, `+` and `-`, at most 64, no `..`), or the run stops;
 - `.github/workflows/update.yml`, which states the weekly time and the permissions `actions`, `contents` and `issues: write`, and calls the shared workflow.
 
 To try it on a prepared change, start it by hand with a jq filter in `prepared`, which is applied to the first fetched file.
