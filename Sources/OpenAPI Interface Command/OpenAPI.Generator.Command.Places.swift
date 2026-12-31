@@ -169,10 +169,33 @@
             do {
                 return isYAML
                     ? try IETF.RFC.`8259`.Value(yaml: String(decoding: bytes.map(\.underlying), as: UTF8.self))
-                    : try IETF.RFC.`8259`.Decode.parse(bytes)
+                    : try IETF.RFC.`8259`.Decode.parse(Self.escaped(bytes))
             } catch {
                 throw .file(path, error)
             }
+        }
+
+        private static func escaped(_ bytes: [Byte]) -> [Byte] {
+            var result: [Byte] = []
+            result.reserveCapacity(bytes.count)
+            var quoted = false
+            var escaping = false
+            for byte in bytes {
+                let code = byte.underlying
+                if quoted, !escaping, code < 0x20 {
+                    let digits = String(code, radix: 16)
+                    result += "\\u\(String(repeating: "0", count: 4 - digits.count))\(digits)".utf8.map(Byte.init(bitPattern:))
+                    continue
+                }
+                if quoted, !escaping, code == UInt8(ascii: "\\") {
+                    escaping = true
+                } else {
+                    if code == UInt8(ascii: "\""), !escaping { quoted.toggle() }
+                    escaping = false
+                }
+                result.append(byte)
+            }
+            return result
         }
 
         static func read<Value>(

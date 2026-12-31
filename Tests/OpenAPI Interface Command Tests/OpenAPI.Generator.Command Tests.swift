@@ -296,6 +296,21 @@
         }
 
         @Test
+        func `a tab that stands as it is within a string of the description is read`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.write(
+                    "{\"openapi\": \"3.0.3\", \"info\": {\"title\": \"A\\\\\tShop\", \"version\": \"1\", \"description\": \"a\tshop \\\"here\\\"\"}, "
+                        + "\"paths\": {\"/orders\": {\"get\": {\"responses\": {\"200\": {\"description\": \"\"}}}}}}",
+                    to: "openapi.json"
+                )
+                try await vendor.run("generate")
+                try await vendor.run("coverage")
+                #expect(try vendor.text("record.json") != nil)
+            }
+        }
+
+        @Test
         func `the command names the operation a package lacks`() async throws {
             try await Self.inside { vendor in
                 try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
