@@ -4,7 +4,7 @@
 
     extension OpenAPI.Generator {
 
-        public enum Command: Sendable, Command::Command.`Protocol` {
+        public enum Command: Command::Command.`Protocol` {
 
             case generate(Generate)
 
