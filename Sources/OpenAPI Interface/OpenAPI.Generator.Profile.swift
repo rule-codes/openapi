@@ -33,6 +33,8 @@ extension OpenAPI.Generator {
 
         public var values: OpenAPI.Map<OpenAPI.Map<[String]>> = [:]
 
+        public var description: Path?
+
         public var also: [String] = []
 
         public var copies: OpenAPI.Map<Path> = [:]
@@ -116,6 +118,15 @@ extension OpenAPI.Generator.Profile {
             case "properties": profile.properties = try OpenAPI.Map(texts: member, at: place)
             case "values": profile.values = try Self.values(member, at: place)
             case "records": profile.records = try member.texts(at: place)
+
+            case "description":
+                let file = try member.text(at: place)
+                do throws(Path.Error) {
+                    profile.description = try Path(validating: file)
+                } catch {
+                    throw .unexpected(.string(file), at: place)
+                }
+
             case "also": profile.also = try member.texts(at: place)
 
             case "copies":

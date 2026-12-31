@@ -40,6 +40,7 @@
                     of a custom scalar, the JSON Schema of its values (scalars). \
                     A service described in WSDL is named with wsdl: its file and, where wanted, its service and port, formats for its \
                     simple types by name, and parameters (headers or query) that every operation takes. \
+                    Where the description is not Tests/Fixtures/openapi.json, description names its file. \
                     With arguments (true) one more module reads the arguments of each call as JSON, for MCP tools and subcommands.
                     """
             )

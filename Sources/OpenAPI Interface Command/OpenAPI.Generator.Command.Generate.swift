@@ -86,7 +86,7 @@
             } else if !old.isEmpty {
                 throw .occupied(self.output, record: record)
             }
-            if let replaced = try places.placeheld() { try Self.write(replaced, to: places.description) }
+            if let replaced = try places.placeheld() { try Self.write(replaced.text, to: replaced.file) }
             try Self.write(modules, of: namespace, to: self.output, over: old)
             var counted: [File] = []
             let uncounted = try Self.folders(in: counts, where: isDropped)

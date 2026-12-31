@@ -82,8 +82,9 @@
             try write(#"{"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "paths": {\#(items)}}"#, to: "openapi.json")
         }
 
-        func run(_ command: String, of description: String = "openapi.json", more: [String: String] = [:]) async throws {
-            var arguments = [command, "--description", "\(root)/\(description)", "--profile", "\(root)/profile.json"]
+        func run(_ command: String, of description: String? = "openapi.json", more: [String: String] = [:]) async throws {
+            var arguments = [command, "--profile", "\(root)/profile.json"]
+            if let description { arguments += ["--description", "\(root)/\(description)"] }
             arguments +=
                 command == "coverage"
                 ? ["--sources", "\(root)/Sources"]
@@ -580,6 +581,17 @@
                 let file = vendor.root + "/openapi.json"
                 #expect(await Self.failure(vendor, "generate", ["--output": file, "--record": vendor.root + "/new.json"])?.hasPrefix(file + ": ") == true)
                 #expect(await Self.failure(vendor, "coverage", ["--sources": ""])?.hasPrefix(": ") == true)
+            }
+        }
+
+        @Test
+        func `a description of another name is read where the profile names it`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write("openapi: 3.0.3\ninfo: {title: Shop, version: \"1\"}\npaths:\n  /orders:\n    get: {responses: {\"200\": {description: ok}}}\n", to: "shop.yaml")
+                try vendor.write(#"{"namespace": "Shop", "description": "\#(vendor.root)/shop.yaml"}"#, to: "profile.json")
+                try await vendor.run("generate", of: nil)
+                #expect(try vendor.written().contains("orders"))
+                try await vendor.run("coverage", of: nil)
             }
         }
 
