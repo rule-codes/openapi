@@ -37,7 +37,7 @@ extension `OpenAPI.Generator.Header Tests` {
         let text = Self.text(output)
 
         #expect(output.record.operations["POST /publish"] == "publish.create(_:)")
-        #expect(text.contains("public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {"))
+        #expect(text.contains("public struct CreateHeaders: Hashable, HTTP.Header.Record {"))
         #expect(text.contains("public var upstashCron: String\n"))
         #expect(text.contains("public var upstashRetries: Int64?\n"))
         #expect(text.contains(#"@Named("Upstash-Cron")"#))
