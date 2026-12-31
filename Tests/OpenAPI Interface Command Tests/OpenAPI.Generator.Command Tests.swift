@@ -43,14 +43,48 @@
             return written
         }
 
+        func targets() throws -> [String] {
+            try File.Directory(try File.Path(root + "/Sources")).directories().map { "\($0.name)" }.sorted()
+        }
+
+        func declare(_ targets: [String]) throws {
+            let own = Dictionary(uniqueKeysWithValues: targets.map { ($0.replacing(" ", with: "_"), $0) })
+            var declarations: [String] = []
+            for target in targets {
+                var files: [File] = []
+                try File.Directory("\(root)/Sources/\(target)").walk.files { file in
+                    files.append(file)
+                    return .continue
+                }
+                var imports: Set<String> = []
+                for file in files {
+                    let text = String(decoding: try file.read.existing()?.map(\.underlying) ?? [], as: UTF8.self)
+                    for line in text.split(separator: "\n") {
+                        let words = line.split(separator: " ")
+                        if words.dropLast().last == "import", let name = words.last { imports.insert(String(name)) }
+                    }
+                }
+                let dependencies = imports.sorted().map { name in
+                    own[name].map { ".target(name: \"\($0)\")" }
+                        ?? ".product(name: \"\(name.replacing("_", with: " "))\", package: \"any\")"
+                }
+                declarations.append(".target(name: \"\(target)\", dependencies: [\(dependencies.joined(separator: ", "))])")
+            }
+            try write(
+                "let package = Package(name: \"shop\", targets: [\n\(declarations.joined(separator: ",\n"))\n])\n",
+                to: "Package.swift"
+            )
+        }
+
         func describe(_ paths: String...) throws {
             let get = #"{"get": {"responses": {"200": {"description": ""}}}}"#
             let items = paths.map { "\"\($0)\": \(get)" }.joined(separator: ", ")
             try write(#"{"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"}, "paths": {\#(items)}}"#, to: "openapi.json")
         }
 
-        func run(_ command: String, of description: String = "openapi.json", more: [String: String] = [:]) async throws {
-            var arguments = [command, "--description", "\(root)/\(description)", "--profile", "\(root)/profile.json"]
+        func run(_ command: String, of description: String? = "openapi.json", more: [String: String] = [:]) async throws {
+            var arguments = [command, "--profile", "\(root)/profile.json"]
+            if let description { arguments += ["--description", "\(root)/\(description)"] }
             arguments +=
                 command == "coverage"
                 ? ["--sources", "\(root)/Sources"]
@@ -284,6 +318,47 @@
         }
 
         @Test
+        func `a run that drops or adds a numbered target says what the manifest must change`() async throws {
+            try await Self.inside { vendor in
+                let fields = (1...20).map { "\"field\($0)\": {\"type\": \"string\"}" }.joined(separator: ", ")
+                let schemas = (1...12).map { "\"Order\($0)\": {\"type\": \"object\", \"properties\": {\(fields)}}" }
+                let paths = (1...12).map { number in
+                    let reply = ##"{"application/json": {"schema": {"$ref": "#/components/schemas/Order\##(number)"}}}"##
+                    return "\"/orders\(number)\": {\"get\": {\"responses\": {\"200\": {\"description\": \"\", \"content\": \(reply)}}}}"
+                }
+                try vendor.write(
+                    "{\"openapi\": \"3.0.3\", \"info\": {\"title\": \"Shop\", \"version\": \"1\"}, \"paths\": {\(paths.joined(separator: ", "))}, "
+                        + "\"components\": {\"schemas\": {\(schemas.joined(separator: ", "))}}}",
+                    to: "openapi.json"
+                )
+
+                try vendor.write(#"{"namespace": "Shop", "typesShare": 1}"#, to: "profile.json")
+                try await vendor.run("generate")
+                let split = try vendor.targets()
+                #expect(split.contains("Shop Types 1"))
+                try vendor.declare(split)
+                try await vendor.run("generate")
+
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                let dropped = await Self.failure(vendor)
+                #expect(dropped?.contains("\ntake out the target \"Shop Types 1\": ") == true)
+                #expect(dropped?.contains("Folders removed, since they are no longer written: ") == true)
+                #expect(try !vendor.targets().contains("Shop Types 1"))
+                #expect(await Self.failure(vendor)?.contains("\ntake out the target \"Shop Types 1\": ") == true)
+                try vendor.declare(try vendor.targets())
+                try await vendor.run("generate")
+
+                try vendor.write(#"{"namespace": "Shop", "typesShare": 1}"#, to: "profile.json")
+                let added = await Self.failure(vendor)
+                #expect(added?.contains("\nadd the target \"Shop Types 1\", with the dependencies ") == true)
+                #expect(added?.contains("\nadd to the dependencies of the target \"Shop Types\": ") == true)
+                #expect(added?.contains(".target(name: \"Shop Types 1\")") == true)
+                try vendor.declare(try vendor.targets())
+                try await vendor.run("generate")
+            }
+        }
+
+        @Test
         func `the command leaves a folder alone that holds files it did not write`() async throws {
             try await Self.inside { vendor in
                 try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
@@ -506,6 +581,17 @@
                 let file = vendor.root + "/openapi.json"
                 #expect(await Self.failure(vendor, "generate", ["--output": file, "--record": vendor.root + "/new.json"])?.hasPrefix(file + ": ") == true)
                 #expect(await Self.failure(vendor, "coverage", ["--sources": ""])?.hasPrefix(": ") == true)
+            }
+        }
+
+        @Test
+        func `a description of another name is read where the profile names it`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write("openapi: 3.0.3\ninfo: {title: Shop, version: \"1\"}\npaths:\n  /orders:\n    get: {responses: {\"200\": {description: ok}}}\n", to: "shop.yaml")
+                try vendor.write(#"{"namespace": "Shop", "description": "\#(vendor.root)/shop.yaml"}"#, to: "profile.json")
+                try await vendor.run("generate", of: nil)
+                #expect(try vendor.written().contains("orders"))
+                try await vendor.run("coverage", of: nil)
             }
         }
 

@@ -55,6 +55,20 @@ extension `OpenAPI.Generator.Union Tests` {
     }
 
     @Test
+    func `the kinds a member lists are cases of the choice that holds the member`() throws {
+        let schema = """
+            {"type": "object", "properties": {"value": {"oneOf": [
+              {"type": ["string", "number", "boolean"]}, {"type": "object", "additionalProperties": {"type": "string"}}]}}}
+            """
+        let text = Shop.all(try Self.output(#"{"application/json": {"schema": \#(schema)}}"#)).joined()
+
+        #expect(text.contains("case text(String)"))
+        #expect(text.contains("case number(Double)"))
+        #expect(text.contains("case flag(Bool)"))
+        #expect(!text.contains("enum `Any`"))
+    }
+
+    @Test
     func `a list whose items are a union is named by the union's own name`() throws {
         let content = ##"""
             {"application/json": {"schema": {"type": "object", "properties": {"input": {"anyOf": [

@@ -13,12 +13,12 @@
 
         public struct Places: Sendable, Hashable {
 
-            public var description: String
+            public var description: String?
 
             public var profile: String
 
             public init(
-                description: String = "Tests/Fixtures/openapi.json",
+                description: String? = nil,
                 profile: String = "Tests/Fixtures/profile.json"
             ) {
                 self.description = description
@@ -37,8 +37,9 @@
                     placeholder: "file",
                     help: .init(
                         abstract:
-                            "The vendor's description, OpenAPI 3.0 or 3.1 or Swagger 2.0, in JSON or YAML (default: Tests/Fixtures/openapi.json). It may be absent where the profile names a GraphQL schema (graphql) or a WSDL file (wsdl)."
-                    )
+                            "The vendor's description, OpenAPI 3.0 or 3.1 or Swagger 2.0, in JSON or YAML (default: the profile's description, else Tests/Fixtures/openapi.json). It may be absent where the profile names a GraphQL schema (graphql) or a WSDL file (wsdl)."
+                    ),
+                    transform: { $0 }
                 )
                 Command::Command.Option(
                     \.profile,
@@ -57,6 +58,7 @@
             for path in profile.also {
                 others.append(try Self.bundled(path, copies: profile.copies, renames: profile.renames))
             }
+            let description = path(in: profile)
             let make = { (value: IETF.RFC.`8259`.Value) throws(OpenAPI.Error) in
                 try OpenAPI.Document(try profile.description(value, with: others))
             }
@@ -81,6 +83,10 @@
                 throw .read(description, error)
             }
             return OpenAPI.Generator(document, profile: profile, schema: schema)
+        }
+
+        func path(in profile: OpenAPI.Generator.Profile) -> String {
+            description ?? profile.description?.string ?? "Tests/Fixtures/openapi.json"
         }
 
         private static func described(
@@ -111,13 +117,14 @@
             #endif
         }
 
-        func placeheld() throws(OpenAPI.Generator.Command.Error) -> String? {
+        func placeheld() throws(OpenAPI.Generator.Command.Error) -> (file: String, text: String)? {
             let profile = try Self.read(profile) { value throws(OpenAPI.Error) in try OpenAPI.Generator.Profile(value) }
             guard !profile.placeholders.isEmpty, profile.wsdl == nil else { return nil }
             var others: [IETF.RFC.`8259`.Value] = []
             for path in profile.also {
                 others.append(try Self.read(path) { value throws(OpenAPI.Error) in value })
             }
+            let description = path(in: profile)
             let (bytes, isYAML) = try Self.contents(of: description)
             let text = String(decoding: bytes.map(\.underlying), as: UTF8.self)
             let replaced: String
@@ -132,7 +139,7 @@
             } catch {
                 throw .generator(error)
             }
-            return replaced == text ? nil : replaced
+            return replaced == text ? nil : (description, replaced)
         }
 
         static func exists(_ path: String) throws(OpenAPI.Generator.Command.Error) -> Bool {
