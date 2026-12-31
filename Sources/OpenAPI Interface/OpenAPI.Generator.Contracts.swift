@@ -715,12 +715,14 @@ extension OpenAPI.Generator.Contracts {
         if !isAddressed { lines += call.route.address.parts(marking: call.route.marks) }
         if let header = call.route.soap?.header { lines.append(header) }
         lines += call.fixed.map { "HTTP.Query.Pair(\(Name.literal($0.name)), \(Name.literal($0.value)))" }
-        if let stream = call.stream {
-            lines.append(stream.accept)
-        } else if case .raw(let raw) = call.route.reply, let accept = raw.accept {
-            lines.append(accept)
-        } else if let versioned = call.route.versioned {
-            lines.append("HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: \(Name.literal(versioned))))")
+        if isAddressed || call.route.address.header?.name.lowercased() != "accept" {
+            if let stream = call.stream {
+                lines.append(stream.accept)
+            } else if case .raw(let raw) = call.route.reply, let accept = raw.accept {
+                lines.append(accept)
+            } else if let versioned = call.route.versioned {
+                lines.append("HTTP.Header.Exact<HTTP.Router.Request>(.accept, .init(unchecked: \(Name.literal(versioned))))")
+            }
         }
         var reply = ""
         if let stream = call.stream {

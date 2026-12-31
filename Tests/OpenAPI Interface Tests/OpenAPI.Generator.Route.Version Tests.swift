@@ -63,6 +63,19 @@ extension `OpenAPI.Generator.Route.Version Tests` {
     }
 
     @Test
+    func `a path that fixes the version it accepts asks for it once`() throws {
+        let type = "application/vnd.order.v2+json"
+        let content = Self.content(("vnd.order.v2+json", "name"))
+        let output = try Shop.output(
+            paths: #"{"/orders#Accept=\#(type)": {"get": {"responses": {"200": {"description": "", \#(content)}}}}}"#
+        )
+        let text = Self.text(output)
+
+        #expect(text.contains(#".init(unchecked: "Accept"), .init(unchecked: "\#(type)")"#))
+        #expect(!text.contains("(.accept,"))
+    }
+
+    @Test
     func `versions of one schema are one call`() throws {
         let content = Self.content(("vnd.order.v1+json", "name"), ("vnd.order.v2+json", "name"))
         let output = try Self.output("post", sent: content, answered: content)
