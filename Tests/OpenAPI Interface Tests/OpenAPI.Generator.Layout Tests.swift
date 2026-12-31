@@ -222,4 +222,13 @@ extension `OpenAPI.Generator.Layout Tests` {
         #expect(layout.text("aaaaaaaaaa.bbbbbbbb(") == "aaaaaaaaaa.bbbbbbbb(")
         #expect(layout.text("aaaaaaaaaaa.bbbbbbbb(") == "aaaaaaaaaaa\n    .bbbbbbbb(")
     }
+
+    @Test
+    func `the name of a type that is wider than a line is broken before its last word`() {
+        let layout = OpenAPI.Generator.Layout(width: 20)
+
+        #expect(layout.text("a: Aaaaaaaa.Bbbbbbbbbb,") == "a:\n    Aaaaaaaa\n    .Bbbbbbbbbb,")
+        #expect(layout.text("a: [Aaaaaaaa.Bbbbbbbbb]? = nil") == "a:\n    [Aaaaaaaa\n    .Bbbbbbbbb]? = nil")
+        #expect(layout.text("a: [Aaaaaa.Bbbbb]? = nil") == "a:\n    [\n        Aaaaaa.Bbbbb\n    ]? = nil")
+    }
 }

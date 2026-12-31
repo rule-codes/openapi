@@ -68,6 +68,13 @@ extension OpenAPI.Generator.Layout {
         return (String(halves.before), "." + halves.after)
     }
 
+    private func path(_ line: Line, _ start: String) -> (head: String, member: String)? {
+        guard line.allSatisfy({ $0.isLetter || $0.isNumber || "._`,".contains($0) }),
+            let halves = OpenAPI.Generator.Halves(String(line), atLast: "."), start.count + halves.before.count <= width
+        else { return nil }
+        return (String(halves.before), "." + halves.after)
+    }
+
     private func lines(_ line: Line, _ indent: String) -> [String] {
         let whole = indent + String(line)
         guard whole.utf8.count >= width else { return [whole] }
@@ -97,7 +104,10 @@ extension OpenAPI.Generator.Layout {
         if let (name, value) = Self.pair(line, at: " = "), line.starts(with: "case ") {
             return lines(name + " =", indent) + lines(value, deeper)
         }
-        guard var list = widest else { return [whole] }
+        guard var list = widest else {
+            guard let parts = path(line, indent) else { return [whole] }
+            return [indent + parts.head, indent + parts.member]
+        }
         let parameters = groups.first.flatMap { $0.content.isEmpty ? nil : $0 }
         if let (call, result) = Self.pair(line, at: " -> "), list.head.count > call.count {
             guard line.first != ")", let parameters else {
@@ -122,6 +132,9 @@ extension OpenAPI.Generator.Layout {
     }
 
     private func items(of list: Group, _ indent: String) -> [String] {
+        if list.open == "[", indent.count + Self.step.count + list.content.count > width, let parts = path(list.content, indent + String(list.head) + "[") {
+            return [indent + String(list.head) + "[" + parts.head, indent + parts.member + String([list.close] + list.rest)]
+        }
         var items = ArraySlice(Self.split(list.content, at: ", "))
         let hasComma = list.open == "[" && items.count > 1
         var written = lines(list.head + [list.open], indent)
