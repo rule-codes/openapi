@@ -285,7 +285,7 @@ extension OpenAPI.Generator.Schemas {
     ) throws(OpenAPI.Error) -> (members: [JSON_Schema], clears: Bool) {
         var members: [JSON_Schema] = []
         var clears = false
-        for member in shape.members {
+        for member in shape.members.flatMap(OpenAPI.Generator.Shape.choices) {
             if OpenAPI.Generator.Shape(member).values == [.string("")] {
                 clears = true
             } else if try kind(member) != .null, !Self.constrains(member), !members.contains(member) {

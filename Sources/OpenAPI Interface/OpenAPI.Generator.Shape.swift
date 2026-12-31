@@ -108,8 +108,23 @@ extension OpenAPI.Generator.Shape {
         (items, minimumItems, additional, format, encoding) = (nil, nil, nil, nil, nil)
     }
 
+    static func choices(_ member: JSON_Schema) -> [JSON_Schema] {
+        guard case .object(let object) = member else { return [member] }
+        var listsKinds = false
+        for keyword in object.keywords {
+            switch keyword {
+            case .type(.any): listsKinds = true
+            case .ref, .allOf, .anyOf, .oneOf: return [member]
+            default: break
+            }
+        }
+        guard listsKinds, let choices = Self(member).any else { return [member] }
+        return choices
+    }
+
     private static func limits(_ keyword: JSON_Schema.Keyword, _ kind: JSON_Schema.Kind) -> Bool {
         switch keyword {
+        case .other("x-sensitive", _): true
         case .properties, .required, .additionalProperties: kind == .object
         case .items, .minItems: kind == .array
         case .contentEncoding: kind == .string
