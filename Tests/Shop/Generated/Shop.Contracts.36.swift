@@ -1,8 +1,8 @@
 #if Compiled
     public import HTTP
     public import HTTP_Router
+    public import HTTP_Router_Interface
     public import HTTP_Router_Multipart
-    public import HTTP_Router_Stream
     public import Shop_Types
 
     extension Shop.Path.Files {

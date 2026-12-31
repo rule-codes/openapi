@@ -1,6 +1,6 @@
 #if Compiled
     public import HTTP
-    public import HTTP_Router_Stream
+    public import HTTP_Router_Interface
     public import IETF_RFC_3986
     public import Shop_Types
 
