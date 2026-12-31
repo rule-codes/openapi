@@ -17,7 +17,8 @@ extension OpenAPI.Generator.Output.Surface {
     private static func stated(_ line: Substring) -> Substring? {
         let line = line.drop(while: \.isWhitespace)
         guard openings.contains(where: line.hasPrefix), !line.hasPrefix("case ."), !line.hasPrefix("case \"") else { return nil }
-        return line.split(separator: " {", maxSplits: 1, omittingEmptySubsequences: false).first
+        let isCase = line.hasPrefix("case ") || line.hasPrefix("indirect case ")
+        return line.split(separator: isCase ? " = \"" : " {", maxSplits: 1, omittingEmptySubsequences: false).first
     }
 
     private static let kinds: [(type: String, modules: [String])] = [

@@ -56,6 +56,8 @@ extension OpenAPI.Generator {
 
         var share: Int
 
+        var contractsShare: Int
+
         var limit: Int
 
         var addressed: OpenAPI.Map<String>

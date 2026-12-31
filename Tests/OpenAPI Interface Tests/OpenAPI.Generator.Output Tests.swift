@@ -170,6 +170,32 @@ import Testing
     }
 
     @Test
+    func `a smaller share of what a module of contracts holds gives more of them`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        let filler = "//\(String(repeating: " ", count: 500_000))\n"
+        output.contracts = [
+            "API": "extension Shop {\n    public struct API {}\n}\n",
+            "API.Carts": "extension Shop.API {\n    public struct Carts {}\n}\n\(filler)",
+            "API.Orders": "extension Shop.API {\n    public struct Orders {}\n}\n\(filler)",
+        ]
+        let whole = output.modules().count
+        output.contractsShare = 50
+        #expect(output.modules().count > whole)
+    }
+
+    @Test
+    func `a module that only names a format in a value of an enumeration does not export it`() throws {
+        var output = try `OpenAPI Interface Tests`.output(paths: "{}")
+        func exports(_ line: String) throws -> Bool {
+            output.types = ["Types.Kind": "import XML\n\nextension Shop {\n    public enum Kind {\n        \(line)\n    }\n}\n"]
+            let module = try #require(output.modules().first)
+            return module.files["Exports"]?.contains("import XML\n") == true
+        }
+        #expect(try !exports(#"case xml = "XML""#))
+        #expect(try exports("case xml(XML)"))
+    }
+
+    @Test
     func `an area of half the limit keeps its request types, and a larger one gives them a module`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         let text = "extension Shop.API.Orders {\n    public enum Request {}\n}\n\nextension Shop.API.Orders.Request {\n    public struct Get {}\n}\n"
