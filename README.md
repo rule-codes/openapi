@@ -575,6 +575,18 @@ A number (`"type": "number"`) of the format `decimal` is `JSON.Decimal` of `json
 
 The vendor's package takes the package of each value it uses, and `json` and `form` (for `email`, the package `email`) with the trait of that name, which holds its coding.
 
+## Weekly update
+
+A package whose interface is generated follows its vendor by itself, by the workflow [`update.yml`](https://github.com/rule-codes/.github/blob/main/.github/workflows/update.yml). Once a week it fetches the vendor's files, runs `generate`, builds and tests, and pushes what changed. Where a recorded name would change or vanish, or the fetch, the build or a test fails, it changes nothing and opens an issue in the package.
+
+A package joins by holding three things:
+
+- its `<Name> Generator` target, behind the trait `Generator`;
+- `Tests/Fixtures/source.json`, a list of `{"url": "https://…", "file": "Tests/Fixtures/…"}`, one for each file it takes from the vendor. With `"unchanged": true` the run stops when the file differs, which suits a licence;
+- `.github/workflows/update.yml`, which states the weekly time and the permissions `actions`, `contents` and `issues: write`, and calls the shared workflow.
+
+To try it on a prepared change, start it by hand with a jq filter in `prepared`, which is applied to the first fetched file.
+
 ## Traits
 
 - `Command`
