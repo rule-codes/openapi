@@ -544,6 +544,15 @@ extension `OpenAPI.Generator.Types.Record Tests` {
     }
 
     @Test
+    func `a schema the profile names keeps its plain type beside a merge patch`() throws {
+        let note = #"{"type": "object", "properties": {"note": {"type": ["string", "null"]}}}"#
+        let paths = #"{"/item": {"patch": {"requestBody": {"content": {"application/merge-patch+json": {"schema": \#(note)}}}, "responses": {}}}}"#
+        let output = try Shop.output(paths: paths, schemas: #"{"Note": \#(note)}"#, profile: .init(namespace: "Shop", records: ["Note"]))
+
+        #expect(output.types["Types.Note"]?.contains("public var note: String?\n") == true)
+    }
+
+    @Test
     func `a merge patch in which nothing may be null is written as any other JSON body`() throws {
         let schema = #"{"type": "object", "properties": {"name": {"type": "string"}, "rows": {"type": "array", "items": {"type": "object", "properties": {"note": {"type": ["string", "null"]}}}}}}"#
         let patch = try Shop.request(schema, as: "application/merge-patch+json")

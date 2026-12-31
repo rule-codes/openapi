@@ -1,6 +1,6 @@
 #if Compiled
     public import HTTP
-    public import HTTP_Router_Stream
+    public import HTTP_Router_Interface
     public import Shop_Types
 
     extension Shop.Path.Order {

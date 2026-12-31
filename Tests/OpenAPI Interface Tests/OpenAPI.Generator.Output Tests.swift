@@ -277,6 +277,15 @@ import Testing
     }
 
     @Test
+    func `a stream of values takes the module of the router's interface, and a streamed reply the module of streams`() {
+        let values = OpenAPI.Generator.Support.file("extension Shop {\n    public func values() -> HTTP.Stream<Int, Never> {}\n}\n", formats: [])
+        #expect(values.contains("public import HTTP_Router_Interface\n"))
+        #expect(!values.contains("HTTP_Router_Stream"))
+        let reply = OpenAPI.Generator.Support.file("extension Shop {\n    public static var stream: HTTP.Reply.Stream { .lines }\n}\n", formats: [])
+        #expect(reply.contains("public import HTTP_Router_Stream\n"))
+    }
+
+    @Test
     func `a file that needs no module has no import`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         output.types = ["Types.Order": "\n\nextension Shop {\n    public struct Order {}\n}\n\n"]

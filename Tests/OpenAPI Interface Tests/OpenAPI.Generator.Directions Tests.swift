@@ -77,6 +77,21 @@ import Testing
     }
 
     @Test
+    func `a schema that a listed or a shared parameter names is answered as well as sent`() throws {
+        let parameter = ##"{"name": "q", "in": "query", "schema": {"$ref": "#/components/schemas/Line"}}"##
+        let text = ##"""
+            {"openapi": "3.1.0", "info": {"title": "", "version": ""},
+             "paths": {"/a": {"post": {"parameters": [\##(parameter)], \##(Self.sent("Order")), "responses": {}}}},
+             "components": {"parameters": {"q": {"name": "p", "in": "query", "schema": {"$ref": "#/components/schemas/User"}}}, "schemas": \##(Self.order)}}
+            """##
+        let given = try OpenAPI.Generator.Profile(namespace: "Shop", directions: true)
+            .description(try IETF.RFC.`8259`.Decode.parse(text.utf8.map { Byte($0) }))
+
+        #expect(given["components"]?["schemas"]?["LineRequest"]?["properties"]?.object?.map(\.key) == ["count"])
+        #expect(given["components"]?["schemas"]?["Line"]?["properties"]?.object?.map(\.key) == ["id", "count"])
+    }
+
+    @Test
     func `a property named after a word of the schema language is a property`() throws {
         let schemas =
             #"{"Form": {"type": "object", "required": ["required"], "properties": {"required": {"type": "boolean", "readOnly": true}, "properties": {"type": "object", "properties": {"id": {"type": "string", "readOnly": true}}}}}}"#
