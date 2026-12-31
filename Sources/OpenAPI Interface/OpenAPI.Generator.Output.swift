@@ -54,9 +54,9 @@ extension OpenAPI.Generator {
 
         var typesModule: String?
 
-        var share: Int = 100
+        var share: Int
 
-        var limit: Int = 600
+        var limit: Int
 
         var addressed: OpenAPI.Map<String>
 
