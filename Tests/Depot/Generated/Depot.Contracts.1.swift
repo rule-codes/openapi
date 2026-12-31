@@ -126,7 +126,7 @@
     }
 
     extension DepotContracts.API.Request {
-        public struct AddItemHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct AddItemHeaders: Hashable, HTTP.Header.Record {
             public var xDepotSite: String
 
             public init(xDepotSite: String) {
@@ -148,7 +148,7 @@
     }
 
     extension DepotContracts.API.Request {
-        public struct FindItemsHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct FindItemsHeaders: Hashable, HTTP.Header.Record {
             public var xDepotSite: String
 
             public init(xDepotSite: String) {
@@ -174,7 +174,7 @@
     }
 
     extension DepotContracts.API.Request {
-        public struct PingHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct PingHeaders: Hashable, HTTP.Header.Record {
             public var xDepotSite: String
 
             public init(xDepotSite: String) {
@@ -192,7 +192,7 @@
     }
 
     extension DepotContracts.API.Request {
-        public struct NotifyHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct NotifyHeaders: Hashable, HTTP.Header.Record {
             public var xDepotSite: String
 
             public init(xDepotSite: String) {

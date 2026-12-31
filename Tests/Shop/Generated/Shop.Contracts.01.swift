@@ -57,7 +57,7 @@
     }
 
     extension ShopContracts.API.Counters.Request {
-        public struct UpdateHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct UpdateHeaders: Hashable, HTTP.Header.Record {
             public var xShard: UInt32?
 
             public init(xShard: UInt32? = nil) {

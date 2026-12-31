@@ -471,7 +471,7 @@ extension `OpenAPI.Generator.Types.Record Tests` {
         let output = try Shop.output(paths: #"{"/item": {"get": {"parameters": [\#(parameters)], "responses": {}}}}"#)
         let text = try #require(output.contracts["API.Item"])
         let record = """
-                public struct GetHeaders: Hashable, Sendable, HTTP.Header.Record {
+                public struct GetHeaders: Hashable, HTTP.Header.Record {
                     public var xObjs: [String]
                     public var xJ: Shop.API.Item.Request.GetHeaders.Values.XJ
                     public var xObj: String?

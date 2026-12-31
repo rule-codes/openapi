@@ -52,7 +52,7 @@
     }
 
     extension WordContracts.API.Points.Request {
-        public struct GetHeaders: Swift.Hashable, Swift.Sendable, HTTP::HTTP.Header.Record {
+        public struct GetHeaders: Swift.Hashable, HTTP::HTTP.Header.Record {
             public var xSelf: Word.PointIdForm?
 
             public init(xSelf: Word.PointIdForm? = nil) {

@@ -102,7 +102,7 @@
     }
 
     extension ShopContracts.API.Samples.Request {
-        public struct UpdateHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct UpdateHeaders: Hashable, HTTP.Header.Record {
             public var xTrace: Coder::Coder.Text<IETF.RFC.`9562`.UUID>?
 
             public init(xTrace: Coder::Coder.Text<IETF.RFC.`9562`.UUID>? = nil) {
@@ -186,7 +186,7 @@
     }
 
     extension ShopContracts.API.Samples.Reply {
-        public struct UpdateHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct UpdateHeaders: Hashable, HTTP.Header.Record {
             public var xNext: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>
 
             public init(xNext: Coder::Coder.Text<IETF.RFC.`3339`.DateTime>) {

@@ -102,7 +102,7 @@
     }
 
     extension ShopContracts.API.Orders.Request {
-        public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct CreateHeaders: Hashable, HTTP.Header.Record {
             public var idempotencyKey: String
             public var xLabel: [String: String]
 
@@ -183,7 +183,7 @@
     }
 
     extension ShopContracts.API.Orders.Reply {
-        public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct CreateHeaders: Hashable, HTTP.Header.Record {
             public var xRateLimit: Int64?
 
             public init(xRateLimit: Int64? = nil) {

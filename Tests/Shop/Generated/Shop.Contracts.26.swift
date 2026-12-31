@@ -61,7 +61,7 @@
     }
 
     extension ShopContracts.API.Zips.Download.Request {
-        public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct CreateHeaders: Hashable, HTTP.Header.Record {
             public var shopApiArg: Shop.Zip
             public var shopApiTags: [String]?
 
@@ -77,7 +77,7 @@
     }
 
     extension ShopContracts.API.Zips.Download.Reply {
-        public struct CreateHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct CreateHeaders: Hashable, HTTP.Header.Record {
             public var shopApiResult: Shop.Zip
             public var shopApiNote: ShopContracts.API.Zips.Download.Reply.CreateHeaders.Values.ShopAPINote?
 

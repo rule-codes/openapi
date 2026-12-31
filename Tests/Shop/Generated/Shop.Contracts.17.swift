@@ -55,7 +55,7 @@
     }
 
     extension ShopContracts.API.Raw.Reply {
-        public struct GetHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct GetHeaders: Hashable, HTTP.Header.Record {
             public var contentType: String?
 
             public init(contentType: String? = nil) {
@@ -65,7 +65,7 @@
     }
 
     extension ShopContracts.API.Raw.Reply {
-        public struct HeadHeaders: Hashable, Sendable, HTTP.Header.Record {
+        public struct HeadHeaders: Hashable, HTTP.Header.Record {
             public var contentType: String?
 
             public init(contentType: String? = nil) {

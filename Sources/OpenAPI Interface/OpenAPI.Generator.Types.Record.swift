@@ -345,7 +345,7 @@ extension OpenAPI.Generator.Types {
             values.parameters.map { wrapped.contains($0.label) ? $0.unwrapped(from: "JSON.Text") : $0 }
             + fields.map { Parameter(label: $0.label, type: "[String: String]", initial: " = [:]") }
         let list = { (texts: [String]) in "[" + texts.map(Name.literal).joined(separator: ", ") + "]" }
-        var text = "    public struct \(name): Hashable, Sendable, HTTP.Header.Record {\n"
+        var text = "    public struct \(name): Hashable, HTTP.Header.Record {\n"
         for parameter in parameters { text += "        public var \(parameter.property)\n" }
         text += try initializer(parameters, of: exact)
         text += "        }\n    }\n"
