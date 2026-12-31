@@ -75,7 +75,9 @@
             let output = try generator.written()
             let namespace = generator.profile.namespace
             let modules = output.modules()
-            let folders = modules.map { "\(self.output)/\($0.name)/Generated" }
+            let isDropped = OpenAPI.Generator.Command.Manifest.dropped(beside: Set(modules.map(\.name)), contracts: output.module)
+            let gone = try Self.folders(in: self.output, where: isDropped)
+            let folders = (modules.map(\.name) + gone).map { "\(self.output)/\($0)/Generated" }
             var old: [File] = []
             for folder in folders { old += try OpenAPI.Generator.Command.Places.files(in: folder) }
             if let earlier {
@@ -87,8 +89,11 @@
             if let replaced = try places.placeheld() { try Self.write(replaced, to: places.description) }
             try Self.write(modules, of: namespace, to: self.output, over: old)
             var counted: [File] = []
-            for module in modules { counted += try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(module.name)/Generated") }
+            let uncounted = try Self.folders(in: counts, where: isDropped)
+            for name in modules.map(\.name) + uncounted { counted += try OpenAPI.Generator.Command.Places.files(in: "\(counts)/\(name)/Generated") }
             try Self.write(OpenAPI.Generator.Output.counted(modules), of: namespace, to: counts, over: counted)
+            for name in gone { try Self.prune("\(self.output)/\(name)") }
+            for name in uncounted { try Self.prune("\(counts)/\(name)") }
             if let text = output.documentation { try Self.write(text, to: documentation) }
             try save(output.record)
             print("\(output.record.operations.count) calls and \(output.record.types.count) types in \(modules.lazy.flatMap(\.files).count) files")
@@ -98,6 +103,52 @@
             }
             for (operation, reason) in output.unread { print("left out: \(operation), since \(reason)") }
             for (operation, reason) in output.left { print("left out of the arguments: \(operation), since \(reason)") }
+            try fit(modules, contracts: output.module, removed: gone.map { "\(self.output)/\($0)" })
+        }
+
+        private func fit(
+            _ modules: [OpenAPI.Generator.Output.Module],
+            contracts: String,
+            removed: [String]
+        ) throws(OpenAPI.Generator.Command.Error) {
+            let manifest: String
+            do throws(File.Path.Error) {
+                let parent = File.Directory(try File.Path(output)).parent
+                manifest = parent.map { "\(String($0.path))/Package.swift" } ?? "Package.swift"
+            } catch {
+                throw .file(output, error)
+            }
+            guard try OpenAPI.Generator.Command.Places.exists(manifest) else { return }
+            let bytes = try OpenAPI.Generator.Command.Places.contents(of: manifest).bytes
+            let source = String(decoding: bytes.map(\.underlying), as: UTF8.self)
+            let changes = OpenAPI.Generator.Command.Manifest(source).changes(for: modules, contracts: contracts)
+            guard changes.isEmpty else { throw .manifest(changes, manifest: manifest, removed: removed) }
+        }
+
+        private static func folders(
+            in parent: String,
+            where isDropped: (String) -> Bool
+        ) throws(OpenAPI.Generator.Command.Error) -> [String] {
+            do {
+                let directory = File.Directory(try File.Path(parent))
+                guard File(directory.path).stat.isDirectory else { return [] }
+                return try directory.directories().map { "\($0.name)" }.filter { isDropped($0) }.sorted()
+            } catch {
+                throw .file(parent, error)
+            }
+        }
+
+        private static func prune(_ folder: String) throws(OpenAPI.Generator.Command.Error) {
+            do {
+                for path in ["\(folder)/Generated", folder] {
+                    let directory = File.Directory(try File.Path(path))
+                    guard File(directory.path).stat.isDirectory else { continue }
+                    guard try directory.entries().isEmpty else { return }
+                    try directory.delete.recursive()
+                }
+            } catch {
+                throw .file(folder, error)
+            }
         }
 
         private func earlier() throws(OpenAPI.Generator.Command.Error) -> OpenAPI.Generator.Record? {

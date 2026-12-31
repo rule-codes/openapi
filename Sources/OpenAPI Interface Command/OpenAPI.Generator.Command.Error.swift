@@ -18,6 +18,8 @@
             case trait(String, for: String)
 
             case incomplete(OpenAPI.Generator.Coverage)
+
+            case manifest([String], manifest: String, removed: [String])
         }
     }
 
@@ -41,6 +43,11 @@
                     + "it does not write there, so it needs a folder of its own"
 
             case .trait(let trait, let file): "\(file) is read with the trait \(trait) of openapi, which this package does not name"
+
+            case .manifest(let changes, let manifest, let removed):
+                "the Swift files are written, and the package does not build until \(manifest) is changed:\n"
+                    + changes.joined(separator: "\n")
+                    + (removed.isEmpty ? "" : "\nFolders removed, since they are no longer written: \(removed.joined(separator: ", "))")
 
             case .incomplete(let coverage):
                 "the package does not cover the description:\n\(coverage)"

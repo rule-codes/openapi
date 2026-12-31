@@ -577,7 +577,9 @@ The vendor's package takes the package of each value it uses, and `json` and `fo
 
 ## Weekly update
 
-A package whose interface is generated follows its vendor by itself, by the workflow [`update.yml`](https://github.com/rule-codes/.github/blob/main/.github/workflows/update.yml). Once a week it fetches the vendor's files, runs `generate`, builds and tests, and pushes what changed. Where a recorded name would change or vanish, or the fetch, the build or a test fails, it changes nothing and opens an issue in the package.
+A package whose interface is generated follows its vendor by itself, by the workflow [`update.yml`](https://github.com/rule-codes/.github/blob/main/.github/workflows/update.yml). Once a week it fetches the vendor's files, runs `generate`, builds and tests, and pushes what changed. Where a recorded name would change or vanish, or the fetch, `generate`, the build or a test fails, it changes nothing and opens an issue in the package.
+
+The targets follow the size of the vendor's description, so a run can drop or add a numbered one, such as `<Namespace> Types 6`. `generate` removes the folders it no longer writes, and `Package.swift` stays the package's own: where it does not fit, `generate` writes the Swift files and fails with the targets and dependencies to take out or add.
 
 A package joins by holding three things:
 
