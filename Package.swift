@@ -431,7 +431,7 @@ let package = Package(
                 .product(name: "IETF RFC 6750", package: "ietf-rfc-6750", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
-                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions", condition: .when(traits: ["Compiled"])),
             ]
         ),
         .target(
