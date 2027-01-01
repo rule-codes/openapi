@@ -169,6 +169,7 @@ let package = Package(
                 .trait(name: "ISO_4217", condition: .when(traits: ["Compiled"])),
             ]
         ),
+        .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
     ],
     targets: [
         .target(
@@ -428,6 +429,7 @@ let package = Package(
                 .product(name: "IETF RFC 6750", package: "ietf-rfc-6750", condition: .when(traits: ["Compiled"])),
                 .product(name: "IETF RFC 9110", package: "ietf-rfc-9110", condition: .when(traits: ["Compiled"])),
                 .product(name: "JSON", package: "json", condition: .when(traits: ["Compiled"])),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
             ]
         ),
         .target(

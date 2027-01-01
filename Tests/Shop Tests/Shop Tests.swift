@@ -27,6 +27,7 @@
     import Model_Context_Protocol_Server
     import Shop
     import Shop_Arguments
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import OpenAPI_Interface
@@ -694,7 +695,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a call whose address is an argument goes there, and takes no key to another host`() async throws {
             let client = try HTTP.Client.answered { request in
                 let asked = request.headers[.accept].first?.text == "text/event-stream"
