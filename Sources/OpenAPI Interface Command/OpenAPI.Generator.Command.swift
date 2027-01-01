@@ -32,8 +32,9 @@
                     the format of a property the description states only in prose, or text where the format it states is wrong; further descriptions whose \
                     paths and components are joined to the first (also); the file that holds a copy of one the description refers to by a web address (copies); corrections merged into the description, where \
                     null takes a member out; and placeholders, the JSON pointers of examples and defaults whose text generate replaces by \
-                    "placeholder" in the description file itself. With anonymized (true) generate rewrites the description files themselves: every example goes, and a \
-                    telephone number, an e-mail address or a Twilio identifier in a description becomes an invented one. Header parameters \
+                    "placeholder" in the description file itself. With anonymized (true) generate rewrites the description files themselves: a string in an example stays only where it is an \
+                    enum value, a date, a short number or a code and else becomes an invented one, as does a telephone number, \
+                    an e-mail address or an identifier in a description. Header parameters \
                     and reply headers the package leaves out are listed by name (omitted), and path parameters that keep their slashes, where the \
                     description does not mark them, too (reserved), and those that hold a whole address with its query (addresses). In \
                     spelling, verb is the character before an action at the end of a path, as in Google's {name}:publish. \
