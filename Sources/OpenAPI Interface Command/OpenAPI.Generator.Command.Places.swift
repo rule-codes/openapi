@@ -142,6 +142,25 @@
             return replaced == text ? nil : (description, replaced)
         }
 
+        func anonymized() throws(OpenAPI.Generator.Command.Error) -> [(file: String, text: String)] {
+            let profile = try Self.read(profile) { value throws(OpenAPI.Error) in try OpenAPI.Generator.Profile(value) }
+            guard profile.anonymized, profile.wsdl == nil else { return [] }
+            var files: [(file: String, text: String)] = []
+            var named = [path(in: profile)] + profile.also
+            for (_, file) in profile.copies { named.append(file.string) }
+            for file in named {
+                guard try Self.exists(file) else { continue }
+                let (bytes, isYAML) = try Self.contents(of: file)
+                let described = try Self.value(bytes, isYAML: isYAML, of: file)
+                let anonymized = IETF.RFC.`8259`.Value(anonymizing: described)
+                guard anonymized != described else { continue }
+                let options = IETF.RFC.`8259`.Encode.Options(prettyPrint: true)
+                let encoded = IETF.RFC.`8259`.Encode.encode(anonymized, options: options)
+                files.append((file, String(decoding: encoded, as: UTF8.self) + "\n"))
+            }
+            return files
+        }
+
         static func exists(_ path: String) throws(OpenAPI.Generator.Command.Error) -> Bool {
             do throws(File.Path.Error) {
                 return File(try File.Path(path)).stat.exists

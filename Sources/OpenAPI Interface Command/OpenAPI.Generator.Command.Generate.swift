@@ -106,6 +106,7 @@
         }
 
         private func generate() throws(OpenAPI.Generator.Command.Error) {
+            for (file, text) in try places.anonymized() { try Self.write(text, to: file) }
             let earlier = try earlier()
             var generator = try places.generator()
             generator.record = earlier ?? generator.record

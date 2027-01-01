@@ -63,6 +63,8 @@ extension OpenAPI.Generator {
 
         public var placeholders: [String] = []
 
+        public var anonymized: Bool = false
+
         public var formats: OpenAPI.Map<OpenAPI.Map<String>> = [:]
 
         public var deprecations: OpenAPI.Map<OpenAPI.Map<String>> = [:]
@@ -162,6 +164,11 @@ extension OpenAPI.Generator.Profile {
 
             case "omitted": profile.omitted = try member.texts(at: place)
             case "placeholders": profile.placeholders = try member.texts(at: place)
+
+            case "anonymized":
+                guard let isAsked = member.bool else { throw .unexpected(member, at: place) }
+                profile.anonymized = isAsked
+
             case "reserved": profile.reserved = try member.texts(at: place)
             case "addresses": profile.addresses = try member.texts(at: place)
 
