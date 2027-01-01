@@ -166,6 +166,23 @@
     extension `OpenAPI.Generator.Command Tests` {
 
         @Test
+        func `without a description, each further profile that names one is generated with its own record`() async throws {
+            try await Self.inside { vendor in
+                try vendor.describe("/orders")
+                try vendor.write(#"{"namespace": "Shop", "description": "\#(vendor.root)/openapi.json"}"#, to: "profile.json")
+                try vendor.write(#"{"namespace": "Depot", "description": "\#(vendor.root)/openapi.json"}"#, to: "profile-depot.json")
+                try vendor.write(#"{"namespace": "Shed"}"#, to: "profile-shed.json")
+                try await vendor.run("generate", of: nil)
+                try await vendor.run("generate", of: nil)
+                #expect(try vendor.targets().contains("Shop"))
+                #expect(try vendor.targets().contains("Depot"))
+                #expect(!(try vendor.targets().contains("Shed")))
+                #expect(try vendor.text("record-depot.json") != nil)
+                #expect(try vendor.text("record-shed.json") == nil)
+            }
+        }
+
+        @Test
         func `a package is written from a GraphQL schema alone, and covers it`() async throws {
             try await Self.inside { vendor in
                 try vendor.write("type Query { size: Int! @scope(name: \"read\") } directive @scope(name: String!) on FIELD_DEFINITION", to: "schema.graphqls")

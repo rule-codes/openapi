@@ -69,6 +69,43 @@
         }
 
         public mutating func run() async throws(OpenAPI.Generator.Command.Error) {
+            try generate()
+            for further in try further() { try further.generate() }
+        }
+
+        private func further() throws(OpenAPI.Generator.Command.Error) -> [Self] {
+            guard places.description == nil,
+                let folder = Self.folder(of: places.profile, named: "profile.json"),
+                let records = Self.folder(of: record, named: "record.json")
+            else { return [] }
+            let names: [String]
+            do {
+                let directory = File.Directory(try File.Path(folder.isEmpty ? "." : folder))
+                names = try directory.files().map { "\($0.name)" }.sorted()
+            } catch {
+                throw .file(folder, error)
+            }
+            var further: [Self] = []
+            for name in names where name.hasPrefix("profile-") && name.hasSuffix(".json") {
+                let profile = folder + name
+                let stated = try OpenAPI.Generator.Command.Places.read(profile) { value throws(OpenAPI.Error) in
+                    try OpenAPI.Generator.Profile(value)
+                }
+                guard stated.description != nil else { continue }
+                var generate = self
+                generate.places = OpenAPI.Generator.Command.Places(profile: profile)
+                generate.record = records + "record-" + name.dropFirst("profile-".count)
+                further.append(generate)
+            }
+            return further
+        }
+
+        private static func folder(of path: String, named name: String) -> String? {
+            guard path == name || path.hasSuffix("/\(name)") else { return nil }
+            return String(path.dropLast(name.count))
+        }
+
+        private func generate() throws(OpenAPI.Generator.Command.Error) {
             let earlier = try earlier()
             var generator = try places.generator()
             generator.record = earlier ?? generator.record
