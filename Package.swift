@@ -391,6 +391,7 @@ let package = Package(
             dependencies: [
                 .target(name: "OpenAPI Interface"),
                 .target(name: "Shop"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions", condition: .when(traits: ["Compiled"])),
                 .product(name: "Apple Darwin", package: "apple-darwin", condition: .when(platforms: [.macOS], traits: ["Compiled"])),
                 .product(name: "Apple Darwin Memory", package: "apple-darwin", condition: .when(platforms: [.macOS], traits: ["Compiled"])),
                 .product(name: "Linux Kernel", package: "linux-kernel", condition: .when(platforms: [.linux], traits: ["Compiled"])),

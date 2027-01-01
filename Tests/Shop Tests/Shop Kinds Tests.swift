@@ -1,4 +1,4 @@
-#if Compiled && !DEBUG
+#if Compiled
     import Benchmark
     import File_System
     import Form
@@ -11,6 +11,7 @@
     import Interface
     import Shop
     import Shop_Types
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import OpenAPI_Interface
@@ -121,7 +122,7 @@
         }
     }
 
-    @Suite
+    @Suite(.optimized)
     struct `Shop Kinds Tests` {
 
         static func count(_ body: () -> Void) -> UInt {
