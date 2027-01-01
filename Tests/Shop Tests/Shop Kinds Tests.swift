@@ -121,7 +121,7 @@
         }
     }
 
-    @Suite(.serialized)
+    @Suite
     struct `Shop Kinds Tests` {
 
         static func count(_ body: () -> Void) -> UInt {
