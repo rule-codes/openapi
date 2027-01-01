@@ -335,7 +335,7 @@
         }
 
         @Test
-        func `a run that drops or adds a numbered target says what the manifest must change`() async throws {
+        func `a run that drops or adds a numbered target changes the manifest with it`() async throws {
             try await Self.inside { vendor in
                 let fields = (1...20).map { "\"field\($0)\": {\"type\": \"string\"}" }.joined(separator: ", ")
                 let schemas = (1...12).map { "\"Order\($0)\": {\"type\": \"object\", \"properties\": {\(fields)}}" }
@@ -357,21 +357,31 @@
                 try await vendor.run("generate")
 
                 try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
-                let dropped = await Self.failure(vendor)
-                #expect(dropped?.contains("\ntake out the target \"Shop Types 1\": ") == true)
-                #expect(dropped?.contains("Folders removed, since they are no longer written: ") == true)
-                #expect(try !vendor.targets().contains("Shop Types 1"))
-                #expect(await Self.failure(vendor)?.contains("\ntake out the target \"Shop Types 1\": ") == true)
-                try vendor.declare(try vendor.targets())
                 try await vendor.run("generate")
+                #expect(try !vendor.targets().contains("Shop Types 1"))
+                #expect(try vendor.text("Package.swift")?.contains("\"Shop Types 1\"") == false)
 
                 try vendor.write(#"{"namespace": "Shop", "typesShare": 1}"#, to: "profile.json")
-                let added = await Self.failure(vendor)
-                #expect(added?.contains("\nadd the target \"Shop Types 1\", with the dependencies ") == true)
-                #expect(added?.contains("\nadd to the dependencies of the target \"Shop Types\": ") == true)
-                #expect(added?.contains(".target(name: \"Shop Types 1\")") == true)
-                try vendor.declare(try vendor.targets())
                 try await vendor.run("generate")
+                let added = try vendor.text("Package.swift")
+                #expect(added?.contains(".target(\n    name: \"Shop Types 1\",\n    dependencies: [") == true)
+                #expect(added?.contains(".target(name: \"Shop Types 1\")") == true)
+                try await vendor.run("generate")
+                #expect(try vendor.text("Package.swift") == added)
+            }
+        }
+
+        @Test
+        func `a dependency that the manifest names no product for is left to be added by hand`() async throws {
+            try await Self.inside { vendor in
+                try vendor.write(#"{"namespace": "Shop"}"#, to: "profile.json")
+                try vendor.describe("/orders")
+                try await vendor.run("generate")
+                try vendor.write("let package = Package(name: \"shop\", targets: [])\n", to: "Package.swift")
+                let error = await Self.failure(vendor)
+                #expect(error?.contains("\nadd the target \"Shop\", with the dependencies ") == true)
+                #expect(error?.contains("the product of the module ") == true)
+                #expect(try vendor.text("Package.swift")?.contains("name: \"Shop\",\n") == false)
             }
         }
 

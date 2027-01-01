@@ -158,7 +158,15 @@
             guard try OpenAPI.Generator.Command.Places.exists(manifest) else { return }
             let bytes = try OpenAPI.Generator.Command.Places.contents(of: manifest).bytes
             let source = String(decoding: bytes.map(\.underlying), as: UTF8.self)
-            let changes = OpenAPI.Generator.Command.Manifest(source).changes(for: modules, contracts: contracts)
+            let earlier = OpenAPI.Generator.Command.Manifest(source)
+            let fitted = earlier.fitted(for: modules, contracts: contracts)
+            let changes = fitted.changes(for: modules, contracts: contracts)
+            if fitted.source != source {
+                try Self.write(fitted.source, to: manifest)
+                for change in earlier.changes(for: modules, contracts: contracts) where !changes.contains(change) {
+                    print("done in \(manifest): \(change)")
+                }
+            }
             guard changes.isEmpty else { throw .manifest(changes, manifest: manifest, removed: removed) }
         }
 
