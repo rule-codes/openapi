@@ -1,7 +1,6 @@
 #if Compiled
+    public import Async_Sequence
     public import Coder
-    public import HTTP
-    public import HTTP_Router_Interface
     public import IETF_RFC_9562
     public import Shop_Types
 
@@ -17,6 +16,6 @@
     }
 
     extension Shop.Path.Sample.Changes {
-        public func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Sample, Shop.Failure> { try await self.contract.samples.changes.get(sampleId: self.sampleId) }
+        public func get() async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Sample, Shop.Failure> { try await self.contract.samples.changes.get(sampleId: self.sampleId) }
     }
 #endif

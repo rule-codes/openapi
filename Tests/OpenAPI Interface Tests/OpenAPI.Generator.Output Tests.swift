@@ -303,10 +303,9 @@ import Testing
     }
 
     @Test
-    func `a stream of values takes the module of the router's interface, and a streamed reply the module of streams`() {
-        let values = OpenAPI.Generator.Support.file("extension Shop {\n    public func values() -> HTTP.Stream<Int, Never> {}\n}\n", formats: [])
-        #expect(values.contains("public import HTTP_Router_Interface\n"))
-        #expect(!values.contains("HTTP_Router_Stream"))
+    func `a stream of values takes the module of its type, and a streamed reply the module of streams`() {
+        let values = OpenAPI.Generator.Support.file("extension Shop {\n    public func values() -> Async.Sequence.Witness<Int, Never> {}\n}\n", formats: [])
+        #expect(values.hasPrefix("public import Async_Sequence\n\n"))
         let reply = OpenAPI.Generator.Support.file("extension Shop {\n    public static var stream: HTTP.Reply.Stream { .lines }\n}\n", formats: [])
         #expect(reply.contains("public import HTTP_Router_Stream\n"))
     }

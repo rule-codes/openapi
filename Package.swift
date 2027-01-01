@@ -49,6 +49,7 @@ let package = Package(
             traits: [.trait(name: "YAML", condition: .when(traits: ["Command"]))]
         ),
         .package(url: "https://github.com/rule-codes/apple-darwin", branch: "main"),
+        .package(url: "https://github.com/rule-codes/async-sequence", branch: "main"),
         .package(url: "https://github.com/rule-codes/benchmark", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
         .package(url: "https://github.com/rule-codes/linux-kernel", branch: "main"),
@@ -303,6 +304,7 @@ let package = Package(
             name: "Shop",
             dependencies: [
                 .target(name: "Shop Types"),
+                .product(name: "Async Sequence", package: "async-sequence", condition: .when(traits: ["Compiled"])),
                 .product(name: "Byte", package: "byte", condition: .when(traits: ["Compiled"])),
                 .product(name: "Coder Macros", package: "coder", condition: .when(traits: ["Compiled"])),
                 .product(name: "Form", package: "form", condition: .when(traits: ["Compiled"])),

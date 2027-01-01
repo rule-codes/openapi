@@ -1,6 +1,5 @@
 #if Compiled
-    public import HTTP
-    public import HTTP_Router_Interface
+    public import Async_Sequence
     public import Shop_Types
 
     extension Shop.Path {
@@ -16,7 +15,7 @@
     extension Shop.Path.Chat {
         public func create(question: String) async throws(Shop.Failure) -> Shop.Buyer { try await self.contract.chat.create(ShopContracts.API.Chat.Request.Create(question: question)) }
 
-        public func createStream(question: String) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure> {
+        public func createStream(question: String) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Answer, Shop.Failure> {
             try await self.contract.chat.createStream(ShopContracts.API.Chat.Request.Create(question: question))
         }
     }

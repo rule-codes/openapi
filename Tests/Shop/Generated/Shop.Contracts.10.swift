@@ -1,4 +1,5 @@
 #if Compiled
+    public import Async_Sequence
     public import Coder
     import Form_IETF_RFC_4122
     public import HTTP
@@ -16,7 +17,7 @@
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Changes: Changes.Interface, Sendable {
             public protocol Interface {
-                func get(sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) async throws(Shop.Failure) -> HTTP.Stream<Shop.Sample, Shop.Failure>
+                func get(sampleId: Coder::Coder.Text<IETF.RFC.`9562`.UUID>) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Sample, Shop.Failure>
             }
         }
     }

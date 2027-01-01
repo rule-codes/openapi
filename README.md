@@ -244,7 +244,7 @@ for try await part in try await openai.chat.completions.createStream(messages: m
 }
 ```
 
-An operation whose only reply is a stream keeps its own name. The result is an `HTTP.Stream` of http-router, which says when it throws: at a refusal, a cut, an error in the stream, and a part that does not parse. The request is sent once.
+An operation whose only reply is a stream keeps its own name. The result is an `Async.Sequence.Witness` of async-sequence, which says when it throws: at a refusal, a cut, an error in the stream, and a part that does not parse. The request is sent once.
 
 Where a reply that is only a stream declares headers, or more than one success status, the same call with `Reply` after its name gives them before the first part, as for any other reply, and the stream as its `body`:
 
@@ -270,7 +270,7 @@ What the description tells only in prose the profile states in `"streams"`, by o
 }}
 ```
 
-- `kind`: `events` (server-sent events), `named` (events whose name and data are the members `event` and `data` of the part; taken by itself where the part's schema requires both), `text` (the same, with the data as the text it is and not as JSON), `lines`, or `bytes` (a reply that is no text at all, such as speech: the call gives `HTTP.Stream<[Byte], Failure>`, each part a chunk as it arrives, with no `part` and no `end`; no vendor states this in a description, so a profile does).
+- `kind`: `events` (server-sent events), `named` (events whose name and data are the members `event` and `data` of the part; taken by itself where the part's schema requires both), `text` (the same, with the data as the text it is and not as JSON), `lines`, or `bytes` (a reply that is no text at all, such as speech: the call gives `Async.Sequence.Witness<[Byte], Failure>`, each part a chunk as it arrives, with no `part` and no `end`; no vendor states this in a description, so a profile does).
 - `part`: the schema of one part.
 - `end`: the word that ends the stream, or the property and the value (or values) by which the last part is known. A stream that stops before it is cut and throws. Without `end`, the stream ends where the vendor closes it.
 - `switch`: the property that switches the stream on, where it is not `stream`; with a value of its own, the whole call sends nothing.
@@ -286,7 +286,7 @@ The part of `application/vnd.amazon.eventstream` is a union (`oneOf`) of objects
 
 An event without `payload` is itself the document. An exception and an error in the stream throw. `end` names the last event as `{"event": "End"}`. The vendor's package then also takes the trait `AmazonEventStream` of http-router, and `XML` where the documents are XML.
 
-A stream whose parts have no type is a gap, which `coverage` lists, and so is a streamed call that the sources do not hold, as `POST /chat (stream)`. That key also names the call in `"operations"`. The vendor's package takes the product `HTTP Router Stream` of http-router with the traits `Stream`, `Interface` and `JSON`.
+A stream whose parts have no type is a gap, which `coverage` lists, and so is a streamed call that the sources do not hold, as `POST /chat (stream)`. That key also names the call in `"operations"`. The vendor's package takes the product `Async Sequence` of async-sequence, and the product `HTTP Router Stream` of http-router with the traits `Stream`, `Interface` and `JSON`.
 
 ### Tools and subcommands
 
@@ -553,7 +553,7 @@ memory.createdAt?.text      // the date-time as it was sent
 memory.createdAt?.value     // the same as an IETF.RFC.`3339`.DateTime
 ```
 
-For that the generated modules export the modules of the values their calls take and give, and no others: the type and its coding for a format, `JSON` for a value the description leaves open, and http-router's modules for a file, a whole reply and a stream.
+For that the generated modules export the modules of the values their calls take and give, and no others: the type and its coding for a format, `JSON` for a value the description leaves open, http-router's modules for a file and a whole reply, and `Async_Sequence` for a stream.
 
 A string of any other format is a `String`. So is a path parameter that is only part of its segment, or that keeps its slashes.
 

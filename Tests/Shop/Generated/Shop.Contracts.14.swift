@@ -1,4 +1,5 @@
 #if Compiled
+    public import Async_Sequence
     public import HTTP
     import HTTP_Router
     public import HTTP_Router_Interface
@@ -15,7 +16,7 @@
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Replay: Replay.Interface, Sendable {
             public protocol Interface {
-                func getStream(url: IETF.RFC.`3986`.URI) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure>
+                func getStream(url: IETF.RFC.`3986`.URI) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Answer, Shop.Failure>
                 func get(url: IETF.RFC.`3986`.URI) async throws(Shop.Failure) -> Shop.Buyer
             }
         }

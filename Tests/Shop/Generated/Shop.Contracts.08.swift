@@ -1,4 +1,5 @@
 #if Compiled
+    public import Async_Sequence
     public import Form
     public import Form_Macros
     public import HTTP
@@ -20,7 +21,7 @@
             public protocol Interface {
                 var content: ShopContracts.API.Files.Content { get }
                 func create(_ request: ShopContracts.API.Files.Request.Create) async throws(Shop.Failure) -> Shop.Attachment
-                func transcriptStream(fileId: String, _ request: ShopContracts.API.Files.Request.Transcript) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure>
+                func transcriptStream(fileId: String, _ request: ShopContracts.API.Files.Request.Transcript) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Answer, Shop.Failure>
                 func transcript(fileId: String, _ request: ShopContracts.API.Files.Request.Transcript) async throws(Shop.Failure) -> String
             }
         }

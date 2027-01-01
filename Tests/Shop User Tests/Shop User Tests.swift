@@ -99,7 +99,7 @@
             let shop = Shop.Path.stub(at: "/v1/samples/\(Self.id)/changes", as: "text/event-stream") { _ in
                 Self.bytes("data: {\"key\":\"\(Self.id)\"}\n\ndata: {\"day\":\"2026-12-25\"}\n\n")
             }
-            let changes: HTTP.Stream<Shop.Sample, Shop.Failure> = try await shop.sample(.init(text: Self.id)).changes.get()
+            let changes: Async.Sequence.Witness<Shop.Sample, Shop.Failure> = try await shop.sample(.init(text: Self.id)).changes.get()
             var samples: [Shop.Sample] = []
             for try await sample in changes { samples.append(sample) }
             #expect(samples == [.init(key: .init(text: Self.id)), .init(day: .init(text: "2026-12-25"))])

@@ -1,6 +1,5 @@
 #if Compiled
-    public import HTTP
-    public import HTTP_Router_Interface
+    public import Async_Sequence
     public import Shop_Types
 
     extension Shop.Path {
@@ -14,6 +13,6 @@
     }
 
     extension Shop.Path.Tail {
-        public func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Tail, Shop.Failure> { try await self.contract.tail.get() }
+        public func get() async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Tail, Shop.Failure> { try await self.contract.tail.get() }
     }
 #endif

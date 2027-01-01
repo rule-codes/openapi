@@ -1,4 +1,5 @@
 #if Compiled
+    public import Async_Sequence
     public import HTTP
     import HTTP_Router
     public import HTTP_Router_Interface
@@ -12,7 +13,7 @@
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Selection: Selection.Interface, Sendable {
             public protocol Interface {
-                func create() async throws(Shop.Failure) -> HTTP.Stream<Shop.Selection, Shop.Failure>
+                func create() async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Selection, Shop.Failure>
             }
         }
     }

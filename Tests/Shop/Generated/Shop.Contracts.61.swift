@@ -1,6 +1,5 @@
 #if Compiled
-    public import HTTP
-    public import HTTP_Router_Interface
+    public import Async_Sequence
     public import Shop_Types
 
     extension Shop.Path.Order {
@@ -19,7 +18,7 @@
             try await self.contract.orders.progress.get(orderId: self.orderId, ShopContracts.API.Orders.Progress.Request.GetQuery(after: after))
         }
 
-        public func getStream(after: String? = nil) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure> {
+        public func getStream(after: String? = nil) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Answer, Shop.Failure> {
             try await self.contract.orders.progress.getStream(orderId: self.orderId, ShopContracts.API.Orders.Progress.Request.GetQuery(after: after))
         }
     }

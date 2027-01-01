@@ -1,4 +1,5 @@
 #if Compiled
+    public import Async_Sequence
     import Coder_Macros
     public import Form
     public import Form_Macros
@@ -16,7 +17,7 @@
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Watch: Watch.Interface, Sendable {
             public protocol Interface {
-                func get() async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Watch.Reply.GetHeaders, HTTP.Stream<Shop.Tail, Shop.Failure>>
+                func get() async throws(Shop.Failure) -> HTTP.Reply.Message<ShopContracts.API.Watch.Reply.GetHeaders, Async.Sequence.Witness<Shop.Tail, Shop.Failure>>
             }
         }
     }

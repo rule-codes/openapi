@@ -76,6 +76,7 @@ extension OpenAPI.Generator.Support {
             names(text, "Form") || ["String", "Int64", "Int32", "UInt", "UInt32", "UInt64", "Double", "Bool"].contains { has("Joined<\($0)>") || has("JoinedValue<\($0)>") }
             || has("Joined<Coder::Coder.Text<") || has("JoinedValue<Coder::Coder.Text<")
         let imports: [(module: String, isPublic: Bool, isUsed: Bool)] = [
+            ("Async_Sequence", true, has("Async.Sequence.Witness<")),
             ("Byte", true, has("[Byte]")),
             ("Coder", true, has("Coder::Coder.Text<")),
             ("Coder_Macros", false, has("@Named(") || has("@Absent(")),
@@ -93,7 +94,7 @@ extension OpenAPI.Generator.Support {
                     || has("HTTP.Header.Exact<") || has("HTTP.Reply.Cases<") || has("GraphQL.Reply<")
             ),
             ("HTTP_Router_Form", hasHeaders, hasHeaders || has("HTTP.Body.form(") || has("HTTP.Query.form(") || has("HTTP.Segment.form(")),
-            ("HTTP_Router_Interface", true, isContract || has("HTTP.Stream<")),
+            ("HTTP_Router_Interface", true, isContract),
             ("HTTP_Router_JSON", readsReply || writesReply, isJSON),
             ("HTTP_Router_Multipart", true, hasMultipart),
             ("HTTP_Router_Reply", true, has("HTTP.Reply.")),

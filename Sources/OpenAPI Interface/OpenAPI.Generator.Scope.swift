@@ -13,7 +13,7 @@ extension OpenAPI.Generator.Scope {
         "RawRepresentable", "Sendable", "Set", "String", "UInt", "UInt32", "UInt64", "UInt8",
     ]
 
-    private static let modules: Set<String> = ["Byte", "Form", "HTTP", "IETF", "ISO", "JSON", "XML"]
+    private static let modules: Set<String> = ["Async", "Byte", "Form", "HTTP", "IETF", "ISO", "JSON", "XML"]
 
     private static let macros = [
         "Absent": "Coder_Macros", "Coded": "JSON_Macros", "Form": "Form_Macros", "Named": "Coder_Macros", "Prefixed": "Form_Macros", "Remaining": "Form_Macros", "Rest": "JSON_Macros",

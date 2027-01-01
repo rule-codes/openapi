@@ -56,7 +56,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         #expect(output.record.operations["POST /chat"] == "chat.create(_:)")
         #expect(output.record.operations["POST /chat (stream)"] == "chat.createStream(_:)")
         #expect(output.record.calls["POST /chat (stream)"] == "chat.createStream")
-        #expect(text.contains("func createStream(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("func createStream(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Part, Shop.Failure>"))
         #expect(text.contains("func create(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> Shop.Whole"))
         #expect(text.contains("extension Shop.API.Chat.CreateStream: HTTP.Streaming {"))
         #expect(text.contains("public static var stream: HTTP.Reply.Stream { .init(.\(kind)) }"))
@@ -70,7 +70,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         let output = try Self.output(#"{"/chat": \#(Self.post(Self.whole + ", " + Self.media(type, Self.part)))}"#)
         let text = Self.text(output)
 
-        #expect(text.contains("func createStream(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("func createStream(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Part, Shop.Failure>"))
         #expect(text.contains("func create(_ request: Shop.API.Chat.Request.Create) async throws(Shop.Failure) -> Shop.Whole"))
         #expect(text.contains("public static var stream: HTTP.Reply.Stream { .init(.lines) }"))
         #expect(text.contains(#"(.accept, .init(unchecked: "application/json"))"#))
@@ -100,7 +100,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         let text = Self.text(output)
 
         #expect(text.contains(#"HTTP.Reply.Stream { .init(.lines, end: .part("done", [true])) }"#))
-        #expect(text.contains("HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("Async.Sequence.Witness<Shop.Part, Shop.Failure>"))
         #expect(text.contains("application/x-ndjson"))
     }
 
@@ -123,7 +123,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         let paths = #"{"/chat": \#(Self.post(Self.media("text/event-stream", #"{"type": "string"}"#) + ", " + Self.whole))}"#
         let untyped = try Self.output(paths)
         #expect(untyped.gaps.map(\.description) == ["stream without a type: POST /chat (text/event-stream)"])
-        #expect(!Self.text(untyped).contains("HTTP.Stream<"))
+        #expect(!Self.text(untyped).contains("Async.Sequence.Witness<"))
         #expect(try Self.output(paths, ["POST /chat": .init(part: "Part")]).gaps.isEmpty)
         #expect(try Self.output(paths, ["POST /chat": .init(isOmitted: true)]).gaps.isEmpty)
     }
@@ -134,7 +134,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         let output = try Self.output(#"{"/alerts": {"get": {"responses": {"200": {"description": "", "content": {\#(content)}}}}}}"#)
 
         #expect(output.record.operations.map(\.element) == ["alerts.get()"])
-        #expect(Self.text(output).contains("func get() async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(Self.text(output).contains("func get() async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Part, Shop.Failure>"))
         #expect(OpenAPI.Generator.Coverage(output, sources: output.contracts.map(\.element)).description.isEmpty)
     }
 
@@ -222,7 +222,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         let header = { (name: String) in #""\#(name)": {"schema": {"type": "string"}}"# }
         let output = try Self.output(paths(header("X-Shard") + ", " + header("Content-Type"), "2XX"))
         let text = Self.text(output)
-        let stream = "HTTP.Stream<Shop.Part, Shop.Failure>"
+        let stream = "Async.Sequence.Witness<Shop.Part, Shop.Failure>"
         #expect(text.contains("func get() async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Tail.Reply.GetHeaders, \(stream)>"))
         #expect(text.contains("public func get() async throws(Shop.Failure) -> \(stream) { try await self.contract.tail.get().body }"))
         #expect(text.contains("public func getReply() async throws(Shop.Failure) -> HTTP.Reply.Message<Shop.API.Tail.Reply.GetHeaders, \(stream)>"))
@@ -244,7 +244,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         let content = Self.media("text/event-stream", Self.part) + ", " + Self.whole
         let paths = #"{"/chat": {"get": {"responses": {"200": {"description": "", "headers": {"X-Shard": {}}, "content": {\#(content)}}}}}}"#
         let text = Self.text(try Self.output(paths))
-        #expect(text.contains("func getStream() async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("func getStream() async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Part, Shop.Failure>"))
         #expect(text.contains("public func getReply()") && !text.contains("getStreamReply"))
     }
 }
@@ -264,7 +264,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         let text = Self.text(output)
 
         #expect(output.record.operations["GET /replay"] == "replay.get(url:)")
-        #expect(text.contains("func get(url: IETF.RFC.`3986`.URI) async throws(Shop.Failure) -> HTTP.Stream<Shop.Part, Shop.Failure>"))
+        #expect(text.contains("func get(url: IETF.RFC.`3986`.URI) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Part, Shop.Failure>"))
         #expect(text.contains("HTTP.Target.Address()"))
         #expect(text.contains("public static var isAddressed: Bool { true }"))
         #expect(text.contains(#"HTTP.Reply.Stream { .init(.text, end: .part("event", ["done"])) }"#))
@@ -335,7 +335,7 @@ extension `OpenAPI.Generator.Stream Tests` {
         let text = Self.text(output)
 
         #expect(output.record.operations["POST /speech (stream)"] == nil)
-        #expect(text.contains("HTTP.Stream<[Byte], Shop.Failure>"))
+        #expect(text.contains("Async.Sequence.Witness<[Byte], Shop.Failure>"))
         #expect(text.contains("public static var stream: HTTP.Reply.Stream { \(stream) }"))
         #expect(text.contains("public static var parts: HTTP.Reply.Stream.Parts<Part> { .bytes }"))
         #expect(text.contains("public typealias Part = [Byte]"))
@@ -475,7 +475,7 @@ extension `OpenAPI.Generator.Stream Tests` {
     func `a stream of numbers needs the module that reads them as JSON`() throws {
         let output = try Self.output(#"{"/n": {"get": {"responses": {"200": {"description": "", "content": {\#(Self.media("application/x-ndjson", #"{"type": "integer"}"#))}}}}}}"#)
 
-        #expect(try #require(output.contracts["API.N"]).contains("-> HTTP.Stream<Int64, Shop.Failure>"))
+        #expect(try #require(output.contracts["API.N"]).contains("-> Async.Sequence.Witness<Int64, Shop.Failure>"))
         #expect(output.coding == ["API.N"])
     }
 

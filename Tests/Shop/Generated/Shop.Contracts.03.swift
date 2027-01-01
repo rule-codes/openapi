@@ -1,4 +1,5 @@
 #if Compiled
+    public import Async_Sequence
     public import Form
     public import Form_Macros
     public import HTTP
@@ -17,7 +18,7 @@
         @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
         public struct Progress: Progress.Interface, Sendable {
             public protocol Interface {
-                func getStream(orderId: String, _ query: ShopContracts.API.Orders.Progress.Request.GetQuery) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure>
+                func getStream(orderId: String, _ query: ShopContracts.API.Orders.Progress.Request.GetQuery) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Answer, Shop.Failure>
                 func get(orderId: String, _ query: ShopContracts.API.Orders.Progress.Request.GetQuery) async throws(Shop.Failure) -> Shop.Answer
             }
         }

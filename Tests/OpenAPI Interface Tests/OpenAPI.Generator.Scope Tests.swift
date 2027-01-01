@@ -20,10 +20,11 @@ extension `OpenAPI.Generator.Scope Tests` {
         ("var a: String", "var a: Swift.String"), ("struct String: JSON.Coded", "struct String: JSON::JSON.Coded"), ("Shop.String", "Shop.String"),
         ("`String`", "`String`"), ("import JSON", "import JSON"), ("@HTTP.Route<Input>", "@HTTP::HTTP.Route<Input>"),
         ("@Coded(keys: .snake)", "@JSON_Macros::Coded(keys: .snake)"), ("@Coded var a", "@Coded var a"), ("Coded(a)", "Coded(a)"),
-        ("@Rest var other", "@JSON_Macros::Rest var other"), ("@String(a)", "@String(a)"), (#""a String \" String" + String"#, #""a String \" String" + Swift.String"#),
+        ("@Rest var other", "@JSON_Macros::Rest var other"), ("@String(a)", "@String(a)"), ("-> Async.Sequence.Witness<Int, Never>", "-> Async::Async.Sequence.Witness<Int, Never>"),
+        (#""a String \" String" + String"#, #""a String \" String" + Swift.String"#),
     ])
     func `a name the vendor takes from Swift or a library is written with its module`(text: String, written: String) {
-        #expect(OpenAPI.Generator.Scope(["String", "JSON", "HTTP", "Coded", "Rest", "Order"]).text(text) == written)
+        #expect(OpenAPI.Generator.Scope(["Async", "String", "JSON", "HTTP", "Coded", "Rest", "Order"]).text(text) == written)
     }
 
     @Test

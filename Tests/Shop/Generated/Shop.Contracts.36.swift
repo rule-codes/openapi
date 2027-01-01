@@ -1,7 +1,7 @@
 #if Compiled
+    public import Async_Sequence
     public import HTTP
     public import HTTP_Router
-    public import HTTP_Router_Interface
     public import HTTP_Router_Multipart
     public import Shop_Types
 
@@ -21,7 +21,7 @@
             try await self.contract.files.transcript(fileId: self.fileId, ShopContracts.API.Files.Request.Transcript(file: file, language: language))
         }
 
-        public func transcriptStream(file: HTTP.Body.Multipart.File, language: String? = nil) async throws(Shop.Failure) -> HTTP.Stream<Shop.Answer, Shop.Failure> {
+        public func transcriptStream(file: HTTP.Body.Multipart.File, language: String? = nil) async throws(Shop.Failure) -> Async.Sequence.Witness<Shop.Answer, Shop.Failure> {
             try await self.contract.files.transcriptStream(fileId: self.fileId, ShopContracts.API.Files.Request.Transcript(file: file, language: language))
         }
     }
