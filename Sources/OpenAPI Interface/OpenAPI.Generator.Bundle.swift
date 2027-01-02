@@ -60,21 +60,16 @@ extension OpenAPI.Generator.Bundle {
         return .object(object)
     }
 
-    private struct Entry {
+    fileprivate struct Entry {
         var section: String
         var name: String
         var value: IETF.RFC.`8259`.Value
     }
 
-    private struct Taking {
+    fileprivate struct Taking {
         var own: IETF.RFC.`8259`.Value
         var names: [String: String] = [:]
         var added: [Entry] = []
-
-        func held(_ section: String, _ name: String) -> IETF.RFC.`8259`.Value? {
-            if let held = own.object?["components"]?.object?[section]?.object?[name] { return held }
-            return added.first { $0.section == section && $0.name == name }?.value
-        }
     }
 
     private func rewritten(
@@ -207,5 +202,13 @@ extension OpenAPI.Generator.Bundle {
             found.append(suffix)
         }
         return found
+    }
+}
+
+extension OpenAPI.Generator.Bundle.Taking {
+
+    func held(_ section: String, _ name: String) -> IETF.RFC.`8259`.Value? {
+        if let held = own.object?["components"]?.object?[section]?.object?[name] { return held }
+        return added.first { $0.section == section && $0.name == name }?.value
     }
 }
