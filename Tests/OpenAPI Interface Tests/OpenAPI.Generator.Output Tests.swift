@@ -35,6 +35,16 @@ import Testing
     }
 
     @Test
+    func `a description with no operations has its types and no contract`() throws {
+        let output = try `OpenAPI Interface Tests`.output(paths: "{}", schemas: #"{"Order": {"type": "object", "properties": {"id": {"type": "string"}}}}"#)
+        let modules = output.modules()
+
+        #expect(output.contracts.map(\.name) == [])
+        #expect(modules.map(\.name) == ["Shop Types", "Shop"])
+        #expect(modules.last?.files.map(\.name) == ["Exports"])
+    }
+
+    @Test
     func `a namespace with a space in a word names its holders without the space`() {
         let placement = Output.Placement(["API": 1, "API.Orders": 5], of: "Shop.`Key Vault`", within: 5)
 
@@ -238,10 +248,10 @@ import Testing
     }
 
     @Test
-    func `without a contract the last module holds only the root of the contracts`() throws {
+    func `without a contract the last module only exports the types`() throws {
         var output = try `OpenAPI Interface Tests`.output(paths: "{}")
         output.contracts = [:]
-        #expect(output.modules().last?.files.names == ["Exports", "Contracts"])
+        #expect(output.modules().last?.files.names == ["Exports"])
     }
 
     @Test

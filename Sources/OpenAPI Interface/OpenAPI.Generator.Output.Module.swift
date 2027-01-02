@@ -88,7 +88,7 @@ extension OpenAPI.Generator.Output {
             let taken = number < root ? names.prefix(root).map(Self.imported).filter { needed.contains($0) } : []
             let exported = (number <= root || isLast ? lower.suffix(1) + areas : []) + taken
             if !exported.isEmpty || !passed.isEmpty { files["Exports"] = Self.exports(exported + passed) }
-            if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: declarer.map { [$0] } ?? lower.prefix(1)) }
+            if number <= root, sizes["API"] != nil { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: declarer.map { [$0] } ?? lower.prefix(1)) }
             for (name, text) in Self.packed(own, into: limit, named: "Contracts", scope) { files[name] = text }
             for (name, text) in held[name] ?? [:] { files[name] = text }
             modules.append(Module(name: name, files: files))

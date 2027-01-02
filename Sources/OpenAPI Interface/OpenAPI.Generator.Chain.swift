@@ -47,6 +47,13 @@ extension OpenAPI.Generator.Chain {
         for call in calls { root.insert(call, call.steps[...], profile) }
         checkWords(of: calls)
         shadowed = Self.shadowed(below: root, holding: [])
+        if !calls.isEmpty { writePaths(below: root) }
+        for entry in profile.steps.names where !entries.contains(entry) {
+            refusals.append(.init(kind: .step, entry: entry, reason: .unknown))
+        }
+    }
+
+    private mutating func writePaths(below root: Node) {
         let namespace = profile.namespace
         let full = "\(namespace).Path"
         let (members, links) = members(root, full, [], root.steps, [])
@@ -63,9 +70,6 @@ extension OpenAPI.Generator.Chain {
         let stem = Stem(description: "Path")
         reach(stem)
         for link in links { write(link, full, stem) }
-        for entry in profile.steps.names where !entries.contains(entry) {
-            refusals.append(.init(kind: .step, entry: entry, reason: .unknown))
-        }
     }
 
     private mutating func reach(_ stem: Stem) {

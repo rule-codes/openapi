@@ -78,6 +78,7 @@ extension OpenAPI.Generator.Contracts {
             kinds[place] = try types.scalar(union.schema, of: union.name)
         }
         kinds = kinds.filter { $0.value != Self.text }
+        guard !tree.routes.isEmpty || !tree.words.isEmpty else { return }
         try write(tree, at: [], &types)
     }
 
