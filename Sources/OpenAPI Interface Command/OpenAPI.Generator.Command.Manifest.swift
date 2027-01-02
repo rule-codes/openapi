@@ -126,14 +126,14 @@
             for open in tokens.indices where tokens[open] == .mark("[") {
                 let elements = elements(of: open)
                 for (position, element) in elements.enumerated() {
-                    let name: String?
-                    if element.count == 1, case .text(let text) = tokens[element.lowerBound] {
-                        name = text
-                    } else if isDependencyOrDeclaration(element) {
-                        name = Self.argument("name", of: tokens[element])
-                    } else {
-                        name = nil
-                    }
+                    let name: String? =
+                        if element.count == 1, case .text(let text) = tokens[element.lowerBound] {
+                            text
+                        } else if isDependencyOrDeclaration(element) {
+                            Self.argument("name", of: tokens[element])
+                        } else {
+                            nil
+                        }
                     if let name, isDropped(name) { return removing(position, of: elements) }
                 }
             }
