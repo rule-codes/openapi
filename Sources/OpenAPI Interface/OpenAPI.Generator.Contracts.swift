@@ -258,7 +258,7 @@ extension OpenAPI.Generator.Contracts {
         var alike = same.map { ArraySlice($0.labels) }
         var symbol = Name.capitalized(name)
         for label in labels where alike.count > 1 {
-            alike = alike.filter { $0.first == label }.map { $0.dropFirst() }
+            alike = alike.compactMap { $0.first == label ? $0.dropFirst() : nil }
             symbol += Name.capitalized(label)
         }
         return symbol
@@ -282,12 +282,16 @@ extension OpenAPI.Generator.Contracts {
     private func minimums(_ fields: [Types.Field], of route: Route, _ types: inout Types) throws(OpenAPI.Error) -> String {
         var written = ""
         let acts = Self.removes(route)
+        let queries = Dictionary(
+            route.parameters.lazy.filter { $0.place == .query }.map { ($0.name, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         for field in fields {
             let joined = field.type.hasPrefix("\(profile.namespace).Joined<")
             let wrapped = field.type.hasPrefix("JSON.Text<")
             let type = wrapped ? field.type.dropFirst("JSON.Text<".count) : field.type[...]
             guard joined || type.hasPrefix("[") && !type.hasPrefix("[String: ") else { continue }
-            let parameter = route.parameters.first { $0.place == .query && $0.name == field.key }
+            let parameter = queries[field.key]
             let schema = parameter?.schema ?? parameter?.json
             var stated: Int?
             if let schema { stated = try types.schemas.minimumItems(schema) }

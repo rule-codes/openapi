@@ -38,8 +38,10 @@ extension OpenAPI.Generator.Output {
         }
         var held: [String: OpenAPI.Map<String>] = [:]
         var shared: OpenAPI.Map<String> = [:]
+        let places = names.map { Place(name: $0, text: placed[$0, default: []].map(\.text).joined(separator: "\n")) }
         for (type, text) in apart {
-            let users = names.filter { placed[$0]?.contains { $0.text.contains("\(namespace).\(type)<") } == true }
+            let use = "\(namespace).\(type)<"
+            let users = places.filter { $0.mentions(use) }.map(\.name)
             if users.count == 1, let user = users.first {
                 var declaration = Self.declaration(text)
                 declaration.space = declarer ?? lower.last
@@ -51,9 +53,12 @@ extension OpenAPI.Generator.Output {
 
         var modules: [Module] = []
         var below: Set<String> = []
+        let layered = Dictionary(grouping: self.types.filter { $0.name.hasPrefix("Types.") }) {
+            layers.layer(String($0.name.dropFirst("Types.".count)))
+        }
         for (number, (name, own)) in zip(layers.names, lower).enumerated() {
             let isTop = number == layers.names.count - 1
-            let declarations = self.types.filter { $0.name.hasPrefix("Types.") && layers.layer(String($0.name.dropFirst("Types.".count))) == number }
+            let declarations = layered[number, default: []]
                 .map { entry in
                     var declaration = Self.declaration(entry.element)
                     let used = layers.used(in: declaration.text)
@@ -79,7 +84,8 @@ extension OpenAPI.Generator.Output {
             let own = placed[name] ?? []
             var files: OpenAPI.Map<String> = [:]
             let passed = passed(own).subtracting(below)
-            let taken = number < root ? names.prefix(root).map(Self.imported).filter { area in own.contains { $0.imports[area] == true } } : []
+            let needed = Set(own.flatMap { declaration in declaration.imports.filter(\.value).map(\.key) })
+            let taken = number < root ? names.prefix(root).map(Self.imported).filter { needed.contains($0) } : []
             let exported = (number <= root || isLast ? lower.suffix(1) + areas : []) + taken
             if !exported.isEmpty || !passed.isEmpty { files["Exports"] = Self.exports(exported + passed) }
             if number <= root { files["Contracts"] = holders(number == root ? 0 : number + 1, placement, importing: declarer.map { [$0] } ?? lower.prefix(1)) }
@@ -266,6 +272,11 @@ extension OpenAPI.Generator.Output {
         return declaration
     }
 
+    fileprivate struct Place {
+        let name: String
+        let text: String
+    }
+
     private struct Declaration {
         var text: String
         var imports: [String: Bool]
@@ -333,4 +344,8 @@ extension OpenAPI.Generator.Output {
         while lines.last?.isEmpty == true { _ = lines.popLast() }
         return Declaration(text: lines.joined(separator: "\n") + "\n", imports: imports)
     }
+}
+
+extension OpenAPI.Generator.Output.Place {
+    fileprivate func mentions(_ use: String) -> Bool { text.contains(use) }
 }

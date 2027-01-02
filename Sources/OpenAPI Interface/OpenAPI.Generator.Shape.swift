@@ -101,7 +101,7 @@ extension OpenAPI.Generator.Shape {
             return
         }
         any = separate.map { kind in
-            .object(JSON_Schema.Object([.type(.one(kind))] + object.keywords.filter { Self.limits($0, kind) }))
+            .object(JSON_Schema.Object([.type(.one(kind))] + object.keywords.filter { $0.limits(kind) }))
         }
         nullable = allowsNull
         (kinds, properties, required, origins) = (nil, [:], [], [:])
@@ -120,17 +120,6 @@ extension OpenAPI.Generator.Shape {
         }
         guard listsKinds, let choices = Self(member).any else { return [member] }
         return choices
-    }
-
-    private static func limits(_ keyword: JSON_Schema.Keyword, _ kind: JSON_Schema.Kind) -> Bool {
-        switch keyword {
-        case .other("x-sensitive", _): true
-        case .properties, .required, .additionalProperties: kind == .object
-        case .items, .minItems: kind == .array
-        case .contentEncoding: kind == .string
-        case .format(let name): ["decimal", "double", "float", "int32", "int64"].contains(name) ? kind != .string : kind == .string
-        default: false
-        }
     }
 
     var kind: JSON_Schema.Kind? {
@@ -201,5 +190,19 @@ extension OpenAPI.Generator.Shape {
         encoding = encoding ?? part.encoding
         if additional == nil { additional = part.additional }
         if let part = part.items { items = items.map { Self.restated($0, by: part) } ?? part }
+    }
+}
+
+extension JSON_Schema.Keyword {
+
+    fileprivate func limits(_ kind: JSON_Schema.Kind) -> Bool {
+        switch self {
+        case .other("x-sensitive", _): true
+        case .properties, .required, .additionalProperties: kind == .object
+        case .items, .minItems: kind == .array
+        case .contentEncoding: kind == .string
+        case .format(let name): ["decimal", "double", "float", "int32", "int64"].contains(name) ? kind != .string : kind == .string
+        default: false
+        }
     }
 }

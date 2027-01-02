@@ -598,13 +598,14 @@ extension OpenAPI.Generator.Types {
     }
 
     private func alternatives(_ members: [Member]) -> String {
-        var waiting = ArraySlice(Member.ranked(members))
+        let ranked = Member.ranked(members)
+        let last = ranked.enumerated().reduce(into: [String: Int]()) { last, entry in last[entry.element.test] = entry.offset }
         var text = "    public static var coder: \(space).Alternatives<Self> {\n        .init(\n"
         text += "            read: { (json: JSON) throws(JSON.Error) in\n"
-        while let member = waiting.popFirst() {
+        for (offset, member) in ranked.enumerated() {
             let coder = Encoding.json.coder(member.type)
             let read = "return .\(Name.escaped(member.name))(try \(coder).parse(json: \(member.tag.map { "json[\(Name.literal($0))]" } ?? "json")))"
-            if waiting.contains(where: { $0.test == member.test }) {
+            if last[member.test] != offset {
                 text += "                if \(member.test) {\n"
                 text += "                    do throws(JSON.Error) {\n                        \(read)\n                    } catch {}\n"
                 text += "                }\n"

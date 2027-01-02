@@ -26,8 +26,8 @@ extension OpenAPI.Generator.Output.Placement {
         for area in sizes { if let parent = Self.parent(area.name) { children[parent, default: []].append(area) } }
         let whole = cut("API", size, children, limit)
         for name in whole.names { modules[name] = 0 }
-        for level in Set(units.map(\.level)).sorted() {
-            for group in OpenAPI.Generator.Output.grouped(units.filter { $0.level == level }, within: limit, by: \.size) {
+        for (_, level) in Dictionary(grouping: units, by: \.level).sorted(by: { $0.key < $1.key }) {
+            for group in OpenAPI.Generator.Output.grouped(level, within: limit, by: \.size) {
                 count += 1
                 for unit in group { for name in unit.names { modules[name] = count } }
             }
