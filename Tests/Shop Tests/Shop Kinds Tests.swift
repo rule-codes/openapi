@@ -129,7 +129,7 @@
             #if os(macOS)
                 Apple.Darwin.Memory.Allocation.Count.measure(body).calls.rawValue
             #else
-                Linux.Memory.Allocation.Count.measure(body).calls.rawValue
+                Linux.Kernel.Memory.Allocation.Count.measure(body).calls.rawValue
             #endif
         }
 
