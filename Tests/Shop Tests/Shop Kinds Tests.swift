@@ -12,17 +12,10 @@
     import Shop
     import Shop_Types
     import Standard_Library_Extensions_Test_Support
+    import Kernel_Memory_Allocation
     import Testing
 
     @testable import OpenAPI_Interface
-
-    #if os(macOS)
-        import Apple_Darwin
-        import Apple_Darwin_Memory
-    #else
-        import Linux_Kernel
-        import Linux_Kernel_Memory_Standard
-    #endif
 
     @Interface(.concrete, inputConformances: ["Swift.Hashable", "Swift.Sendable"])
     struct ShopKinds: ShopKinds.Interface, Sendable {
@@ -126,11 +119,7 @@
     struct `Shop Kinds Tests` {
 
         static func count(_ body: () -> Void) -> UInt {
-            #if os(macOS)
-                Apple.Darwin.Memory.Allocation.Count.measure(body).calls.rawValue
-            #else
-                Linux.Kernel.Memory.Allocation.Count.measure(body).calls.rawValue
-            #endif
+            Memory.Allocation.Count.measure(body).calls.rawValue
         }
 
         static func made(_ body: () -> Void) -> UInt {
